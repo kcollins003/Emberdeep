@@ -1,0 +1,387 @@
+'use strict';
+/* ============ DATA ============ */
+const RAR = [
+  { name: 'Common', col: '#b9b3a5' },
+  { name: 'Magic', col: '#6f9bff' },
+  { name: 'Rare', col: '#f4d24a' },
+  { name: 'Legendary', col: '#ff8b2b' },
+  { name: 'Set', col: '#3fd070' },
+];
+const ELEMS = ['phys', 'fire', 'cold', 'light', 'pois'];
+const ELCOL = { phys: '#e8dcc0', fire: '#ff7a2f', cold: '#7fd4ff', light: '#ffe95c', pois: '#8fdc4a' };
+const ELNAME = { phys: 'physical', fire: 'fire', cold: 'cold', light: 'lightning', pois: 'poison' };
+
+const SLOTS = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'amulet', 'ring1', 'ring2'];
+const SLOTNAME = { weapon: 'Weapon', offhand: 'Off-hand', helm: 'Helm', chest: 'Chest', gloves: 'Gloves', boots: 'Boots', amulet: 'Amulet', ring1: 'Ring', ring2: 'Ring' };
+
+// weapons: dmg at ilvl 1, attacks/sec, reach in tiles, arc in degrees
+const BASES = {
+  sword: { slot: 'weapon', g: 'W', kind: 'Sword', names: ['Short Sword', 'Broadsword', 'Falchion', 'War Blade', 'Runesword', 'Kingsblade'], dmg: [4, 9], aps: 1.5, range: 1.55, arc: 120, attr: 'str', icon: 'sword', maxSock: 2 },
+  axe: { slot: 'weapon', g: 'W', kind: 'Axe', names: ['Hatchet', 'Broad Axe', 'Battle Axe', 'Great Axe', 'Headsman', 'Worldcleaver'], dmg: [7, 13], aps: 1.1, range: 1.6, arc: 170, attr: 'str', icon: 'axe', maxSock: 2 },
+  mace: { slot: 'weapon', g: 'W', kind: 'Mace', names: ['Club', 'Flanged Mace', 'Morning Star', 'War Hammer', 'Maul', 'Doomhammer'], dmg: [6, 11], aps: 1.25, range: 1.45, arc: 110, attr: 'str', icon: 'mace', innate: { stun: 10 }, maxSock: 2 },
+  dagger: { slot: 'weapon', g: 'W', kind: 'Dagger', names: ['Shiv', 'Dirk', 'Stiletto', 'Kris', 'Fang', 'Nightpiercer'], dmg: [3, 7], aps: 2.1, range: 1.3, arc: 100, attr: 'dex', icon: 'dagger', innate: { crit: 5, dodge: 8 }, maxSock: 2 },
+  spear: { slot: 'weapon', g: 'W', kind: 'Spear', names: ['Javelin', 'Pike', 'Partisan', 'Glaive', 'Warspear', 'Dragonlance'], dmg: [5, 10], aps: 1.3, range: 2.4, arc: 50, attr: 'dex', icon: 'spear', maxSock: 2 },
+  staff: { slot: 'weapon', g: 'W', kind: 'Staff', names: ['Gnarled Staff', 'Cedar Staff', 'Rune Staff', 'Battle Staff', 'Archon Staff', 'Starcaller'], dmg: [3, 7], aps: 1.2, range: 5.5, proj: 1, attr: 'int', icon: 'staff', innate: { mana: 15 }, maxSock: 2 },
+  shield: { slot: 'offhand', g: 'O', kind: 'Shield', names: ['Buckler', 'Round Shield', 'Kite Shield', 'Tower Shield', 'Aegis', 'Bastion'], armor: 8, icon: 'shield', innate: { block: 14 }, maxSock: 2 },
+  tome: { slot: 'offhand', g: 'T', kind: 'Tome', names: ['Worn Tome', 'Grimoire', 'Codex', 'Spellbook', 'Librum', 'Black Atlas'], icon: 'tome', innate: { skillDmg: 8, mana: 12 }, maxSock: 1 },
+  helm: { slot: 'helm', g: 'A', kind: 'Helm', names: ['Leather Cap', 'Skull Cap', 'Sallet', 'Great Helm', 'Armet', 'Dread Visor'], armor: 6, icon: 'helm', maxSock: 2 },
+  chest: { slot: 'chest', g: 'A', kind: 'Chest', names: ['Quilted Vest', 'Hauberk', 'Scale Mail', 'Plate Mail', 'Gothic Plate', 'Dread Carapace'], armor: 12, icon: 'chest', maxSock: 2 },
+  gloves: { slot: 'gloves', g: 'A', kind: 'Gloves', names: ['Wraps', 'Leather Gloves', 'Chain Mitts', 'Gauntlets', 'War Fists', 'Ogre Grips'], armor: 4, icon: 'gloves', maxSock: 1 },
+  boots: { slot: 'boots', g: 'A', kind: 'Boots', names: ['Sandals', 'Leather Boots', 'Chain Boots', 'Greaves', 'War Boots', 'Dread Treads'], armor: 4, icon: 'boots', maxSock: 1 },
+  amulet: { slot: 'amulet', g: 'J', kind: 'Amulet', names: ['Amulet', 'Pendant', 'Talisman', 'Periapt', 'Torc', 'Phylactery'], icon: 'amulet', maxSock: 0 },
+  ring: { slot: 'ring', g: 'J', kind: 'Ring', names: ['Ring', 'Band', 'Signet', 'Loop', 'Seal', 'Coil'], icon: 'ring', maxSock: 0 },
+};
+const BASE_WEIGHTS = { sword: 9, axe: 8, mace: 8, dagger: 8, spear: 7, staff: 8, shield: 8, tome: 6, helm: 10, chest: 10, gloves: 10, boots: 10, amulet: 5, ring: 9 };
+
+// stat formatting
+const STAT_FMT = {
+  str: v => `+${v} Strength`, dex: v => `+${v} Dexterity`, int: v => `+${v} Intellect`, vit: v => `+${v} Vitality`,
+  life: v => `+${v} Life`, mana: v => `+${v} Mana`, armorPct: v => `+${v}% Armor`, armor: v => `+${v} Armor`,
+  dmgPct: v => `+${v}% Damage`, skillDmg: v => `+${v}% Skill Damage`,
+  addPhys: v => `Adds ${rg(v)} physical damage`, addFire: v => `Adds ${rg(v)} fire damage`, addCold: v => `Adds ${rg(v)} cold damage`,
+  addLight: v => `Adds ${rg(v)} lightning damage`, addPois: v => `Adds ${rg(v)} poison damage`,
+  aspd: v => `+${v}% Attack Speed`, crit: v => `+${v}% Critical Chance`, critDmg: v => `+${v}% Critical Damage`,
+  resFire: v => `+${v}% Fire Resist`, resCold: v => `+${v}% Cold Resist`, resLight: v => `+${v}% Lightning Resist`, resPois: v => `+${v}% Poison Resist`, resAll: v => `+${v}% All Resists`,
+  loh: v => `+${v} Life per Hit`, leech: v => `${v}% Life Steal`, mf: v => `+${v}% Magic Find`, gf: v => `+${v}% Gold Find`,
+  move: v => `+${v}% Move Speed`, hpRegen: v => `+${v} Life Regen/s`, mpRegen: v => `+${v} Mana Regen/s`, thorns: v => `${v} Thorns`,
+  cdr: v => `-${v}% Cooldowns`, dodge: v => `+${v}% Dodge`, block: v => `+${v}% Block`, xp: v => `+${v}% Experience`, stun: v => `${v}% Stun Chance`,
+};
+function rg(v) { return Math.max(1, Math.round(v * 0.6)) + '–' + Math.max(2, Math.round(v * 1.4)); }
+const DECIMAL_STATS = { hpRegen: 1, mpRegen: 1, leech: 1, crit: 1 };
+
+// affixes: [name, kind p/s, stat, min1, max1, perLvl, cap, slot groups / base keys]
+const AFFIXES = [
+  ['Jagged', 'p', 'addPhys', 1, 2, 0.55, 0, 'W,ring,amulet,gloves'],
+  ['Cruel', 'p', 'dmgPct', 8, 15, 1.2, 90, 'W'],
+  ['Fierce', 'p', 'dmgPct', 3, 6, 0.3, 20, 'gloves,ring,amulet'],
+  ['Flaming', 'p', 'addFire', 1, 3, 0.6, 0, 'W,ring,amulet,gloves'],
+  ['Frozen', 'p', 'addCold', 1, 3, 0.55, 0, 'W,ring,amulet,gloves'],
+  ['Shocking', 'p', 'addLight', 1, 4, 0.65, 0, 'W,ring,amulet,gloves'],
+  ['Venomous', 'p', 'addPois', 1, 3, 0.6, 0, 'W,ring,amulet,gloves'],
+  ['Sturdy', 'p', 'armorPct', 10, 20, 1, 80, 'A,shield'],
+  ['Stout', 'p', 'life', 6, 12, 3, 0, 'A,O,T,J'],
+  ["Sage's", 'p', 'mana', 5, 10, 2, 0, 'helm,chest,J,T,staff'],
+  ['Arcane', 'p', 'skillDmg', 4, 8, 0.6, 45, 'W,T,helm,amulet'],
+  ['Lucky', 'p', 'mf', 5, 10, 0.5, 35, 'J,helm,boots'],
+  ['Gilded', 'p', 'gf', 8, 15, 1, 60, 'J,boots,gloves'],
+  ['of the Bear', 's', 'str', 2, 4, 0.5, 0, 'W,O,T,A,J'],
+  ['of the Fox', 's', 'dex', 2, 4, 0.5, 0, 'W,O,T,A,J'],
+  ['of the Owl', 's', 'int', 2, 4, 0.5, 0, 'W,O,T,A,J'],
+  ['of the Ox', 's', 'vit', 2, 4, 0.5, 0, 'W,O,T,A,J'],
+  ['of Haste', 's', 'aspd', 3, 6, 0.25, 18, 'W,gloves,ring'],
+  ['of Precision', 's', 'crit', 1.5, 3, 0.15, 9, 'W,gloves,ring,amulet'],
+  ['of Ruin', 's', 'critDmg', 8, 15, 1, 60, 'W,amulet,ring,gloves'],
+  ['of Flame Ward', 's', 'resFire', 6, 12, 0.8, 40, 'A,O,J'],
+  ['of Frost Ward', 's', 'resCold', 6, 12, 0.8, 40, 'A,O,J'],
+  ['of Storm Ward', 's', 'resLight', 6, 12, 0.8, 40, 'A,O,J'],
+  ['of Bane Ward', 's', 'resPois', 6, 12, 0.8, 40, 'A,O,J'],
+  ['of the Prism', 's', 'resAll', 3, 6, 0.4, 20, 'A,O,T,J'],
+  ['of Mending', 's', 'loh', 1, 2, 0.25, 0, 'W,ring'],
+  ['of the Leech', 's', 'leech', 1, 2, 0.05, 5, 'W,amulet'],
+  ['of the Wind', 's', 'move', 4, 8, 0.3, 18, 'boots'],
+  ['of Vigor', 's', 'hpRegen', 0.5, 1, 0.2, 0, 'A,amulet'],
+  ['of the Mind', 's', 'mpRegen', 0.3, 0.6, 0.06, 0, 'helm,J,T,staff'],
+  ['of Spikes', 's', 'thorns', 2, 4, 1.2, 0, 'chest,shield,helm'],
+  ['of Alacrity', 's', 'cdr', 3, 5, 0.2, 12, 'helm,amulet,T'],
+  ['of Evasion', 's', 'dodge', 2, 4, 0.15, 8, 'boots,gloves,chest'],
+  ['of the Wall', 's', 'block', 3, 6, 0.2, 12, 'shield'],
+  ['of Learning', 's', 'xp', 4, 8, 0.3, 20, 'ring,amulet,helm'],
+  ['of Stunning', 's', 'stun', 4, 8, 0.1, 15, 'W'],
+].map((a, i) => ({ id: i, name: a[0], kind: a[1], stat: a[2], min: a[3], max: a[4], per: a[5], cap: a[6], where: a[7].split(',') }));
+
+const RARE_A = ['Grim', 'Dire', 'Ashen', 'Hollow', 'Bitter', 'Dread', 'Pale', 'Blood', 'Storm', 'Night', 'Iron', 'Witch', 'Wolf', 'Raven', 'Cinder', 'Bone', 'Ghoul', 'Rune', 'Thorn', 'Gloom'];
+const RARE_B = ['Fang', 'Bane', 'Oath', 'Grasp', 'Ward', 'Song', 'Mark', 'Scar', 'Veil', 'Brand', 'Howl', 'Shard', 'Pact', 'Knell', 'Mantle', 'Crest', 'Spite', 'Vow', 'Gift', 'Maw'];
+
+const LEGENDS = [
+  { name: 'Emberbrand', base: 'sword', power: 'ember', desc: 'Every 4th hit erupts in a fire nova for 150% weapon damage.' },
+  { name: "Widow's Kiss", base: 'dagger', power: 'widow', desc: 'Your poison deals double damage and spreads when a poisoned enemy dies.' },
+  { name: 'Stormcall', base: 'staff', power: 'storm', desc: 'Staff bolts chain to 2 more enemies.' },
+  { name: 'Gravedigger', base: 'axe', power: 'grave', desc: 'Slain enemies have a 35% chance to explode for 25% of their life.' },
+  { name: 'Skullsplitter', base: 'mace', power: 'skull', desc: 'Critical hits stun for 1.5s and deal 40% more damage.' },
+  { name: 'Longwatch', base: 'spear', power: 'reach', desc: '+40% reach. Hits make enemies bleed for 60% of the damage over 3s.' },
+  { name: 'Bulwark of Briars', base: 'shield', power: 'briar', desc: 'Blocking releases a burst of thorns for 120% weapon damage.' },
+  { name: 'Frostheart', base: 'chest', power: 'frostheart', desc: 'Enemies that strike you are frozen for 1.5s (4s cooldown).' },
+  { name: 'Windrunners', base: 'boots', power: 'wind', desc: '+20% move speed. Dodging grants +40% attack speed for 3s.' },
+  { name: 'Crown of the Hollow King', base: 'helm', power: 'crown', desc: 'Skills cost 30% less mana. Kills restore 4% mana.' },
+  { name: 'Bloodthirst Grips', base: 'gloves', power: 'thirst', desc: 'Kills grant +5% damage for 6s, stacking 10 times.' },
+  { name: 'Second Wind', base: 'amulet', power: 'second', desc: 'Fatal damage instead heals you to 40% life (90s cooldown).' },
+  { name: "Leech King's Band", base: 'ring', power: 'leechking', desc: '+3% life steal. Kills heal 2% of your life.' },
+  { name: 'Tome of Echoes', base: 'tome', power: 'echo', desc: '25% chance for a skill to cast a second time for free.' },
+  { name: 'Band of Avarice', base: 'ring', power: 'avarice', desc: '+50% gold find. Gold flies to you from afar and heals 1% life.' },
+];
+const LEGEND_BY_POWER = {}; LEGENDS.forEach(l => LEGEND_BY_POWER[l.power] = l);
+
+const GEM_TIERS = ['Chipped', 'Flawed', 'Fine', 'Flawless', 'Perfect'];
+const GEMS = {
+  ruby: { name: 'Ruby', col: '#e2463c', w: ['addFire', [2, 4, 7, 11, 16]], a: ['life', [10, 20, 35, 55, 80]] },
+  sapphire: { name: 'Sapphire', col: '#4a7dff', w: ['addCold', [2, 4, 7, 11, 16]], a: ['mana', [8, 15, 25, 40, 60]] },
+  topaz: { name: 'Topaz', col: '#ffd23a', w: ['addLight', [2, 4, 8, 12, 17]], a: ['mf', [4, 7, 10, 14, 18]] },
+  emerald: { name: 'Emerald', col: '#3fd070', w: ['addPois', [2, 4, 7, 11, 16]], a: ['dex', [3, 6, 10, 15, 21]] },
+  diamond: { name: 'Diamond', col: '#e9f3ff', w: ['critDmg', [6, 10, 15, 21, 28]], a: ['resAll', [3, 5, 8, 11, 15]] },
+  amethyst: { name: 'Amethyst', col: '#b46cff', w: ['loh', [1, 2, 4, 6, 9]], a: ['str', [3, 6, 10, 15, 21]] },
+};
+const GEM_KEYS = Object.keys(GEMS);
+const MATS = { scrap: { name: 'Scrap', col: '#b9b3a5' }, dust: { name: 'Arcane Dust', col: '#6f9bff' }, crystal: { name: 'Veiled Crystal', col: '#f4d24a' }, ember: { name: 'Soul Ember', col: '#ff8b2b' } };
+
+/* ---- skills ---- */
+const SCHOOLS = {
+  might: { name: 'Might', attr: 'str', col: '#c8452f', blurb: 'Scales with Strength' },
+  finesse: { name: 'Finesse', attr: 'dex', col: '#4c9a52', blurb: 'Scales with Dexterity' },
+  sorcery: { name: 'Sorcery', attr: 'int', col: '#4a6fd8', blurb: 'Scales with Intellect' },
+};
+const SKILLS = {
+  cleave: { school: 'might', name: 'Cleave', ab: 'Cl', active: 1, cd: 2, cost: 8, desc: r => `A sweeping blow in a wide arc for ${180 + r * 25}% weapon damage.` },
+  leap: { school: 'might', name: 'Leap Slam', ab: 'Le', active: 1, cd: 6, cost: 15, desc: r => `Leap to your target and slam for ${150 + r * 30}% damage, stunning for 1s.` },
+  warcry: { school: 'might', name: 'War Cry', ab: 'Wc', active: 1, cd: 20, cost: 18, desc: r => `For 8s: +${25 + r * 5}% damage and +${30 + r * 10}% armor. Knocks nearby enemies back.` },
+  whirl: { school: 'might', name: 'Whirlwind', ab: 'Ww', active: 1, cd: 8, cost: 24, desc: r => `Spin for 3s, striking everything around you for ${55 + r * 10}% damage 4 times a second.` },
+  tough: { school: 'might', name: 'Toughness', ab: 'To', desc: r => `+${r * 6}% maximum life.` },
+  brutal: { school: 'might', name: 'Brutality', ab: 'Br', desc: r => `+${r * 6}% physical damage.` },
+  iron: { school: 'might', name: 'Iron Skin', ab: 'Ir', desc: r => `+${r * 10}% armor.` },
+  blood: { school: 'might', name: 'Bloodlust', ab: 'Bl', desc: r => `Kills heal ${r}% of your life.` },
+
+  dash: { school: 'finesse', name: 'Shadow Dash', ab: 'Da', active: 1, cd: 4, cost: 10, desc: r => `Dash through enemies, untouchable, cutting each for ${120 + r * 25}% damage.` },
+  knives: { school: 'finesse', name: 'Fan of Knives', ab: 'Fk', active: 1, cd: 5, cost: 14, desc: r => `Hurl 12 poisoned knives in a ring, each dealing ${60 + r * 12}% damage.` },
+  flurry: { school: 'finesse', name: 'Blade Flurry', ab: 'Fl', active: 1, cd: 15, cost: 16, desc: r => `For 5s: +${50 + r * 10}% attack speed.` },
+  trap: { school: 'finesse', name: 'Venom Trap', ab: 'Vt', active: 1, cd: 8, cost: 14, desc: r => `Drop a trap that bursts into a poison cloud: ${50 + r * 12}% damage every half second for 4s.` },
+  precise: { school: 'finesse', name: 'Precision', ab: 'Pr', desc: r => `+${r * 2}% critical chance.` },
+  lethal: { school: 'finesse', name: 'Lethality', ab: 'Lt', desc: r => `+${r * 12}% critical damage.` },
+  evade: { school: 'finesse', name: 'Evasion', ab: 'Ev', desc: r => `+${r * 3}% dodge.` },
+  swift: { school: 'finesse', name: 'Swiftness', ab: 'Sw', desc: r => `+${r * 3}% move speed and +${r * 2}% attack speed.` },
+
+  fireball: { school: 'sorcery', name: 'Fireball', ab: 'Fb', active: 1, cd: 2, cost: 15, desc: r => `A bolt that explodes for ${200 + r * 35}% damage as fire and sets enemies burning.` },
+  nova: { school: 'sorcery', name: 'Frost Nova', ab: 'Fn', active: 1, cd: 8, cost: 22, desc: r => `A ring of ice for ${130 + r * 25}% damage as cold. Freezes for ${(1.5 + r * 0.2).toFixed(1)}s.` },
+  chain: { school: 'sorcery', name: 'Chain Lightning', ab: 'Ch', active: 1, cd: 3, cost: 18, desc: r => `Lightning leaps between ${3 + r} enemies for ${120 + r * 22}% damage, shocking them.` },
+  meteor: { school: 'sorcery', name: 'Meteor', ab: 'Me', active: 1, cd: 10, cost: 36, desc: r => `After 1s a meteor lands for ${450 + r * 80}% damage as fire in a wide area.` },
+  mind: { school: 'sorcery', name: 'Arcane Mind', ab: 'Am', desc: r => `+${r * 10}% mana and +${(r * 0.6).toFixed(1)} mana regen.` },
+  element: { school: 'sorcery', name: 'Elementalist', ab: 'El', desc: r => `+${r * 6}% fire, cold, lightning and poison damage.` },
+  quick: { school: 'sorcery', name: 'Quickening', ab: 'Qu', desc: r => `-${r * 4}% skill cooldowns.` },
+  ward: { school: 'sorcery', name: 'Warding', ab: 'Wa', desc: r => `+${r * 5}% to all resists.` },
+};
+const MAX_RANK = 5;
+
+const ORIGINS = {
+  warrior: { name: 'Warrior', blurb: 'Sword and board. Hits hard, takes harder.', attr: { str: 10, dex: 5, int: 3, vit: 8 }, gear: ['sword', 'shield'], skill: 'cleave', pal: { h: '#9aa3ad', b: '#a8322a', c: '#6e1f1a' } },
+  rogue: { name: 'Rogue', blurb: 'Fast blades, poison, and never standing still.', attr: { str: 5, dex: 11, int: 4, vit: 7 }, gear: ['dagger'], skill: 'dash', pal: { h: '#3d5a3a', b: '#4c7a45', c: '#2c3f2a' } },
+  sorcerer: { name: 'Sorcerer', blurb: 'Staff and spell. Fragile until everything is on fire.', attr: { str: 3, dex: 5, int: 12, vit: 6 }, gear: ['staff', 'tome'], skill: 'fireball', pal: { h: '#3a4f9c', b: '#4a6fd8', c: '#2a3870' } },
+};
+
+/* ---- monsters ---- */
+// hp/dmg multipliers on the floor baseline; spd in tiles/sec
+const MON = {
+  rat: { name: 'Plague Rat', spr: 'rat', pal: { b: '#7a6a58', t: '#c98a8a' }, hp: 0.5, dmg: 0.6, spd: 3.6, ai: 'melee', r: 0.28, xp: 0.5 },
+  skel: { name: 'Skeleton', spr: 'skel', pal: { w: '#d9d2bd' }, hp: 1, dmg: 1, spd: 2.4, ai: 'melee', r: 0.32, res: { pois: 0.5 } },
+  archer: { name: 'Bone Archer', spr: 'skel', pal: { w: '#bfc7a8' }, hp: 0.75, dmg: 0.9, spd: 2.3, ai: 'ranged', el: 'phys', r: 0.32, res: { pois: 0.5 }, pcol: '#d9d2bd' },
+  zombie: { name: 'Rotting Dead', spr: 'zombie', pal: { g: '#6f8a58', t: '#5a4a3a' }, hp: 1.9, dmg: 1.3, spd: 1.5, ai: 'melee', r: 0.34 },
+  bat: { name: 'Crypt Bat', spr: 'bat', pal: { b: '#5a4a6a' }, hp: 0.45, dmg: 0.7, spd: 4.2, ai: 'melee', r: 0.26, xp: 0.6 },
+  spider: { name: 'Cave Spider', spr: 'spider', pal: { b: '#4a3d34' }, hp: 0.8, dmg: 0.8, spd: 3.4, ai: 'melee', el: 'pois', r: 0.3 },
+  goblin: { name: 'Goblin', spr: 'goblin', pal: { g: '#7fa04a', e: '#6a8a3a', l: '#6a4a2a' }, hp: 0.9, dmg: 1, spd: 3, ai: 'melee', r: 0.3 },
+  shaman: { name: 'Goblin Shaman', spr: 'goblin', pal: { g: '#a07fa0', e: '#8a6a8a', l: '#3a2a5a' }, hp: 0.8, dmg: 1.1, spd: 2.4, ai: 'ranged', el: 'fire', r: 0.3, pcol: '#ff7a2f' },
+  ogre: { name: 'Ogre', spr: 'ogre', pal: { o: '#a88a5a', l: '#5a3a2a' }, hp: 3.2, dmg: 1.9, spd: 1.9, ai: 'melee', r: 0.45, scale: 1.5, xp: 2 },
+  slime: { name: 'Ooze', spr: 'slime', pal: { s: '#5fae6a' }, hp: 1.5, dmg: 0.9, spd: 1.7, ai: 'melee', el: 'pois', r: 0.34, res: { pois: 0.75 } },
+  wraith: { name: 'Ice Wraith', spr: 'ghost', pal: { w: '#a8dcf0' }, hp: 0.8, dmg: 1.1, spd: 2.5, ai: 'ranged', el: 'cold', r: 0.32, res: { cold: 0.75, fire: -0.25 }, pcol: '#7fd4ff' },
+  wolf: { name: 'Frost Wolf', spr: 'hound', pal: { h: '#c9d6e0' }, hp: 1, dmg: 1.1, spd: 3.3, ai: 'charger', el: 'cold', r: 0.32, res: { cold: 0.5 } },
+  yeti: { name: 'Yeti', spr: 'ogre', pal: { o: '#e3ecf2', l: '#8aa0b0' }, hp: 3.4, dmg: 2, spd: 2, ai: 'melee', el: 'cold', r: 0.45, scale: 1.5, xp: 2, res: { cold: 0.5 } },
+  frozen: { name: 'Frozen Dead', spr: 'zombie', pal: { g: '#8ab0c8', t: '#4a5a6a' }, hp: 1.8, dmg: 1.2, spd: 1.7, ai: 'melee', el: 'cold', r: 0.34, res: { cold: 0.5 } },
+  imp: { name: 'Imp', spr: 'imp', pal: { r: '#d8452f', w: '#7a1f1a' }, hp: 0.6, dmg: 1, spd: 3.2, ai: 'ranged', el: 'fire', r: 0.28, res: { fire: 0.75, cold: -0.25 }, pcol: '#ff7a2f' },
+  hound: { name: 'Hellhound', spr: 'hound', pal: { h: '#8a2a1f' }, hp: 1.1, dmg: 1.2, spd: 3.4, ai: 'charger', el: 'fire', r: 0.32, res: { fire: 0.5 } },
+  demon: { name: 'Pit Demon', spr: 'demon', pal: { d: '#9a2a22', h: '#e0d2b0', y: '#ffd23a' }, hp: 3, dmg: 2, spd: 2.2, ai: 'melee', el: 'fire', r: 0.42, scale: 1.4, xp: 2, res: { fire: 0.5 } },
+  cultist: { name: 'Cultist', spr: 'mage', pal: { p: '#6a1f2a', s: '#c9b08a', y: '#ff7a2f' }, hp: 1, dmg: 0.9, spd: 2.2, ai: 'summoner', el: 'fire', r: 0.32, pcol: '#ff4a8a', summon: 'imp', xp: 1.5 },
+  bloat: { name: 'Bloat', spr: 'bloat', pal: { g: '#8a9a4a', p: '#d8c84a' }, hp: 1.2, dmg: 2.4, spd: 2.6, ai: 'exploder', el: 'pois', r: 0.36 },
+  shade: { name: 'Shade', spr: 'ghost', pal: { w: '#7a5ac8' }, hp: 0.9, dmg: 1.2, spd: 3.5, ai: 'melee', el: 'light', r: 0.32, res: { phys: 0.3 } },
+  voidmage: { name: 'Void Mage', spr: 'mage', pal: { p: '#3a2a6a', s: '#8ad0ff', y: '#b46cff' }, hp: 1, dmg: 1.3, spd: 2.3, ai: 'ranged', el: 'light', r: 0.32, pcol: '#b46cff' },
+  horror: { name: 'Horror', spr: 'demon', pal: { d: '#4a2a6a', h: '#b46cff', y: '#8fdc4a' }, hp: 3.4, dmg: 2.1, spd: 2.4, ai: 'charger', el: 'pois', r: 0.42, scale: 1.4, xp: 2 },
+  necro: { name: 'Necromancer', spr: 'mage', pal: { p: '#2a3a3a', s: '#d9d2bd', y: '#8fdc4a' }, hp: 1.1, dmg: 0.9, spd: 2.1, ai: 'summoner', el: 'pois', r: 0.32, pcol: '#8fdc4a', summon: 'skel', xp: 1.5 },
+};
+const THEMES = [
+  { name: 'The Crypt', floor: ['#3b3a40', '#34333a', '#42414a'], wall: ['#5a5964', '#3f3e48', '#6f6e7c'], pool: ['rat', 'rat', 'skel', 'skel', 'archer', 'zombie', 'bat'], rare: ['necro'] },
+  { name: 'Gnawed Caverns', floor: ['#40342a', '#382d24', '#4a3d30'], wall: ['#6a5744', '#4a3c2e', '#806a52'], pool: ['spider', 'spider', 'goblin', 'goblin', 'shaman', 'slime', 'bat'], rare: ['ogre'] },
+  { name: 'The Frozen Vault', floor: ['#33414c', '#2c3943', '#3c4c58'], wall: ['#6a8496', '#4a6070', '#86a2b4'], pool: ['wolf', 'frozen', 'frozen', 'wraith', 'wraith', 'skel', 'archer'], rare: ['yeti'] },
+  { name: 'The Hellforge', floor: ['#40282a', '#372224', '#4b2f30'], wall: ['#7a3a34', '#532622', '#964a40'], pool: ['imp', 'imp', 'hound', 'hound', 'bloat', 'cultist', 'zombie'], rare: ['demon'] },
+  { name: 'The Abyss', floor: ['#2e2840', '#272238', '#372f4c'], wall: ['#5a4a86', '#3d3260', '#7260a6'], pool: ['shade', 'shade', 'voidmage', 'bloat', 'hound', 'necro', 'wraith', 'spider'], rare: ['horror', 'demon', 'yeti'] },
+];
+const BOSSES = [
+  { name: 'The Bone King', spr: 'boneking', pal: { w: '#e6dfc8', y: '#e0b23c' }, hp: 24, dmg: 1.9, spd: 2.3, el: 'phys', scale: 2.3, r: 0.7, moves: ['summon', 'volley'], summon: 'skel', pcol: '#e6dfc8' },
+  { name: 'Broodmother', spr: 'spider', pal: { b: '#3a2a34' }, hp: 32, dmg: 2.1, spd: 2.8, el: 'pois', scale: 2.5, r: 0.75, moves: ['summon', 'charge', 'pools'], summon: 'spider', pcol: '#8fdc4a' },
+  { name: 'The Frost Lich', spr: 'mage', pal: { p: '#5a8ab0', s: '#e9f3ff', y: '#7fd4ff' }, hp: 34, dmg: 2.2, spd: 2.2, el: 'cold', scale: 2.2, r: 0.65, moves: ['nova', 'volley', 'teleport'], pcol: '#7fd4ff', ranged: 1 },
+  { name: 'The Pit Lord', spr: 'demon', pal: { d: '#b0281c', h: '#1a1210', y: '#ffd23a' }, hp: 44, dmg: 2.4, spd: 2.4, el: 'fire', scale: 2.6, r: 0.8, moves: ['slam', 'volley', 'charge'], pcol: '#ff7a2f' },
+];
+const ELITE_MODS = {
+  swift: { name: 'Swift', desc: 'moves fast' }, mighty: { name: 'Mighty', desc: 'hits harder' }, vamp: { name: 'Vampiric', desc: 'heals on hit' },
+  molten: { name: 'Molten', desc: 'explodes on death' }, frost: { name: 'Glacial', desc: 'frost pulses' }, shock: { name: 'Charged', desc: 'sparks when struck' },
+  shield: { name: 'Shielded', desc: 'turns invulnerable' }, tele: { name: 'Blinking', desc: 'teleports' }, regen: { name: 'Undying', desc: 'regenerates' },
+};
+const SHRINES = {
+  power: { name: 'Shrine of Fury', desc: '+50% damage', col: '#ff5a3a' }, guard: { name: 'Shrine of Stone', desc: '-50% damage taken', col: '#b9b3a5' },
+  fortune: { name: 'Shrine of Fortune', desc: '+100% magic and gold find', col: '#f4d24a' }, haste: { name: 'Shrine of Gales', desc: '+30% move and attack speed', col: '#8fdc4a' },
+  wisdom: { name: 'Shrine of Lore', desc: '+50% experience', col: '#6f9bff' },
+};
+
+/* ---- 8x8 pixel art ---- */
+const SPR = {
+  hero: '..hhhh../.hhhhhh./..fkfk../..ffff../.cbbbbc./.fbllbf./..b..b../..k..k..',
+  skel: '..wwww../.wkwwkw./..wwww../...ww.../.wwwwww./.w.ww.w./...ww.../..w..w..',
+  boneking: '.y.yy.y./.yyyyyy./.wkwwkw./..wwww../wwwwwwww/w.wwww.w/..wwww../..w..w..',
+  zombie: '..gggg../..gkgk../..gggg../.ttttggg/.tttt.../..tttt../..t..t../..k..k..',
+  rat: '......../......../.....b.b/..bbbbbb/.bbbbbkb/tbbbbbbb/t.b..b../........',
+  bat: '......../b......b/bb.bb.bb/bbbbbbbb/.bbkbkb./..bbbb../...bb.../........',
+  spider: '......../b.b..b.b/.bbbbbb./bbbkbkbb/.bbbbbb./b.bbbb.b/b.b..b.b/........',
+  goblin: '......../e.gggg.e/.egkgke./..gggg../.gllllg./..llll../..g..g../..k..k..',
+  ogre: '..oooo../.okooko./.oommoo./oolllloo/oolllloo/o.llll.o/..oo.oo./..kk.kk.',
+  slime: '......../......../..ssss../.skssks./ssssssss/ssssssss/ssssssss/.ssssss.',
+  ghost: '..wwww../.wwwwww./.wkwwkw./.wwwwww./.wwwwww./.wwwwww./.w.ww.w./........',
+  hound: '......../......h./.....hhh/hhhhhhkh/.hhhhhhh/.hhhhhh./.h..h.h./........',
+  imp: '.r....r./..rrrr../w.rkkr.w/wwrrrrww/w.rrrr.w/...rr.../..r..r../........',
+  demon: 'h......h/hh.dd.hh/.dddddd./.dykkyd./dddddddd/dd.dd.dd/...dd.../..dd.dd.',
+  mage: '...pp.../..pppp../..kyyk../.pppppp./.pppppps/.pppppps/.pppppp./pppppppp',
+  bloat: '..gggg../.gggggg./ggkggkgg/gggggggg/ggpggpgg/gggggggg/.gggggg./..g..g..',
+  // props
+  chest: '......../.yyyyyy./ybbbbbby/ybbyybby/yyyyyyyy/ybbbbbby/ybbbbbby/yyyyyyyy',
+  barrel: '..bbbb../.bddddb./byyyyyyb/bddddddb/bddddddb/byyyyyyb/.bddddb./..bbbb..',
+  shrine: '...ss.../..sggs../..sggs../...ss.../..ssss../.ssssss./.ssssss./ssssssss',
+  stairs: 'kkkkkkkk/kddddddk/kdkkkkdk/kdkddkdk/kdkdkkdk/kdkddddk/kdkkkkkk/kddddddd',
+  bag: '..y..y../...yy.../..bbbb../.bbbbbb./bbbyybbb/bbbbbbbb/bbbbbbbb/.bbbbbb.',
+  // item icons
+  sword: '......mm/.....mmm/....mmm./h..mmm../.hmmm.../..hm..../.h.h..../h.......',
+  axe: '....mm../...mmmm./..hmmmmm/..h.mmmm/.h...mm./.h....../h......./h.......',
+  mace: '....mmm./...mmmmm/...mmmmm/...mmmm./..h.mm../.h....../h......./h.......',
+  dagger: '......../.....mm./....mmm./...mmm../.hhmm.../..hh..../.h.h..../........',
+  spear: '.....mmm/.....mmm/....hmm./...h..../..h...../.h....../h......./........',
+  staff: '....ggg./....gwg./....ggg./...h..../..h...../.h....../h......./h.......',
+  shield: '.mmmmmm./mhhmmhhm/mhhmmhhm/mmmmmmmm/mhhmmhhm/.mhmmhm./..mmmm../...mm...',
+  tome: '.hhhhhh./hmmmmmmh/hmggggmh/hmgwwgmh/hmggggmh/hmmmmmmh/hwwwwwwh/.hhhhhh.',
+  helm: '..mmmm../.mmmmmm./mmmmmmmm/mmhhhhmm/mh.hh.hm/mm.mm.mm/mm.mm.mm/........',
+  chest_i: 'mm....mm/mmm..mmm/mmmmmmmm/.mmhhmm./.mmhhmm./.mmmmmm./.mmmmmm./.mm..mm.',
+  gloves: '......../.m.m.m../.m.m.m../.mmmmm.m/.mmmmmmm/.mmmmmm./..hhhh../..hhhh..',
+  boots: '..mm..../..mm..../..mm..../..mm..../..mmm.../..mmmmm./..mmmmmm/..hhhhhh',
+  amulet: '.h....h./h......h/h......h/.h....h./..h..h../...mm.../..mggm../...mm...',
+  ring: '...gg.../..gwwg../...mm.../..m..m../.m....m./.m....m./..m..m../...mm...',
+  gem: '......../..gggg../.gwgggg./gwgggggg/gggggggg/.gggggg./..gggg../...gg...',
+  potion: '...ww.../...hh.../...mm.../..mrrm../.mrwrrm./.mrrrrm./.mrrrrm./..mmmm..',
+  coin: '......../..yyyy../.yywwyy./.ywyyyy./.yyyyyy./.yyyyyy./..yyyy../........',
+};
+const BASEPAL = { k: '#140f0d', w: '#f1ead8', f: '#e0b08a', m: '#aab0b8', h: '#6a4a2a', g: '#4ad0c0', y: '#e0b23c', r: '#d8352f', l: '#3a2a1a', b: '#7a5a3a', d: '#4a3622', s: '#8a8a94', t: '#5a4a3a' };
+
+/* ---- phase 1: runes, sets, events ---- */
+// one of two runes per active skill, chosen at rank 3
+const RUNES = {
+  cleave: [['rend', 'Rend', 'Enemies hit bleed for the same damage again over 4s.'], ['wave', 'Shockwave', 'Also sends a wave through everything ahead for 120% damage.']],
+  leap: [['quake', 'Aftershock', 'The ground keeps shaking for 3s: 60% damage every half second.'], ['bound', 'Bound', 'Costs no mana and recharges 40% faster.']],
+  warcry: [['rally', 'Rallying Cry', 'Also heals 30% of your life.'], ['dread', 'Dread Howl', 'Enemies caught are slowed and take 25% more damage for 6s.']],
+  whirl: [['vortex', 'Vortex', 'Drags nearby enemies into the blades.'], ['pyre', 'Pyre', 'The spin deals fire damage and sets enemies burning.']],
+  dash: [['backstab', 'Backstab', 'Your next strike within 3s always crits for double damage.'], ['trail', 'Cinder Trail', 'Leaves a line of fire for 3s: 40% damage every half second.']],
+  knives: [['pierce', 'Razor Wind', 'Knives pass through every enemy in their path.'], ['cone', 'Focused Throw', 'All twelve knives fly in a tight cone at your target.']],
+  flurry: [['rush', 'Blood Rush', '+4% life steal while the flurry lasts.'], ['tempest', 'Tempest', 'Each strike arcs lightning to another enemy for 50% damage.']],
+  trap: [['cluster', 'Cluster', 'Drops three traps instead of one.'], ['frost', 'Frost Trap', 'Deals cold damage and freezes for 2s when it bursts.']],
+  fireball: [['volley', 'Volley', 'Throws three fireballs in a spread, each for 60% of the damage.'], ['napalm', 'Napalm', 'Leaves burning ground for 4s: 35% damage every half second.']],
+  nova: [['shatter', 'Shatter', 'Frozen enemies that die burst in ice for 100% damage.'], ['rime', 'Rime Guard', 'You take 40% less damage for 4s after casting.']],
+  chain: [['overload', 'Overload', 'Each jump hits 15% harder than the last.'], ['conduit', 'Conduit', 'Restores 4 mana for every enemy struck.']],
+  meteor: [['shower', 'Shower', 'Three smaller meteors fall around the target, each for 45% of the damage.'], ['comet', 'Comet', 'Deals cold damage and freezes for 2s.']],
+};
+const SETS = {
+  grave: { name: "Gravewarden's Oath", pieces: { helm: "Gravewarden's Visage", chest: "Gravewarden's Plate", shield: "Gravewarden's Wall" }, b2: { armorPct: 25, block: 8 }, t2: '+25% armor and +8% block.', t3: 'Might skills deal 40% more damage. Being struck heals 3% of your life.' },
+  night: { name: "Nightstalker's Guile", pieces: { gloves: "Nightstalker's Grips", boots: "Nightstalker's Tread", amulet: "Nightstalker's Fang" }, b2: { crit: 8, move: 10 }, t2: '+8% critical chance and +10% move speed.', t3: 'Finesse skills deal 40% more damage. Kills reset Shadow Dash.' },
+  archon: { name: "Archon's Regalia", pieces: { helm: "Archon's Circlet", tome: "Archon's Codex", ring: "Archon's Seal" }, b2: { mana: 40, mpRegen: 2 }, t2: '+40 mana and +2 mana regen.', t3: 'Sorcery skills deal 40% more damage. Skills have a 20% chance to cost no mana.' },
+  blood: { name: 'Bloodmoon Rites', pieces: { chest: 'Bloodmoon Harness', gloves: 'Bloodmoon Claws', ring: 'Bloodmoon Band' }, b2: { leech: 2, aspd: 10 }, t2: '+2% life steal and +10% attack speed.', t3: 'Below half life: 40% more damage and 20% more attack speed.' },
+  fool: { name: "Fortune's Folly", pieces: { boots: "Fool's Slippers", amulet: "Fool's Charm", ring: "Fool's Loop" }, b2: { mf: 40, gf: 60 }, t2: '+40% magic find and +60% gold find.', t3: 'Elites and bosses drop one more item. +12% move speed.' },
+};
+MON.hoarder = { name: 'Hoarder', spr: 'goblin', pal: { g: '#e0b23c', e: '#c9962a', l: '#7a4a1a' }, hp: 7, dmg: 0, spd: 3.6, ai: 'flee', r: 0.3, xp: 5 };
+
+/* ---- phase 2: conjuring, new monsters, hazards ---- */
+SCHOOLS.conjure = { name: 'Conjuring', attr: 'vit', col: '#a878e8', blurb: 'Scales with Vitality' };
+Object.assign(SKILLS, {
+  raise: { school: 'conjure', name: 'Raise Skeleton', ab: 'Rs', active: 1, cd: 3, cost: 14, desc: r => `Raise a skeleton that fights beside you until it falls, hitting for ${45 + r * 7}% damage. You can hold ${2 + Math.floor(r / 2)}.` },
+  wolf: { school: 'conjure', name: 'Spirit Wolves', ab: 'Wo', active: 1, cd: 14, cost: 18, desc: r => `Call 2 spirit wolves for 12s. Nothing can harm them and each bite deals ${40 + r * 7}% damage.` },
+  golem: { school: 'conjure', name: 'Bone Golem', ab: 'Go', active: 1, cd: 25, cost: 28, desc: r => `Build a golem that draws enemies onto itself and slams for ${110 + r * 20}% damage. It has ${130 + r * 20}% of your life.` },
+  pact: { school: 'conjure', name: 'Dark Pact', ab: 'Dp', active: 1, cd: 16, cost: 16, desc: r => `For 6s your minions deal ${40 + r * 10}% more damage and strike 40% faster. Mends them by half.` },
+  soulbind: { school: 'conjure', name: 'Soulbind', ab: 'Sb', desc: r => `Take ${r * 4}% less damage while a minion stands.` },
+  gravemight: { school: 'conjure', name: 'Grave Might', ab: 'Gm', desc: r => `Minions deal ${r * 10}% more damage.` },
+  legion: { school: 'conjure', name: 'Undying Legion', ab: 'Ul', desc: r => `Minions have ${r * 20}% more life and mend ${r}% of it each second.` },
+  reap: { school: 'conjure', name: 'Reaping', ab: 'Re', desc: r => `Each kill by a minion restores ${r * 2} mana and ${(r * 0.5).toFixed(1)}% of your life.` },
+});
+Object.assign(RUNES, {
+  raise: [['archer', 'Bone Archers', 'Skeletons fight with bows from range.'], ['burst', 'Volatile', 'A skeleton that falls explodes for 150% damage.']],
+  wolf: [['pack', 'Pack', 'Calls three wolves instead of two.'], ['frost', 'Frostfang', 'Bites deal cold damage and chill.']],
+  golem: [['magma', 'Molten Core', 'Burns everything near it for 40% damage every half second.'], ['bulwark', 'Bulwark', 'You take 20% less damage while the golem stands.']],
+  pact: [['feast', 'Feast', 'While it lasts, every minion hit heals you 1% of your life.'], ['nova', 'Death Pulse', 'Each minion releases a pulse for 100% damage.']],
+});
+ORIGINS.conjurer = { name: 'Gravecaller', blurb: 'Lets the dead do the dying. Every body raised is one more blade.', attr: { str: 4, dex: 4, int: 5, vit: 11 }, gear: ['staff', 'tome'], skill: 'raise', pal: { h: '#5a3a7a', b: '#7a4aa8', c: '#3a2450' } };
+const ALLY = {
+  skel: { spr: 'skel', pal: { w: '#9fe0d0' }, r: 0.3, spd: 4.3, aps: 1, scale: 1 },
+  wolf: { spr: 'hound', pal: { h: '#8fd8f0' }, r: 0.28, spd: 5.6, aps: 1.7, scale: 0.95 },
+  golem: { spr: 'ogre', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
+};
+MON.priest = { name: 'Grave Priest', spr: 'mage', pal: { p: '#c9c2a0', s: '#e0b23c', y: '#8fdc4a' }, hp: 0.9, dmg: 0.7, spd: 2.3, ai: 'healer', el: 'phys', r: 0.32, pcol: '#c9f0a0', xp: 1.5 };
+MON.lurker = { name: 'Tunnel Lurker', spr: 'spider', pal: { b: '#7a2a2a' }, hp: 1.3, dmg: 1.5, spd: 3.6, ai: 'melee', lurk: 1, el: 'pois', r: 0.32, xp: 1.3 };
+MON.stalker = { name: 'Snow Stalker', spr: 'hound', pal: { h: '#f1f6fa' }, hp: 1.2, dmg: 1.5, spd: 3.8, ai: 'melee', lurk: 1, el: 'cold', r: 0.32, xp: 1.3, res: { cold: 0.5 } };
+MON.sapper = { name: 'Sapper', spr: 'goblin', pal: { g: '#c8553a', e: '#a8452f', l: '#2a2a2a' }, hp: 0.8, dmg: 1.2, spd: 2.6, ai: 'lobber', el: 'fire', r: 0.3 };
+MON.bigslime = { name: 'Great Ooze', spr: 'slime', pal: { s: '#3f9a5a' }, hp: 2.6, dmg: 1.3, spd: 1.6, ai: 'melee', el: 'pois', r: 0.48, scale: 1.6, xp: 2, split: 'slime', res: { pois: 0.75 } };
+THEMES[0].pool.push('priest'); THEMES[1].pool.push('lurker', 'sapper'); THEMES[1].rare.push('bigslime'); THEMES[2].pool.push('stalker'); THEMES[3].pool.push('sapper'); THEMES[4].pool.push('lurker', 'priest', 'sapper'); THEMES[4].rare.push('bigslime');
+THEMES.forEach((t, i) => { t.haz = [null, 'pois', 'cold', 'fire', 'light'][i]; });
+const MINI_A = ['Grishnak', 'Vorgul', 'Mordrek', 'Ysolde', 'Karth', 'Bleak Anna', 'Old Thresh', 'Skarn', 'Uldra', 'Hob', 'Sister Maw', 'Ferrik'];
+const MINI_B = ['Flayer', 'Unburied', 'Hollow', 'Gnawer', 'Pale', 'Butcher', 'Widowmaker', 'Ashen', 'Rotmouth', 'Cruel', 'Thrice-Dead', 'Lantern-Eater'];
+
+/* ---- phase 3: endgame ---- */
+const LVL_CAP = 40, LGEM_MAX = 20;
+const pgNeed = l => 20000 + 1500 * l;
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const PARAGON = { might: ['Might', '+1% damage a point'], vigor: ['Vigor', '+1% life a point'], guard: ['Guard', '+1% armor and +0.3% all resists a point'], fortune: ['Fortune', '+1.5% magic find and +2% gold find a point'] };
+const LGEMS = {
+  hunt: { name: "Huntsman's Eye", col: '#ff5a3a', desc: r => `+${(15 + r * 1.5).toFixed(1)}% damage to elites and bosses.` },
+  mountain: { name: 'Heart of the Mountain', col: '#c9a070', desc: r => `+${10 + r}% life.` },
+  storm: { name: 'Stormseed', col: '#ffe95c', desc: r => `Hits have a 15% chance to call lightning for ${100 + r * 10}% damage.` },
+  grave: { name: 'Gravemind', col: '#a878e8', desc: r => `Minions deal ${15 + r * 2}% more damage.` },
+  venom: { name: 'Venom Heart', col: '#8fdc4a', desc: r => `Burning, poison and bleeding deal ${20 + r * 3}% more damage.` },
+  quick: { name: 'Quicksilver Tear', col: '#9fe8e0', desc: r => `+${(5 + r * 0.5).toFixed(1)}% attack speed and -${(3 + r * 0.2).toFixed(1)}% cooldowns.` },
+};
+
+/* ---- phase 4: feel ---- */
+// second animation frame: row index -> replacement row
+const SPR2 = {
+  hero: { 6: '...bb...', 7: '...kk...' }, skel: { 7: '...ww...' }, boneking: { 7: '...ww...' }, zombie: { 6: '...tt...', 7: '...kk...' },
+  rat: { 6: 't..b..b.' }, bat: { 1: '........', 2: '...bb...', 5: 'b.bbbb.b' }, spider: { 1: 'bb....bb', 6: '.bb..bb.' },
+  goblin: { 6: '...gg...', 7: '...kk...' }, ogre: { 6: '.oo...oo', 7: '.kk...kk' }, slime: { 2: '........', 3: '..ssss..', 4: '.skssks.', 7: 'ssssssss' },
+  ghost: { 6: '.ww..ww.' }, hound: { 6: '..h.h..h' }, imp: { 2: '..rkkr..', 4: 'wwrrrrww' }, demon: { 7: '.dd...dd' }, mage: { 6: 'pppppppp', 7: '.pppppp.' }, bloat: { 7: '...gg...' },
+};
+const MUTS = {
+  swift: ['Fleet', 'Monsters move 25% faster.'], brittle: ['Glass', 'Monsters have 30% less life and hit 40% harder.'], volatile: ['Volatile', 'Every monster explodes when it dies.'],
+  giants: ['Giants', 'Monsters are huge: 50% more life, but slower.'], drought: ['Drought', 'Your flask starts empty and will not refill.'], horde: ['Champions', 'Twice as many elites to purge.'],
+};
+const AMB = [
+  { n: 26, col: '#d9d2bd', vx: 0.01, vy: -0.006, a: 0.22, s: 1 },      // crypt dust
+  { n: 30, col: '#8fdc4a', vx: 0.004, vy: -0.02, a: 0.3, s: 1 },       // cavern spores
+  { n: 60, col: '#eaf6ff', vx: -0.05, vy: 0.16, a: 0.55, s: 1.2 },     // snow
+  { n: 40, col: '#ff8a3a', vx: 0.012, vy: -0.12, a: 0.7, s: 1.1 },     // embers
+  { n: 34, col: '#b46cff', vx: 0.02, vy: 0.012, a: 0.45, s: 1.2 },     // void motes
+];
+const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
+
+/* ---- refinement: tutorial, guide, feats ---- */
+const VERSION = '1.9';
+const GUIDE = [
+  ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
+  ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
+  ['Attributes', `<p><b>Strength</b> raises sword, axe, mace and Might damage, and adds armor.</p><p><b>Dexterity</b> raises dagger, spear and Finesse damage, critical chance, attack speed and dodge.</p><p><b>Intellect</b> raises staff and Sorcery damage, and mana.</p><p><b>Vitality</b> raises life and Conjuring damage.</p><p>You gain 5 attribute points and 1 skill point a level, up to level 40. After that, experience earns paragon points with no limit.</p>`],
+  ['Damage and ailments', `<p><b>Physical</b> damage is reduced by armor. The four elements are reduced by their resists, which cap at 75%.</p><p><b>Fire</b> sets enemies burning. <b>Cold</b> chills and slows; some skills freeze outright. <b>Lightning</b> shocks, so the enemy takes 25% more damage. <b>Poison</b> stacks and lingers.</p><p>Monsters use the same elements on you. Check a zone's monsters and bring the matching resist.</p>`],
+  ['Loot', `<p>Gear comes in five grades: Common, <b style="color:#6f9bff">Magic</b> with 1 or 2 affixes, <b style="color:#f4d24a">Rare</b> with 4 or 5, <b style="color:#ff8b2b">Legendary</b> with a unique power, and <b style="color:#3fd070">Set</b> pieces that grant bonuses at two and three worn.</p><p>The bag judges every piece against what you wear. A <b style="color:#8fdc4a">green arrow</b> is an upgrade that gives nothing up, with its gain in percent. An <b>amber diamond</b> is a trade-off worth a look. Dimmed pieces are lesser. The same marks float over drops on the floor.</p><p><b>Auto-equip</b>, in the Bag, puts green-arrow pieces straight on as you pick them up and carries your gems across. It never replaces a legendary, set or locked piece. <b>Auto-scrap</b> turns lesser drops into materials and always lets upgrades and trade-offs through. <b>Lock</b> a piece from its card to protect it. Magic find raises the odds of better grades. Once you hold a set piece, later set drops favor the pieces you lack.</p><p>Elites, mini-bosses, chests, vaults, Hoarders and bosses all drop better gear than common monsters. The first kill of each boss guarantees a legendary.</p>`],
+  ['Forge and gems', `<p><b>Salvage</b> turns gear into materials. <b>Temper</b> adds 8% damage or armor a level, up to +10. <b>Reforge</b> rerolls every affix; <b>Enchant</b> rerolls one, and binds the item to that one. You can add sockets, raise Common to Magic and Magic to Rare.</p><p><b>Reawaken</b> lifts a legendary or set piece to your current depth for a Soul Ember, so a favorite never has to be retired. <b>Recast</b> turns a set piece into another piece of its set.</p><p><b>Gems</b> add damage in a weapon and protection in armor. Three of a kind combine into the next grade. <b>Legendary gems</b> are bought and ranked up with rift shards.</p>`],
+  ['Skills and runes', `<p>There are four schools: Might, Finesse, Sorcery and Conjuring. Any hero can learn any skill; your origin only sets where you start. Each school has four active skills for your bar and four passives.</p><p>Skills rank up to 5. At <b>rank 3</b> an active skill takes one of two <b>runes</b> that change how it works, and you can swap freely. You can respec everything at camp for gold.</p>`],
+  ['The dungeon', `<p>A boss guards every fifth floor. <b>Elites</b> carry one or two powers named in their title; <b>mini-bosses</b> carry three and guard the stairs.</p><p><b>Hoarders</b> flee with a sack of gold and vanish after 14 seconds. <b>Cursed chests</b> start three timed waves. <b>Shrines</b> grant a minute-long blessing. A <b>cracked wall</b> that glints hides a vault: strike it.</p><p>Spike plates flash red before they fire and hurt monsters too. Vents blast their zone's element. <b>Red barrels</b> explode.</p>`],
+  ['Endgame', `<p><b>Keystones</b> drop from bosses on floor 10 and deeper, mini-bosses, elites and cursed chests. One opens a <b>rift</b>: four minutes to kill enough to draw out the Guardian and slay it. Sealing it in time pays rift shards and unlocks the next rank.</p><p>Killing the floor 20 boss unlocks <b>Dread</b>. Each tier gives monsters 45% more life and 22% more damage, and gives you more experience, gold and magic find, with loot three levels higher.</p><p>The <b>daily trial</b> is one floor, laid out the same for everyone, with a mutator that changes each day. <b>Hardcore</b> heroes die for good.</p>`],
+];
+const TOUR = [
+  ['The Last Fire', 'This is your camp. Nothing can hurt you here and the game saves on its own. Pick a floor and Descend whenever you are ready; you can always start from the deepest floor you have reached.'],
+  ['Bounties and trials', 'The Bounty board pays gold and materials for hunts, and progress counts on any floor. The Daily trial is one fixed floor a day with a twist. Rifts open later, once you find a keystone.'],
+  ['The Forge', 'Tap any piece of gear in the Forge tab to temper it, reroll its affixes or add sockets. Salvage what you do not need: the materials pay for the rest.'],
+  ['Trade and Stash', 'The merchant restocks after every descent, the gambler sells mystery gear, and gold also buys flask charges. The Stash keeps gear for another build out of your bag.'],
+  ['Build your hero', 'Hero is where attribute points go. Skills holds four schools, and any hero can learn from all of them. If you want the details, System has a full Guide.'],
+];
+const FEATS = [
+  ['first', 'First Blood', 'Slay a monster.', () => P.kills >= 1], ['k1000', 'Reaper', 'Slay 1,000 monsters.', () => P.kills >= 1000], ['k5000', 'Plague', 'Slay 5,000 monsters.', () => P.kills >= 5000],
+  ['boss', 'Bonebreaker', 'Slay a floor boss.', () => P.bossKills >= 1], ['f10', 'Deeper', 'Reach floor 10.', () => P.maxFloor >= 10], ['f21', 'Hellwalker', 'Pass floor 20.', () => P.maxFloor >= 21], ['f30', 'Abyssal', 'Reach floor 30.', () => P.maxFloor >= 30],
+  ['l20', 'Seasoned', 'Reach level 20.', () => P.level >= 20], ['l40', 'Peerless', 'Reach the level cap.', () => P.level >= LVL_CAP], ['pg10', 'Paragon', 'Reach paragon 10.', () => P.pg.lvl >= 10],
+  ['leg', 'Touched by Legend', 'Wear a legendary.', () => SLOTS.some(s => P.equip[s] && P.equip[s].rar === 3)], ['set', 'Full Regalia', 'Wear three pieces of one set.', () => { const st = G.st && G.st.sets; return !!st && Object.keys(st).some(k => st[k] >= 3); }],
+  ['plus', 'Master Smith', 'Temper an item to +10.', () => SLOTS.some(s => P.equip[s] && P.equip[s].plus >= 10) || P.inv.some(i => i.plus >= 10)], ['gem', 'Flawless Eye', 'Own a Perfect gem.', () => Object.keys(P.gems).some(k => k.slice(-1) === '4')],
+  ['hoard', 'Thief of Thieves', 'Catch a Hoarder.', () => P.cnt.hoard >= 1], ['vault', 'Secret Keeper', 'Open a hidden vault.', () => P.cnt.vault >= 1], ['curse', 'Cursebreaker', 'Break a cursed chest in time.', () => P.cnt.curse >= 1], ['mini', 'Namekiller', 'Slay 5 mini-bosses.', () => P.cnt.mini >= 5],
+  ['rift', 'Riftsealer', 'Seal a rift in time.', () => P.riftMax >= 1], ['rift10', 'Riftwalker', 'Seal a rank 10 rift.', () => P.riftMax >= 10], ['dread', 'Unafraid', 'Unlock Dread.', () => P.dreadMax >= 1], ['daily3', 'Devoted', 'Clear the daily trial 3 days running.', () => P.daily.streak >= 3],
+  ['hc10', 'Fearless', 'Reach floor 10 on a hardcore hero.', () => P.hc && P.maxFloor >= 10],
+];

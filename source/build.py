@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Build Emberdeep. Run from the source/ folder:  python3 build.py
+
+Writes two things:
+  ../index.html, ../sw.js, ../manifest.webmanifest   the web app served by GitHub Pages
+  dist/index.html                                    the single-file version for a Claude artifact
+Fonts (../fonts) and icons (../icons) are committed and not rebuilt here.
+"""
+import glob, os, hashlib, json, re
+here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)
+css = open('src/style.css').read()
+js = '\n'.join(open(f).read() for f in sorted(glob.glob('src/0*.js')))
+tpl = open('src/index.tpl.html').read().replace('/*__JS__*/', js)
+ver = re.search(r"const VERSION = '([^']+)'", js).group(1)
+
+head_art = '''<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Jersey+15&display=swap" rel="stylesheet">'''
+os.makedirs('dist', exist_ok=True)
+art = tpl.replace('<!--__HEAD__-->', head_art).replace('/*__CSS__*/', css)
+open('dist/index.html', 'w').write(art); open('dist/game.js', 'w').write(js)
+
+fontcss = '''@font-face { font-family: "Pirata One"; src: url("fonts/pirata-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Jersey 15"; src: url("fonts/jersey-15.woff2") format("woff2"); font-display: swap; }
+'''
+head_web = '''<meta name="description" content="Emberdeep: an old-school dungeon crawler. Descend, kill, loot, go deeper.">
+<meta name="theme-color" content="#0a0706">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Emberdeep">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/pirata-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jersey-15.woff2" as="font" type="font/woff2" crossorigin>
+<script>window.EMBER_WEB = 1;</script>'''
+web = tpl.replace('<!--__HEAD__-->', head_web).replace('/*__CSS__*/', fontcss + css)
+open('../index.html', 'w').write(web)
+json.dump({"name": "Emberdeep", "short_name": "Emberdeep", "description": "An old-school dungeon crawler. Descend, kill, loot, go deeper.", "start_url": "./", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any", "background_color": "#0a0706", "theme_color": "#0a0706", "categories": ["games"],
+           "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}, open('../manifest.webmanifest', 'w'), indent=1)
+shell = ['./', 'index.html', 'manifest.webmanifest', 'fonts/pirata-one.woff2', 'fonts/jersey-15.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png']
+tag = ver + '-' + hashlib.sha1(web.encode()).hexdigest()[:8]
+open('../sw.js', 'w').write('''// Emberdeep offline support. The page is fetched fresh when online and served from cache when not.
+const CACHE = 'emberdeep-%s', SHELL = %s;
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('emberdeep-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+  if (r.mode === 'navigate') { e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(CACHE).then(c => c.put('./', cp)); return res; }).catch(() => caches.match('./').then(m => m || caches.match('index.html')))); return; }
+  e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open(CACHE).then(c => c.put(r, cp)); } return res; })));
+});
+''' % (tag, json.dumps(shell)))
+print('Emberdeep', ver, '| web', len(web), 'bytes | artifact', len(art), 'bytes | cache', tag)
