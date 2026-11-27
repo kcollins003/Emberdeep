@@ -273,6 +273,9 @@ body.lefty #pad > * { transform: scaleX(-1); }
 .filebtn { display: block; text-align: center; cursor: pointer; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
+#sndHint { color: var(--gold); font-size: 16px; animation: bob 1.4s ease-in-out infinite; display: inline-block; }
+#sndHint[hidden] { display: none; }
+
 </style>
 </head>
 <body>
@@ -686,7 +689,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '1.9';
+const VERSION = '1.10';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -2644,7 +2647,12 @@ function banner(a, b) { const el = $('banner'); el.children[0].textContent = a; 
 
 /* ---- audio ---- */
 let actx = null, nbuf = null; const lastSfx = {};
-function audioInit() { if (actx || (!S.sfx && S.music === false)) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); nbuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { actx = null; } }
+function audioInit() { if (actx || (!S.sfx && S.music === false)) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); nbuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; actx.onstatechange = audioGreet; audioGreet(); } catch (e) { actx = null; } }
+// Browsers only let sound start after the page is allowed to play it. audioKick asks on every chance: at launch, on any touch or key, and on return from the background.
+let greeted = false;
+function audioGreet() { if (greeted || !actx || actx.state !== 'running') return; greeted = true; if (S.sfx && G.mode === 'title') { try { tone(220, 0.7, 'triangle', 0.07); tone(329.63, 0.7, 'triangle', 0.06, 0, 0.14); tone(440, 1.1, 'sine', 0.06, 0, 0.28); } catch (e) { /* optional */ } } }
+function audioKick() { audioInit(); if (actx && actx.state !== 'running') { try { const p = actx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { /* blocked until a gesture */ } } }
+function audioBlocked() { return (S.sfx || S.music !== false) && (!actx || actx.state !== 'running'); }
 function tone(f, d, type, v, f2, dl) { const t = actx.currentTime + (dl || 0), o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.03); }
 function noise(d, v, freq, dl) { const t = actx.currentTime + (dl || 0), s = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter(); s.buffer = nbuf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t); s.stop(t + d + 0.03); }
 /* ---- music: a small generative loop per zone ---- */
@@ -3267,7 +3275,7 @@ function showTitle() {
   try { const gr = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); if (gr.length) s += `<p class="note">Fallen: ${gr.slice(0, 3).map(g => 'level ' + g.l + ' ' + (ORIGINS[g.o] ? ORIGINS[g.o].name : 'hero') + ', ' + esc(g.f)).join(' · ')}</p>`; } catch (e) { /* storage optional */ }
   s += `<div class="trow"><button type="button" class="ghostb" data-act="modal" data-k="guide">How to play</button><button type="button" class="ghostb" data-act="modal" data-k="options">Options</button></div>`;
   $('tmenu').innerHTML = s;
-  $('ver').innerHTML = `Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
+  $('ver').innerHTML = `<span id="sndHint" hidden>Tap anywhere for sound<br></span>Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
 }
 function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }
@@ -3350,13 +3358,14 @@ function bindInput() {
 }
 
 /* ============ MAIN ============ */
-let lastT = 0, saveT = 0, cloudT = 0;
+let lastT = 0, saveT = 0, cloudT = 0, hintT = 0;
 function frame(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000 || 0); lastT = t;
   padPoll();
   update(dt);
   render();
   musicTick();
+  if (G.mode === 'title' && (hintT = (hintT + 1) % 20) === 0) { const h = $('sndHint'); if (h) h.hidden = !audioBlocked(); }
   if (G.mode === 'dungeon') {
     hudFrame();
     saveT += dt; if (saveT > 20) { saveT = 0; saveLocal(); }
@@ -3375,11 +3384,13 @@ function boot(hot) {
   $('flaskImg').src = iconURL('potion');
   bindInput();
   showTitle();
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(n => window.addEventListener(n, audioKick, { capture: true, passive: true }));
+  audioKick();
   cloudInit(nd => {
     if (G.mode === 'dungeon' || G.mode === 'dead') return;
     if (applySave(nd)) { if (G.mode === 'camp') { recalc(); renderPanel(); } else showTitle(); toast('Loaded your saved hero', '#e0b23c'); }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
   requestAnimationFrame(frame);
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (P ? { save: serialize() } : {})); } catch (e) { /* not in viewer */ }

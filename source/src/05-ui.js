@@ -10,7 +10,12 @@ function banner(a, b) { const el = $('banner'); el.children[0].textContent = a; 
 
 /* ---- audio ---- */
 let actx = null, nbuf = null; const lastSfx = {};
-function audioInit() { if (actx || (!S.sfx && S.music === false)) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); nbuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } catch (e) { actx = null; } }
+function audioInit() { if (actx || (!S.sfx && S.music === false)) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); nbuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate); const d = nbuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; actx.onstatechange = audioGreet; audioGreet(); } catch (e) { actx = null; } }
+// Browsers only let sound start after the page is allowed to play it. audioKick asks on every chance: at launch, on any touch or key, and on return from the background.
+let greeted = false;
+function audioGreet() { if (greeted || !actx || actx.state !== 'running') return; greeted = true; if (S.sfx && G.mode === 'title') { try { tone(220, 0.7, 'triangle', 0.07); tone(329.63, 0.7, 'triangle', 0.06, 0, 0.14); tone(440, 1.1, 'sine', 0.06, 0, 0.28); } catch (e) { /* optional */ } } }
+function audioKick() { audioInit(); if (actx && actx.state !== 'running') { try { const p = actx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { /* blocked until a gesture */ } } }
+function audioBlocked() { return (S.sfx || S.music !== false) && (!actx || actx.state !== 'running'); }
 function tone(f, d, type, v, f2, dl) { const t = actx.currentTime + (dl || 0), o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.03); }
 function noise(d, v, freq, dl) { const t = actx.currentTime + (dl || 0), s = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter(); s.buffer = nbuf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t); s.stop(t + d + 0.03); }
 /* ---- music: a small generative loop per zone ---- */
@@ -633,7 +638,7 @@ function showTitle() {
   try { const gr = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); if (gr.length) s += `<p class="note">Fallen: ${gr.slice(0, 3).map(g => 'level ' + g.l + ' ' + (ORIGINS[g.o] ? ORIGINS[g.o].name : 'hero') + ', ' + esc(g.f)).join(' · ')}</p>`; } catch (e) { /* storage optional */ }
   s += `<div class="trow"><button type="button" class="ghostb" data-act="modal" data-k="guide">How to play</button><button type="button" class="ghostb" data-act="modal" data-k="options">Options</button></div>`;
   $('tmenu').innerHTML = s;
-  $('ver').innerHTML = `Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
+  $('ver').innerHTML = `<span id="sndHint" hidden>Tap anywhere for sound<br></span>Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
 }
 function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }

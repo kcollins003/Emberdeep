@@ -251,3 +251,6 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #mcard .sub { color: var(--dim); font-size: 15px; margin: 0; }
 .filebtn { display: block; text-align: center; cursor: pointer; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+#sndHint { color: var(--gold); font-size: 16px; animation: bob 1.4s ease-in-out infinite; display: inline-block; }
+#sndHint[hidden] { display: none; }
