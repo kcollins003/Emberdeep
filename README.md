@@ -24,6 +24,8 @@ Your hero is saved in the browser on the device you play on. To move a hero to a
 
 1. Edit the files in `source/src/`.
 2. Run `python3 source/build.py`.
-3. Commit and push. GitHub Pages republishes within a minute or two, and players get the new version the next time they open the game online.
+3. Commit and push to `main`, then publish with `git push origin main:gh-pages`. GitHub Pages serves the `gh-pages` branch and republishes within a minute or two; players get the new version the next time they open the game online.
+
+The address is case-sensitive: it must be `/Emberdeep/` with a capital E.
 
 The version number lives in `source/src/01-data.js` as `VERSION`.
