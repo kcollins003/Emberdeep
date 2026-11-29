@@ -231,7 +231,8 @@ const TABS = {
     <div class="attr">${Object.keys(PARAGON).map(k => `<div>${PARAGON[k][0]}<small>${PARAGON[k][1]}</small></div><b>${P.pg[k]}</b><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="1" ${P.pg.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="5" ${P.pg.pts < 5 ? 'disabled' : ''}>+5</button>`).join('')}</div>
     <button type="button" class="btn" data-act="pgreset" ${P.pg.might + P.pg.vigor + P.pg.guard + P.pg.fortune ? '' : 'disabled'}>Reset paragon points<small>free</small></button></div>` : `<p class="hint">Level ${LVL_CAP} is the cap. After it, experience earns paragon points with no limit.</p>`}
     <div class="slab"><b>Offense</b>${kv([['Weapon damage', Math.round(st.wmin) + '–' + Math.round(st.wmax)], ['Attacks/s', st.aps.toFixed(2)], ['Attack damage/s', fmt(st.dps)], ['Skill power', fmt(st.skillPow)], ['Critical chance', st.crit.toFixed(1) + '%'], ['Critical damage', pc(st.critMult * 100)], ['Life steal', st.leech.toFixed(1) + '%'], ['Life per hit', st.loh], ['Cooldown cut', pc(st.cdr)], ['Stun chance', pc(st.stun)]])}</div>
-    <div class="slab"><b>Defense</b>${kv([['Life', st.maxHp], ['Mana', st.maxMp], ['Armor', st.armor + ' (' + pc(armorDR(st.armor, Math.max(G.floor, 1)) * 100) + ')'], ['Dodge', pc(st.dodge)], ['Close quarters', st.melee ? '-15% damage' : 'ranged: none'], ['Block', pc(st.block)], ['Thorns', st.thorns], ['Fire resist', pc(st.res.fire)], ['Cold resist', pc(st.res.cold)], ['Lightning resist', pc(st.res.light)], ['Poison resist', pc(st.res.pois)], ['Life regen/s', st.hpRegen.toFixed(1)], ['Mana regen/s', st.mpRegen.toFixed(1)]])}</div>
+    <div class="slab"><b>Defense</b>${kv([['Toughness', fmt(st.tough)], ['Life', st.maxHp], ['Mana', st.maxMp], ['Armor', st.armor + ' (' + pc(armorDR(st.armor, Math.max(G.floor, 1)) * 100) + ')'], ['Dodge', pc(st.dodge)], ['Close quarters', st.melee ? '-15% damage' : 'ranged: none'], ['Block', pc(st.block)], ['Thorns', st.thorns], ['Fire resist', pc(st.res.fire)], ['Cold resist', pc(st.res.cold)], ['Lightning resist', pc(st.res.light)], ['Poison resist', pc(st.res.pois)], ['Life regen/s', st.hpRegen.toFixed(1)], ['Mana regen/s', st.mpRegen.toFixed(1)]])}</div>
+    <p class="hint">Tap any stat, here or on an item, for what it means.</p>
     <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)]])}</div>
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
@@ -566,6 +567,28 @@ function talentHTML() {
   });
   return h + `<p class="hint">Swap any talent freely at camp.</p></div>`;
 }
+/* ---- tap to explain ---- */
+function tipLookup(txt) {
+  txt = String(txt || '').toLowerCase().replace(/\s+/g, ' ').trim(); if (!txt) return null;
+  let best = null, bs = 0;
+  for (const k in TIPS) { const i = txt.indexOf(k); if (i < 0) continue; const sc = k.length + (i === 0 ? 100 : i < 8 ? 40 : 0); if (sc > bs) { bs = sc; best = TIPS[k]; } }
+  return best;
+}
+function showTip(t) { const el = $('tip'); el.innerHTML = `<b>${t[0]}</b><p>${t[1]}</p><small>Tap anywhere to close</small>`; el.hidden = false; UI.tipAt = performance.now(); }
+function hideTip() { $('tip').hidden = true; }
+function tipFor(el) {
+  // a value in a two-column list is explained by its label
+  if (el.parentElement && el.parentElement.classList.contains('kv') && el.tagName === 'B') el = el.previousElementSibling || el;
+  if (el.parentElement && el.parentElement.classList.contains('attr') && el.tagName === 'B') el = el.previousElementSibling || el;
+  if (el.tagName === 'SMALL' && el.parentElement && !el.parentElement.closest('button')) { let own = ''; for (const c of el.parentElement.childNodes) if (c.nodeType === 3) own += c.textContent; if (tipLookup(own)) el = el.parentElement; }
+  for (let n = 0; el && n < 3; n++, el = el.parentElement) {
+    if (el.id === 'pbody' || el.id === 'card' || el.id === 'mcard' || el.id === 'panel') break;
+    let txt = ''; for (const c of el.childNodes) if (c.nodeType === 3) txt += c.textContent;      // own text first, so a row's small print does not hijack it
+    let t = tipLookup(txt); if (!t && el.textContent.length <= 70) t = tipLookup(el.textContent);
+    if (t) { showTip(t); return true; }
+  }
+  return false;
+}
 function tutHL() { document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl')); const T = G.tut, s0 = T && TUT[T.step]; if (!s0 || !s0.hl || G.mode !== 'dungeon') return; const el = $(s0.hl); if (el) el.classList.add('hl'); }
 function tutShow() {
   const T = G.tut, s0 = T && TUT[T.step], el = $('tut'); if (!s0) { tutHide(); return; }
@@ -684,6 +707,8 @@ function hudFrame() {
 const keys = {};
 function keyVec() { let x = 0, y = 0; if (keys.KeyA || keys.ArrowLeft) x--; if (keys.KeyD || keys.ArrowRight) x++; if (keys.KeyW || keys.ArrowUp) y--; if (keys.KeyS || keys.ArrowDown) y++; if (!joy.on) { input.mx = x; input.my = y; } }
 function bindInput() {
+  document.addEventListener('pointerdown', () => { if (!$('tip').hidden && performance.now() - (UI.tipAt || 0) > 150) hideTip(); }, true);
+  document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
   document.addEventListener('click', onAct);
   document.addEventListener('change', e => { const f = e.target && e.target.id === 'loadFile' && e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { UI.loadTxt = String(r.result || ''); UI.loadErr = ''; renderModal(); }; r.readAsText(f); });
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { closeSheet(); } });
