@@ -236,7 +236,7 @@ const TABS = {
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
   skills() {
-    let s = `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
+    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
     <div class="bar">${P.bar.map((id, i) => `<div>${id ? `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
     for (const sc in SCHOOLS) {
       const S_ = SCHOOLS[sc];
@@ -509,6 +509,7 @@ const ACT = {
     document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); $('title').hidden = true; $('hud').hidden = true; G.mode = 'title'; enterCamp(); cloudFlush();
     toast('Loaded your level ' + P.level + ' ' + ORIGINS[P.origin].name, '#8fdc4a', 6500); sfx('level'); return 'none';
   },
+  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; P.talents[i] = d.k; sfx('level'); },
   tuttoggle() { UI.noTut = !UI.noTut; showTitle(); return 'none'; },
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
@@ -556,6 +557,15 @@ const ACT = {
   origin(d) { if (P && !confirmTap('origin' + d.k)) { showTitle(); return 'none'; } UI.picking = false; newCharacter(d.k); P.hc = !!UI.hc; UI.hc = false; P.tut = UI.noTut ? 1 : 0; $('title').hidden = true; if (P.tut) { enterCamp(); banner('The descent begins', 'Spend your points, then go down'); } else beginTutorial(); return 'none'; },
 };
 /* ---- tutorial card ---- */
+function talentHTML() {
+  const open = talentsOpen(); let h = `<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Talents</b><span class="hint" style="${open ? 'color:var(--gold)' : ''}">${open ? open + ' to choose' : 'one of three, every five levels'}</span></div>`;
+  TALENTS.forEach((t, i) => {
+    const cur = P.talents[i];
+    if (P.level < t.lvl) { h += `<p class="tierlock"><small>Level ${t.lvl}</small> ${t.opts.map(o => o[1]).join(' · ')}</p>`; return; }
+    h += `<div class="tier"><small>Level ${t.lvl}${cur ? '' : ' · choose one'}</small><div class="topts">${t.opts.map(o => `<button type="button" class="tal${cur === o[0] ? ' on' : ''}" data-act="talent" data-i="${i}" data-k="${o[0]}" ${cur && cur !== o[0] && G.mode !== 'camp' ? 'disabled' : ''}><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>`;
+  });
+  return h + `<p class="hint">Swap any talent freely at camp.</p></div>`;
+}
 function tutHL() { document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl')); const T = G.tut, s0 = T && TUT[T.step]; if (!s0 || !s0.hl || G.mode !== 'dungeon') return; const el = $(s0.hl); if (el) el.classList.add('hl'); }
 function tutShow() {
   const T = G.tut, s0 = T && TUT[T.step], el = $('tut'); if (!s0) { tutHide(); return; }
@@ -655,7 +665,7 @@ function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the da
 function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);
-  $('ptsDot').hidden = !(P.pts || P.sp || P.pg.pts);
+  $('ptsDot').hidden = !(P.pts || P.sp || P.pg.pts || talentsOpen());
   for (let i = 0; i < 4; i++) { const id = P.bar[i], el = $('sk' + i); el.className = 'pb sk' + (id ? '' : ' none'); el.innerHTML = id ? `<span style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</span><i class="key">${i + 1}</i><div class="cd" style="height:0"></div>` : `<i class="key">${i + 1}</i>`; el.setAttribute('aria-label', id ? SKILLS[id].name : 'Empty skill slot'); }
   if (G.pl) { $('flaskN').textContent = G.pl.flask; $('bFlask').classList.toggle('empty', G.pl.flask <= 0); }
   tutHL();

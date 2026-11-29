@@ -4,7 +4,8 @@ const input = { mx: 0, my: 0, attack: false };
 G.allies = []; G.haz = []; G.lurk = []; G.mini = null; G.stop = 0;
 function hitStop(t) { if (S.juice !== false) G.stop = Math.max(G.stop || 0, t); }
 
-function mobBase(f) { const d = G.dread || 0; return { hp: 14 * (1 + 0.55 * (f - 1)) * Math.pow(1.075, f - 1) * Math.pow(1.45, d), dmg: 6.5 * (1 + 0.34 * (f - 1)) * Math.pow(1.055, f - 1) * Math.pow(1.22, d) }; }
+// The ramp eases in over floors 2 to 8 so the first floors stay gentle, then holds, so there is no step later on.
+function mobBase(f) { const d = G.dread || 0, k = Math.min(1, Math.max(0, f - 1) / 7); return { hp: 14 * (1 + 0.55 * (f - 1)) * Math.pow(1.075, f - 1) * Math.pow(1.45, d) * (1 + 0.30 * k), dmg: 6.5 * (1 + 0.34 * (f - 1)) * Math.pow(1.055, f - 1) * Math.pow(1.22, d) * (1 + 0.35 * k) }; }
 function themeFor(f) { return THEMES[Math.min(4, Math.floor((f - 1) / 5))]; }
 function recalc() { G.st = computeStats(); if (G.pl) { G.pl.hp = Math.min(G.pl.hp, G.st.maxHp); G.pl.mp = Math.min(G.pl.mp, G.st.maxMp); } }
 
@@ -163,7 +164,7 @@ function startFloor(f, rift, tut) {
   G.pl = {
     x: m.start.cx + 0.5, y: m.start.cy + 0.5, r: 0.3, hp: old && !old.dead ? old.hp : G.st.maxHp, mp: old && !old.dead ? old.mp : G.st.maxMp,
     dir: 0, face: 1, swing: null, cds: {}, buffs: old && !old.dead ? old.buffs : {}, burnT: 0, burnD: 0, poisT: 0, poisD: 0, chillT: 0,
-    inv: 0, whirl: 0, whirlT: 0, flask: P.flask.max, flaskK: 0, flaskCd: 0, healT: 0, healR: 0, hits: 0, thirstN: 0, thirstT: 0, secondCd: old ? old.secondCd || 0 : 0, frostCd: 0, leap: null, flash: 0, dead: false, step: 0,
+    inv: 0, whirl: 0, whirlT: 0, flask: flaskMax(), flaskK: 0, flaskCd: 0, healT: 0, healR: 0, hits: 0, thirstN: 0, thirstT: 0, secondCd: old ? old.secondCd || 0 : 0, frostCd: 0, leap: null, flash: 0, dead: false, step: 0,
   };
   G.mode = 'dungeon'; G.paused = false; G.stop = 0;
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
@@ -271,6 +272,12 @@ function playerHit(e, coeff, o) {
   if (buffOn('power')) m *= 1.5;
   if (pl.thirstT > 0) m *= 1 + pl.thirstN * 0.05;
   if (st.pw.set_blood && pl.hp < st.maxHp * 0.5) m *= 1.4;
+  const tl = st.tal;
+  if (tl.execute && e.hp < e.maxHp * 0.3) m *= 1.3;
+  if (tl.slayer && (e.elite || e.boss || e.mini)) m *= 1.2;
+  if (tl.crowd && pl.crowdN >= 3) m *= 1.15;
+  if (tl.momentum && pl.momT > 0) m *= 1.3;
+  if (tl.retaliate && pl.retT > 0) m *= 1.2;
   if (st.pw.lg_hunt && (e.elite || e.boss)) m *= 1 + (15 + st.pw.lg_hunt * 1.5) / 100;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
   const crit = bs || chance(st.crit / 100); if (crit) m *= st.critMult;
@@ -351,7 +358,7 @@ function gainXp(v) {
     while (P.level < LVL_CAP && P.xp >= xpNeed(P.level)) { P.xp -= xpNeed(P.level); P.level++; P.pts += 5; P.sp += 1; up = true; }
     if (P.level >= LVL_CAP) { v = P.xp; P.xp = 0; }
   }
-  if (up) { recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); banner('Level ' + P.level, P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
+  if (up) { recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); banner('Level ' + P.level, TALENTS.some(t => t.lvl === P.level) ? 'A talent to choose, in Skills' : P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
   if (P.level >= LVL_CAP && v > 0) {
     const pg = P.pg; pg.xp += v; let pu = false;
     while (pg.xp >= pgNeed(pg.lvl)) { pg.xp -= pgNeed(pg.lvl); pg.lvl++; pg.pts++; pu = true; }
@@ -415,7 +422,7 @@ function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.drea
 function killEnemy(e, o) {
   if (e.dead) return; e.dead = true;
   o = o || {}; const pl = G.pl, st = G.st, f = e.f;
-  P.kills++;
+  P.kills++; if (st.tal.bloodlust && !pl.dead) pl.hp = Math.min(st.maxHp, pl.hp + st.maxHp * 0.03);
   parts(e.x, e.y, e.boss ? 60 : 10, e.elite ? RAR[e.elite].col : '#8a1f1a', e.boss ? 8 : 4);
   G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 0.6 : 0.26 });
   if (e.boss) hitStop(0.3); else if (e.mini) hitStop(0.2); else if (e.elite) hitStop(0.09);
@@ -428,7 +435,7 @@ function killEnemy(e, o) {
     bountyTick('kill'); bountyTick('type', e.key); if (e.elite) bountyTick('elite'); if (e.boss) bountyTick('boss');
     gainXp((6 + 4 * f) * (e.d.xp || 1) * [1, 3, 6][e.elite] * (e.boss ? 25 : 1) * (e.mini ? 3 : 1));
     if (e.boss || e.elite || chance(0.45)) dropGold(e.x, e.y, (3 + 2 * f) * rnd(0.6, 1.6) * [1, 4, 8][e.elite] * (e.boss ? 30 : 1));
-    let n = e.boss ? 5 : e.elite === 2 ? 2 + (chance(0.5) ? 1 : 0) : e.elite === 1 ? 1 + (chance(0.5) ? 1 : 0) : chance(0.13) ? 1 : 0;
+    let n = e.boss ? 4 : e.elite === 2 ? 2 : e.elite === 1 ? 1 : chance(0.085) ? 1 : 0;
     if (st.pw.set_fool && (e.boss || e.elite)) n++;
     if (e.key === 'hoarder') n = 3;
     if (e.mini) n = 4;
@@ -441,7 +448,7 @@ function killEnemy(e, o) {
       dropItem(e.x, e.y, makeItem(LL + (e.boss ? 2 : e.elite ? 1 : 0) + rint(-1, 0), o2));
     }
     if (e.boss) { dropGem(e.x, e.y, f + 5); dropGem(e.x, e.y, f + 5); } else if (chance(e.elite ? 0.3 : 0.03)) dropGem(e.x, e.y, f);
-    pl.flaskK++; if (pl.flaskK >= 14) { pl.flaskK = 0; if (pl.flask < P.flask.max && !(G.rift && G.rift.mut === 'drought')) { pl.flask++; hudDirty(); } }
+    pl.flaskK++; if (pl.flaskK >= 14) { pl.flaskK = 0; if (pl.flask < flaskMax() && !(G.rift && G.rift.mut === 'drought')) { pl.flask++; hudDirty(); } }
   }
   if (e.key === 'hoarder' && !e.minion) { for (let i = 0; i < 6; i++) dropGold(e.x, e.y, (8 + 5 * f) * rnd(0.8, 1.6)); dropGem(e.x, e.y, f + 3); dropGem(e.x, e.y, f + 3); banner('Hoarder slain', 'Its sack bursts open'); bountyTick('hoard'); P.cnt.hoard++; sfx('legend'); }
   if (e.mini) { G.mini = null; P.cnt.mini++; if (chance(0.4)) gainKey(1); dropGem(e.x, e.y, f + 3); dropGem(e.x, e.y, f + 3); banner(e.name + ' is slain', 'A name the deep will not miss'); sfx('legend'); G.shake = 0.4; }
@@ -527,13 +534,15 @@ function hurtPlayer(amount, el, src, o) {
   }
   let dmg = amount;
   if (el === 'phys') { const wc = buffOn('warcry'); dmg *= 1 - armorDR(st.armor * (wc ? 1 + wc.v.armor : 1), G.floor); }
-  else dmg *= 1 - st.res[el] / 100;
+  else dmg *= (1 - st.res[el] / 100) * (1 - 0.35 * armorDR(st.armor, G.floor));
+  if (st.tal.thick) dmg *= 0.9;
   if (buffOn('guard')) dmg *= 0.5;
   if (st.melee) dmg *= 0.85;
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg);
-  pl.hp -= dmg;
+  pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
+  if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
     pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt');
     num(pl.x, pl.y, Math.round(dmg), '#ff5a4a');
@@ -573,7 +582,7 @@ function nearestEnemy(maxD, needVis) {
 }
 function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (e) { pl.dir = Math.atan2(e.y - pl.y, e.x - pl.x); pl.face = e.x < pl.x ? -1 : 1; } return e; }
 function rn(id) { const r = P.runes ? P.runes[id] : null; return r !== undefined && r !== null && RUNES[id] && rank(id) >= 3 ? RUNES[id][r][0] : null; }
-function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1)); }
+function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1) * (G.st.tal.flow ? 0.85 : 1)); }
 function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (id === 'leap' && rn('leap') === 'bound' ? 0.6 : 1); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
 function castSkill(id, free) {
@@ -706,7 +715,7 @@ function evade() {
   if (ml > 0.2) { dx /= ml; dy /= ml; }
   else { const e = nearestEnemy(4, true); if (e) { const d = dist(pl.x, pl.y, e.x, e.y) || 1; dx = (pl.x - e.x) / d; dy = (pl.y - e.y) / d; } else { dx = Math.cos(pl.dir); dy = Math.sin(pl.dir); } }
   if (G.tut) G.tut.rolled = true;
-  pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = 1.1; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
+  pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
 function tip(key, txt) { if (G.tut) return; if (!P.tips) P.tips = {}; if (P.tips[key]) return; P.tips[key] = 1; toast(txt, '#f3c98a', 6500); }
@@ -714,7 +723,7 @@ function useFlask() {
   const pl = G.pl, st = G.st;
   if (pl.dead || pl.flask <= 0 || pl.flaskCd > 0 || pl.hp >= st.maxHp) return;
   if (G.tut) G.tut.drank = true;
-  pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) / 1.2;
+  pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 1.25 : 1) / 1.2;
   pl.poisT = 0; pl.burnT = 0; parts(pl.x, pl.y, 12, '#e2463c', 3); sfx('drink'); hudDirty();
 }
 
@@ -732,6 +741,8 @@ function updatePlayer(dt) {
   let dot = 0; if (pl.burnT > 0) { pl.burnT -= dt; dot += pl.burnD; } if (pl.poisT > 0) { pl.poisT -= dt; dot += pl.poisD; }
   if (dot > 0) { pl.hp -= dot * dt; if (pl.hp <= 0) { G.slain = pl.poisT > 0 ? 'poison' : 'the flames'; hurtPlayer(1, 'phys', null, { dot: 1 }); if (pl.dead) return; } }
   if (pl.rollCd > 0) pl.rollCd -= dt;
+  if (pl.momT > 0) pl.momT -= dt; if (pl.retT > 0) pl.retT -= dt;
+  if (G.st.tal.crowd) { pl.crowdT = (pl.crowdT || 0) - dt; if (pl.crowdT <= 0) { pl.crowdT = 0.25; let n = 0; for (const e of G.ens) if (!e.dead && dist(pl.x, pl.y, e.x, e.y) < 3.2) n++; pl.crowdN = n; } }
   if (S.aflask && pl.hp < st.maxHp * 0.3 && pl.flask > 0) useFlask();
   if (pl.roll) {
     const R = pl.roll; R.t += dt;
@@ -953,8 +964,8 @@ function updateEnemies(dt) {
     if (dps > 0 && !(e.shieldT > 0)) { e.hp -= dps * dt; e.dotAcc += dps * dt; e.dotT += dt; if (e.dotT > 0.5) { num(e.x, e.y - e.r, Math.round(e.dotAcc), e.poisT > 0 ? ELCOL.pois : ELCOL.fire); e.dotAcc = 0; e.dotT = 0; } if (e.hp <= 0) { killEnemy(e, {}); continue; } }
     if (e.shockT > 0) e.shockT -= dt; if (e.chillT > 0) e.chillT -= dt;
     if (e.shieldT > 0) e.shieldT -= dt;
-    if (e.freezeT > 0) { e.freezeT -= dt; continue; }
-    if (e.stunT > 0) { e.stunT -= dt; continue; }
+    if (e.freezeT > 0) { e.freezeT -= dt; e.aimT = 0; continue; }
+    if (e.stunT > 0) { e.stunT -= dt; e.aimT = 0; continue; }
     if (!e.aggro) { if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
     if (pl.dead) continue;
     if (e.cd > 0) e.cd -= dt; if (e.mcd > 0) e.mcd -= dt;
@@ -985,13 +996,14 @@ function updateEnemies(dt) {
         if (seenT && dT < 7) {
           if (dT < 2.6) { const a = Math.atan2(e.y - T.y, e.x - T.x); moveEnt(e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); }
           else if (dT > 5.2) chaseT(e, dt, sp * 0.8, T);
-          if (e.cd <= 0) {
+          if (e.aimT > 0) { e.aimT -= dt; e.lt = T; if (e.aimT <= 0) { e.cd = rnd(1.5, 2.1); shoot(e, Math.atan2(T.y - e.y, T.x - e.x), 6.5); e.lunge = 0.2; } }
+          else if (e.cd <= 0) {
             if (e.ai === 'lobber') { e.cd = rnd(2.4, 3.2); G.zones.push({ k: 'tele', x: T.x, y: T.y, r: 1.3, t: 0, delay: 1, dmg: e.dmg * 1.2, el: e.el, col: ELCOL[e.el] }); sfx('swing'); }
-            else { e.cd = rnd(1.6, 2.3); shoot(e, Math.atan2(T.y - e.y, T.x - e.x), 6.5); }
-            e.lunge = 0.2; e.lt = T;
+            else { e.aimT = 0.4; e.cd = 0.5; }
+            e.lt = T; if (e.ai === 'lobber') e.lunge = 0.2;
           }
           e.face = T.x < e.x ? -1 : 1;
-        } else chaseT(e, dt, sp, T);
+        } else { e.aimT = 0; chaseT(e, dt, sp, T); }
         break;
       case 'charger':
         if (e.dashT > 0) {

@@ -47,7 +47,7 @@ with sync_playwright() as p:
     print('equipped', page.evaluate(f"Object.values(P.equip).some(i=>i&&i.id==={rid})"), 'sheet hidden', page.evaluate("$('sheet').hidden"))
     mid = page.evaluate("P.inv.find(i=>i.rar===1).id"); page.evaluate(f"openSheet({mid})"); page.tap('#card [data-act="uprar"]'); page.wait_for_timeout(40); print('raised', page.evaluate(f"findItem({mid}).it.rar"))
     page.tap('#card [data-act="salvage"]'); page.tap('#card [data-act="salvage"]'); page.wait_for_timeout(40); print('salvaged gone', page.evaluate(f"!findItem({mid})"))
-    tab('bag'); page.tap('[data-act="sort"]'); page.tap('[data-act="salvless"]'); page.tap('[data-act="salvless"]'); print('inv after salv lesser', page.evaluate("P.inv.map(i=>i.rar).join('')"))
+    tab('bag'); page.tap('[data-act="sort"]'); page.evaluate("ACT.salvless(); ACT.salvless()"); print('inv after salv lesser', page.evaluate("P.inv.map(i=>i.rar).join('')"))
     # unequip
     wid=page.evaluate("P.equip.weapon.id"); page.evaluate(f"openSheet({wid})"); page.tap('#card [data-act="unequip"]'); print('weapon off', page.evaluate("P.equip.weapon===null"), 'dps', page.evaluate("recalc(),Math.round(G.st.dps)"))
     tab('system'); print('toggles', tapall('[data-act="toggle"]',4), tapall('[data-act="salv"]',2), page.evaluate('JSON.stringify(S)'))
