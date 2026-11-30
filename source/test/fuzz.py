@@ -36,7 +36,7 @@ with sync_playwright() as p:
     tot=[]
     for seed in range(int(sys.argv[1]) if len(sys.argv)>1 else 6):
         page = br.new_context(viewport={'width':390,'height':844}).new_page(); errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(250); page.evaluate(BOT); page.evaluate(FUZZ)
+        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(250); page.evaluate(BOT); page.evaluate(FUZZ)
         page.click(f'[data-k="{["warrior","rogue","sorcerer","conjurer"][seed%4]}"]'); page.wait_for_timeout(80)
         page.evaluate("S.sfx=false;S.music=false; P.level=25; P.pts=40; P.sp=20; P.gold=20000; P.maxFloor=18; P.dreadMax=3; P.riftMax=4; P.keys=3; P.shards=12; addMats({scrap:200,dust:200,crystal:80,ember:6}); for(let i=0;i<28;i++)P.inv.push(makeItem(5+i%20,{rar:i%5})); for(const k of GEM_KEYS){addGem(k,0,6);addGem(k,1,3);} restock(); renderPanel();")
         bad=page.evaluate("__fuzz(2500)")

@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width':390,'height':780}, device_scale_factor=2, has_touch=True, is_mobile=True)
     page = ctx.new_page(); errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400); page.evaluate(BOT)
+    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400); page.evaluate(BOT)
     page.tap('[data-k="warrior"]'); page.wait_for_timeout(200)
     ev = page.evaluate
     # a mid-game hero wearing rares, with a mixed bag

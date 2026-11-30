@@ -6,6 +6,17 @@ An old-school dungeon crawler that runs in the browser. Descend, kill, loot, go 
 
 Touch, keyboard and gamepad all work. On a phone, use "Add to Home Screen" to install it; on a computer, use the install button in Chrome or Edge. It plays offline after the first visit.
 
+## The descent
+
+The game has a story and an ending. The First Flame lies on floor 25, and reaching it is how the game is won; what you do with it is a choice between three endings.
+
+- **Echoes.** Every floor from 1 to 24 hides a few words someone left behind. Together they tell what happened on the stair.
+- **Omens.** Two floors in each zone (2, 4, 7, 9, 12, 14, 17, 19, 22, 24) play by a rule of their own: a floor in darkness, a floor where time moves only when you do, a floor of your own past deaths. Each hides a goal.
+- **Sparks.** Fifteen pieces of the Flame: four from the zone bosses, ten from omen goals, one for finding every echo. Each gives +1% damage and life, and all fifteen open the third ending.
+- **The Chronicle** tab keeps everything found and shows what is still missing.
+
+Below floor 25 the dungeon goes on without end, and the omens come round again.
+
 ## Saves
 
 Your hero is saved in the browser on the device you play on. To move a hero to another device or browser, open System, choose **Save code**, and paste the code into **Load a save** on the other one.

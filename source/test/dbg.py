@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     page = b.new_context(viewport={'width':390,'height':844}).new_page()
     errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
+    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
     page.click('[data-k="sorcerer"]'); page.wait_for_timeout(200)
     for i in range(6):
         log=page.evaluate('__bot(120)')

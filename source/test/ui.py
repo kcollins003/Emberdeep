@@ -3,7 +3,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     page = b.new_context(viewport={'width':390,'height':844}, has_touch=True, is_mobile=True).new_page()
     errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400)
+    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400)
     print('fps', page.evaluate("new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++; if(performance.now()-t0<1000) requestAnimationFrame(f); else r(n);})()})"))
     page.tap('[data-k="rogue"]'); page.wait_for_timeout(200)
     page.evaluate("P.gold=99999; addMats({scrap:500,dust:500,crystal:500,ember:20}); P.level=13; P.pts=30; P.sp=12; P.maxFloor=12; for(let i=0;i<24;i++)P.inv.push(makeItem(10,{rar:i%4})); for(const k of GEM_KEYS){addGem(k,0,7);addGem(k,2,2);} restock(); renderPanel();")

@@ -1,7 +1,7 @@
 /* ============ WORLD: dungeon, combat, AI ============ */
 const G = { mode: 'title', floor: 1, map: null, pl: null, ens: [], projs: [], items: [], props: [], zones: [], fx: [], nums: [], time: 0, shake: 0, st: null, paused: false, boss: null, later: [] };
 const input = { mx: 0, my: 0, attack: false };
-G.allies = []; G.haz = []; G.lurk = []; G.mini = null; G.stop = 0;
+G.allies = []; G.haz = []; G.lurk = []; G.mini = null; G.stop = 0; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22;
 function hitStop(t) { if (S.juice !== false) G.stop = Math.max(G.stop || 0, t); }
 
 // The ramp eases in over floors 2 to 8 so the first floors stay gentle, then holds, so there is no step later on.
@@ -168,8 +168,9 @@ function startFloor(f, rift, tut) {
   };
   G.mode = 'dungeon'; G.paused = false; G.stop = 0;
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
-  G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined) : [];
+  G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
   for (const a of G.allies) { const q = freeSpotNear(G.pl.x, G.pl.y, 0.8, 1.8); a.x = q[0]; a.y = q[1]; a.tgt = null; }
+  storyLeave(); if (!rift && !tut) storyFloor(f);
   m.px = -1; updateVis(true);
   if (!rift) P.maxFloor = Math.max(P.maxFloor, f);
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else tutHide();
@@ -200,9 +201,9 @@ function spawnEnemy(key, x, y, f, elite, bossDef) {
   return e;
 }
 function spawnBoss(f, x, y) {
-  const idx = (f / 5 - 1) % BOSSES.length, d = BOSSES[idx], tier = Math.floor((f / 5 - 1) / BOSSES.length);
+  const fin = f === LAST_FLOOR, idx = (f / 5 - 1) % BOSSES.length, d = fin ? FINAL_BOSS : BOSSES[idx], tier = fin ? 0 : Math.floor((f / 5 - 1) / BOSSES.length);
   const e = spawnEnemy('boss', x, y, f, 0, d);
-  e.boss = true; e.moveI = 0; e.cd = 3;
+  e.boss = true; e.moveI = 0; e.cd = 3; if (fin) e.fin = true;
   if (tier > 0) { e.name = 'Abyssal ' + d.name.replace('The ', ''); e.mods = [pick(['swift', 'mighty', 'regen', 'frost'])]; if (e.mods[0] === 'swift') e.spd *= 1.3; if (e.mods[0] === 'mighty') e.dmg *= 1.3; }
   G.boss = e;
 }
@@ -229,10 +230,10 @@ function updateVis(force) {
   const m = G.map, pl = G.pl, px = Math.floor(pl.x), py = Math.floor(pl.y);
   if (!force && px === m.px && py === m.py) return;
   m.px = px; m.py = py; m.vis.fill(0);
-  const R = 8;
+  const Rv = G.visR || 8, R = Math.ceil(Rv);   // omens can shrink how far the hero sees
   for (let y = py - R; y <= py + R; y++) for (let x = px - R; x <= px + R; x++) {
     if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.t[y * m.w + x]) continue;
-    if (dist(x, y, px, py) > R + 0.5) continue;
+    if (dist(x, y, px, py) > Rv + 0.5) continue;
     if (los(pl.x, pl.y, x + 0.5, y + 0.5) || los(pl.x, pl.y, x + 0.2, y + 0.2) || los(pl.x, pl.y, x + 0.8, y + 0.8) || los(pl.x, pl.y, x + 0.8, y + 0.2) || los(pl.x, pl.y, x + 0.2, y + 0.8)) m.vis[y * m.w + x] = 1;
   }
   for (let y = Math.max(1, py - R); y <= Math.min(m.h - 2, py + R); y++) for (let x = Math.max(1, px - R); x <= Math.min(m.w - 2, px + R); x++) {
@@ -243,7 +244,7 @@ function updateVis(force) {
   const fl = m.flow; fl.fill(-1);
   const q = [px + py * m.w]; fl[q[0]] = 0;
   for (let i = 0; i < q.length; i++) {
-    const c = q[i], d = fl[c]; if (d >= 22) continue;
+    const c = q[i], d = fl[c]; if (d >= (G.flowCap || 22)) continue;
     const cx = c % m.w, cy = (c / m.w) | 0;
     for (let k = 0; k < 4; k++) { const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0), n = nx + ny * m.w; if (m.t[n] && fl[n] < 0) { fl[n] = d + 1; q.push(n); } }
   }
@@ -279,6 +280,8 @@ function playerHit(e, coeff, o) {
   if (tl.momentum && pl.momT > 0) m *= 1.3;
   if (tl.retaliate && pl.retT > 0) m *= 1.2;
   if (st.pw.lg_hunt && (e.elite || e.boss)) m *= 1 + (15 + st.pw.lg_hunt * 1.5) / 100;
+  if (e.sleep) m *= 2;
+  if (G.omen && G.omen.id === 'chain') m *= 1 + 0.12 * G.omen.n;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
   const crit = bs || chance(st.crit / 100); if (crit) m *= st.critMult;
   for (const k in d) d[k] *= m;
@@ -288,6 +291,7 @@ function playerHit(e, coeff, o) {
 function damageEnemy(e, d, o) {
   o = o || {};
   if (e.dead) return 0;
+  if (e.ice) { if (!(e.iceN > G.time)) { e.iceN = G.time + 0.7; num(e.x, e.y, 'Frozen', '#bfe8ff'); } return 0; }
   if (e.shieldT > 0) { num(e.x, e.y, 'Immune', '#b9b3a5'); return 0; }
   const st = G.st, pl = G.pl;
   let tot = 0, top = 'phys', tv = -1;
@@ -295,11 +299,11 @@ function damageEnemy(e, d, o) {
   if (e.shockT > 0) tot *= 1.25;
   if (e.freezeT > 0) tot *= 1.1;
   tot = Math.max(1, tot);
-  e.hp -= tot; e.flash = 0.12; e.aggro = true;
+  e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
   num(e.x, e.y - e.r, Math.round(tot), o.crit ? '#fff3b0' : ELCOL[top], o.crit);
   if (o.crit && !o.minion && !o.thorn) { hitStop(0.045); if (S.juice !== false) G.shake = Math.max(G.shake, 0.05); }
-  if (((o.basic && !st.proj) || o.kb) && !e.boss) { const kd = dist(pl.x, pl.y, e.x, e.y) || 1, kk = (o.kb || 0.13) * (e.elite ? 0.5 : 1); moveEnt(e, (e.x - pl.x) / kd * kk, (e.y - pl.y) / kd * kk); }
+  if (((o.basic && !st.proj) || o.kb) && !e.boss && !e.fixed) { const kd = dist(pl.x, pl.y, e.x, e.y) || 1, kk = (o.kb || 0.13) * (e.elite ? 0.5 : 1); moveEnt(e, (e.x - pl.x) / kd * kk, (e.y - pl.y) / kd * kk); }
   const cc = e.boss ? 0.3 : e.elite ? 0.7 : 1;
   if (d.fire > 0) { e.burnD = Math.max(e.burnD, d.fire * 0.3); e.burnT = 3; }
   if (d.pois > 0) { const p = d.pois * 0.25 * (st.pw.widow ? 2 : 1); e.poisD = Math.min(e.poisD + p, p * 5); e.poisT = 4; }
@@ -418,10 +422,11 @@ function scatter(x, y, r) { const nx = x + rnd(-r, r), ny = y + rnd(-r, r); retu
 function dropGold(x, y, amt) { amt = Math.max(1, Math.round(amt * (1 + G.st.gf / 100) * (buffOn('fortune') ? 2 : 1) * (1 + 0.3 * (G.dread || 0)))); const [nx, ny] = scatter(x, y, 0.35); G.items.push({ k: 'gold', x: nx, y: ny, amt, t: 0 }); }
 function dropItem(x, y, it) { const [nx, ny] = scatter(x, y, 0.6); G.items.push({ k: 'item', x: nx, y: ny, item: it, t: 0 }); if (it.rar >= 2) sfx(it.rar === 3 ? 'legend' : 'rare'); }
 function dropGem(x, y, f) { const t = clamp(Math.floor(f / 7) + (chance(0.15) ? 1 : 0) - (chance(0.4) ? 1 : 0), 0, 4); const [nx, ny] = scatter(x, y, 0.45); G.items.push({ k: 'gem', x: nx, y: ny, gem: { k: pick(GEM_KEYS), t }, t: 0 }); }
-function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.dread || 0); }
+function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.dread || 0) + ((G.omen && G.omen.mf) || 0); }
 function killEnemy(e, o) {
   if (e.dead) return; e.dead = true;
   o = o || {}; const pl = G.pl, st = G.st, f = e.f;
+  storyKill(e);
   P.kills++; if (st.tal.bloodlust && !pl.dead) pl.hp = Math.min(st.maxHp, pl.hp + st.maxHp * 0.03);
   parts(e.x, e.y, e.boss ? 60 : 10, e.elite ? RAR[e.elite].col : '#8a1f1a', e.boss ? 8 : 4);
   G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 0.6 : 0.26 });
@@ -468,10 +473,12 @@ function killEnemy(e, o) {
     for (const t of G.ens) if (!t.dead && t.minion) { t.dead = true; parts(t.x, t.y, 6, '#8a1f1a'); }
     if (G.rift) riftComplete(e);
     else {
-      G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1);
+      const hold = e.fin && !P.story.end;   // the first time, the stair below stays shut until a choice is made at the Flame
+      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1); }
       if (f >= 10) gainKey(1);
       if (f >= 20 && (P.dread || 0) >= P.dreadMax && P.dreadMax < 10) { P.dreadMax++; toast('Dread ' + ROMAN[P.dreadMax] + ' unlocked at camp', '#ff7a5a'); }
-      banner(e.name + ' falls', 'The way down is open');
+      banner(e.fin ? 'The Last Lantern kneels' : e.name + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
+      storyBoss(e, f);
     }
     saveLocal();
   }
@@ -523,7 +530,7 @@ function tryPickup(dt) {
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
-  if (!o.dot) G.slain = src ? (src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
+  if (!o.dot) G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
   if (!o.dot && !o.aoe) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); if (st.pw.wind) setBuff('wind', 3); return; }
     if (st.block && chance(st.block / 100)) {
@@ -540,7 +547,7 @@ function hurtPlayer(amount, el, src, o) {
   if (st.melee) dmg *= 0.85;
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
-  dmg = Math.max(1, dmg);
+  dmg = Math.max(1, dmg) + (o.raw || 0);
   pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
@@ -570,14 +577,14 @@ function die() {
     if (cloud.doc) cloud.doc.delete().catch(() => { });
     P.dead = true; showDeath(0, true); return;
   }
-  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++;
+  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath();
   sfx('die'); saveLocal(); showDeath(lost);
 }
 
 /* ---- skills ---- */
 function nearestEnemy(maxD, needVis) {
   const pl = G.pl; let best = null, bd = maxD;
-  for (const e of G.ens) { if (e.dead) continue; const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
+  for (const e of G.ens) { if (e.dead || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
   return best;
 }
 function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (e) { pl.dir = Math.atan2(e.y - pl.y, e.x - pl.x); pl.face = e.x < pl.x ? -1 : 1; } return e; }
@@ -695,7 +702,7 @@ function castSkill(id, free) {
     pl.cds[id] = skillCd(id);
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
-  if (G.tut) G.tut.cast = true;
+  pl.actT = 0.5; if (G.tut) G.tut.cast = true;
   return true;
 }
 function meleeArc(range, arc, fn) {
@@ -773,7 +780,7 @@ function updatePlayer(dt) {
   // whirlwind
   if (pl.whirl > 0) {
     pl.whirl -= dt; pl.whirlT -= dt; pl.spin = (pl.spin || 0) + dt * 22;
-    if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
+    if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
     return;
   }
   // basic attack
@@ -909,7 +916,7 @@ function updateAllies(dt) {
     a.tt -= dt;
     if (a.tt <= 0 || (a.tgt && a.tgt.dead)) {
       a.tt = 0.4; let best = null, bd = 7.5;
-      for (const e of G.ens) { if (e.dead || !(e.aggro || visAt(e.x, e.y)) || dist(e.x, e.y, pl.x, pl.y) > 9) continue; const d = dist(a.x, a.y, e.x, e.y); if (d < bd && los(a.x, a.y, e.x, e.y)) { bd = d; best = e; } }
+      for (const e of G.ens) { if (e.dead || e.ice || e.sleep || !(e.aggro || visAt(e.x, e.y)) || dist(e.x, e.y, pl.x, pl.y) > 9) continue; const d = dist(a.x, a.y, e.x, e.y); if (d < bd && los(a.x, a.y, e.x, e.y)) { bd = d; best = e; } }
       a.tgt = best;
     }
     const T = a.tgt, sp = a.spd * (pact ? 1.15 : 1);
@@ -951,7 +958,8 @@ function updateEnemies(dt) {
   for (const e of G.ens) {
     if (e.dead) continue;
     const d = dist(e.x, e.y, pl.x, pl.y);
-    if (d > 18 && !e.boss) continue;
+    if ((d > 18 && !e.boss && !e.hunt) || e.ice) continue;
+    if (e.sleep && e.aggro) e.sleep = false;
     if (e.flash > 0) e.flash -= dt; if (e.lunge > 0) e.lunge -= dt;
     e.bob += dt * 6;
     for (const k in e.tm) if (e.tm[k] > 0) e.tm[k] -= dt;
@@ -966,7 +974,7 @@ function updateEnemies(dt) {
     if (e.shieldT > 0) e.shieldT -= dt;
     if (e.freezeT > 0) { e.freezeT -= dt; e.aimT = 0; continue; }
     if (e.stunT > 0) { e.stunT -= dt; e.aimT = 0; continue; }
-    if (!e.aggro) { if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
+    if (!e.aggro) { if (e.sleep) { if (d < 0.95) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
     if (pl.dead) continue;
     if (e.cd > 0) e.cd -= dt; if (e.mcd > 0) e.mcd -= dt;
     const sp = e.spd * (e.chillT > 0 ? 0.6 : 1) * (e.enrage ? 1.2 : 1);
@@ -1025,6 +1033,7 @@ function updateEnemies(dt) {
         else if (d < 1.3) e.fuse = 0.65; else chase(e, dt, sp);
         break;
       case 'boss': bossAI(e, dt, d, sp, seen); break;
+      case 'egg': omenEgg(e, dt, d); break;
     }
   }
   // separation
@@ -1033,7 +1042,7 @@ function updateEnemies(dt) {
     const a = act[i], b = act[j], dx = b.x - a.x, dy = b.y - a.y, mn = a.r + b.r; if (Math.abs(dx) > mn || Math.abs(dy) > mn) continue;
     const d = Math.hypot(dx, dy) || 0.01; if (d >= mn) continue;
     const push = (mn - d) / 2, ux = dx / d, uy = dy / d;
-    if (!a.boss) moveEnt(a, -ux * push, -uy * push); if (!b.boss) moveEnt(b, ux * push, uy * push);
+    if (!a.boss && !a.fixed) moveEnt(a, -ux * push, -uy * push); if (!b.boss && !b.fixed) moveEnt(b, ux * push, uy * push);
   }
   if (G.ens.length > 0 && G.ens.some(e => e.dead)) G.ens = G.ens.filter(e => !e.dead);
 }
@@ -1046,11 +1055,12 @@ function bossMove(e, mv, d) {
   else if (mv === 'charge') { if (d > 2) { e.chargeT = 0.7; e.dx = Math.cos(a); e.dy = Math.sin(a); e.face = e.dx < 0 ? -1 : 1; } else e.cd = 0.5; }
   else if (mv === 'slam') { const n = e.enrage ? 3 : 1; for (let i = 0; i < n; i++) later(i * 0.5, () => { if (e.dead) return; G.zones.push({ k: 'tele', x: G.pl.x, y: G.pl.y, r: e.boss ? 2.3 : 1.8, t: 0, delay: 0.9, dmg: e.dmg * (e.boss ? 1.6 : 1.3), el: e.el, col: ELCOL[e.el] }); }); }
   else if (mv === 'teleport') { parts(e.x, e.y, 14, '#7fd4ff'); const [x, y] = freeSpotNear(pl.x, pl.y, 4, 6); e.x = x; e.y = y; parts(x, y, 14, '#7fd4ff'); e.cd = 0.8; }
+  else if (mv === 'gutter') finaleGutter(e);
   else if (mv === 'pools') { for (let i = 0; i < 4; i++) { const [x, y] = i === 0 ? [pl.x, pl.y] : freeSpotNear(pl.x, pl.y, 1.5, 4); G.zones.push({ k: 'pool', x, y, r: 1.4, t: 0, delay: 0.7, dur: 6, dmg: e.dmg * 0.5, el: 'pois', col: ELCOL.pois, tick: 0 }); } }
 }
 function bossAI(e, dt, d, sp, seen) {
   const pl = G.pl, bd = e.d;
-  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.name + ' is enraged', ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); }
+  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : e.name + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); }
   if (e.dashT > 0) { e.dashT -= dt; if (!moveEnt(e, e.dx * 12 * dt, e.dy * 12 * dt)) e.dashT = 0; if (!e.dashHit && dist(e.x, e.y, pl.x, pl.y) < e.r + pl.r + 0.2) { e.dashHit = true; hurtPlayer(e.dmg * 1.5, e.el, e); } return; }
   if (e.chargeT > 0) { e.chargeT -= dt; if (e.chargeT <= 0) { e.dashT = 0.55; e.dashHit = false; } return; }
   if (e.cd <= 0 && d < 12) { const mv = bd.moves[e.moveI++ % bd.moves.length]; e.cd = (e.enrage ? 2.4 : 4) + rnd(0.6); bossMove(e, mv, d); return; }
@@ -1156,7 +1166,10 @@ function update(dt) {
   P.time = (P.time || 0) + dt; G.featT = (G.featT || 0) - dt; if (G.featT <= 0) { G.featT = 4; checkFeats(); }
   updatePlayer(dt);
   if (G.mode !== 'dungeon') return;
-  updateEnemies(dt); updateAllies(dt); updateProjs(dt); updateZones(dt); updateHazards(dt); updateProps(); updateEvent(dt); tryPickup(dt); updateFx(dt); if (G.tut) tutUpdate();
+  storyUpdate(dt);
+  if (G.mode !== 'dungeon') return;
+  const wdt = dt * G.tflow;   // the Stilled Hour slows the world, never the hero
+  updateEnemies(wdt); updateAllies(wdt); updateProjs(wdt); updateZones(wdt); updateHazards(wdt); updateProps(); updateEvent(wdt); tryPickup(dt); updateFx(dt); if (G.tut) tutUpdate();
   if (G.rift && G.rift.daily) { if (!G.rift.done) G.rift.t += dt; }
   else if (G.rift && !G.rift.done) { const R = G.rift, was = R.t > 0; R.t -= dt; if (was && R.t <= 0) { banner('Time is up', 'Finish the rift for a lesser prize'); sfx('die'); } }
 }

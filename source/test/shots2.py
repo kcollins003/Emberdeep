@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     ctx = b.new_context(viewport={'width':390,'height':844}, device_scale_factor=2, has_touch=True, is_mobile=True)
     page = ctx.new_page(); errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
+    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
     page.click('[data-k="sorcerer"]'); page.wait_for_timeout(200)
     page.evaluate("for(const k of ['fireball','nova','chain','meteor'])P.skills[k]=3; P.bar=['fireball','nova','chain','meteor']; P.level=12; P.attr.vit+=40; P.attr.int+=30; P.maxFloor=13; P.equip.weapon=makeItem(10,{base:'staff',rar:2}); recalc();")
     # elite fight on floor 8
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     print('panel closed', page.evaluate("$('panel').hidden && !G.paused"))
     # desktop
     d = b.new_context(viewport={'width':1280,'height':800}).new_page()
-    d.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); d.goto('file:///home/claude/game/dist/index.html'); d.wait_for_timeout(500)
+    d.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); d.goto('file:///home/claude/game/dist/index.html'); d.wait_for_timeout(500)
     d.click('[data-k="warrior"]'); d.wait_for_timeout(200); d.click('[data-act="descend"]'); d.wait_for_timeout(500)
     d.keyboard.down('KeyD'); d.wait_for_timeout(500); d.keyboard.up('KeyD'); d.keyboard.press('Digit1'); d.wait_for_timeout(150)
     d.screenshot(path='test/14-desktop.png')

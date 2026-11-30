@@ -30,6 +30,8 @@ with sync_playwright() as p:
     p2.fill('#loadTxt', '  '+code[:300]+'\n'+code[300:]+'  '); p2.tap('[data-act="loadcode"]'); p2.wait_for_timeout(300)
     print('loaded on fresh device', p2.evaluate("JSON.stringify({mode:G.mode, lvl:P.level, gold:P.gold, floor:P.maxFloor, origin:P.origin, legend:P.inv.some(i=>i.rar===3), gem:P.equip.weapon.sock[0].k, lock:P.equip.weapon.lk, autoEq:S.autoEq, salv:S.salv, modal:UI.modal, stored:!!localStorage.getItem(SAVE_KEY)})"))
     p2.screenshot(path='shots/w6-loaded.png')
+    # a hero from before the story is told the charge once; skipping it is enough
+    p2.tap('#mcard [data-act="mclose"]'); p2.wait_for_timeout(150); print('charge dismissed', p2.evaluate("UI.modal===null && P.story.intro===1 && localStorage.getItem('emberdeep.charge')==='1'"))
     # replacing an existing hero needs a second tap; typing in the box is not game input
     p2.tap('[data-act="tab"][data-t="system"]'); p2.evaluate("$('pbody').scrollTop=9999"); p2.tap('[data-act="modal"][data-k="loadcode"]'); p2.wait_for_timeout(100)
     p2.evaluate("P.gold=1"); p2.fill('#loadTxt', code); p2.tap('[data-act="loadcode"]'); p2.wait_for_timeout(100); print('needs second tap', p2.evaluate("P.gold")==1, '| text kept', p2.evaluate("$('loadTxt').value.length")==len(code), '|', p2.inner_text('[data-act="loadcode"]'))
@@ -40,5 +42,5 @@ with sync_playwright() as p:
     # TV size with a keyboard
     c3 = b.new_context(viewport={'width':1920,'height':1080}); p3 = c3.new_page(); e3=[]; p3.on('pageerror', lambda e: e3.append(str(e)))
     p3.goto('http://localhost:8765/'); p3.wait_for_timeout(800); p3.screenshot(path='shots/w7-tv-title.png')
-    p3.click('[data-act="tuttoggle"]'); p3.click('[data-k="warrior"]'); p3.wait_for_timeout(200); p3.screenshot(path='shots/w8-tv-camp.png'); p3.click('[data-act="descend"]'); p3.wait_for_timeout(600); p3.screenshot(path='shots/w9-tv-play.png')
+    p3.click('[data-act="tuttoggle"]'); p3.click('[data-k="warrior"]'); p3.wait_for_timeout(200); p3.screenshot(path='shots/w8-tv-camp.png'); p3.click('[data-act="descend"]'); p3.wait_for_timeout(300); p3.screenshot(path='shots/w9-tv-charge.png'); p3.keyboard.press('Escape'); p3.wait_for_timeout(600); print('tv: escape skips the charge and descends', p3.evaluate("G.mode+' f'+G.floor")); p3.screenshot(path='shots/w9-tv-play.png')
     print('ERR', errs, e2, e3); b.close()

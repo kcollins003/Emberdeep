@@ -10,7 +10,7 @@ with sync_playwright() as p:
         rows=[]
         for r in range(RUNS):
             page = br.new_context(viewport={'width':390,'height':844}).new_page(); errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-            page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(250); page.evaluate(BOT)
+            page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(250); page.evaluate(BOT)
             page.evaluate("window.__drops=[0,0,0,0,0]; const _d=dropItem; dropItem=function(x,y,it){ window.__drops[it.rar]++; return _d(x,y,it); }; S.music=false; S.sfx=false;")
             page.click(f'[data-k="{o}"]'); page.wait_for_timeout(80)
             done=0

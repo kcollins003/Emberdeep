@@ -292,6 +292,39 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #tip small { display: block; margin-top: 6px; color: var(--dim); font-size: 14px; }
 .kv span, #pfoot span { text-decoration: underline dotted rgba(185, 179, 165, .45); text-underline-offset: 3px; }
 
+/* ---- story: lore card, chronicle, endings ---- */
+#lore { position: fixed; left: 10px; right: 104px; max-width: 340px; top: calc(env(safe-area-inset-top, 0px) + 74px); background: rgba(13, 13, 18, .94); border: 1px solid #3d4a5c; border-left: 3px solid #9fd8ff; padding: 8px 11px 9px; display: flex; flex-direction: column; gap: 3px; }
+#lore small { color: #9fd8ff; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+#lore b { font: 400 23px/1 var(--display); color: #f3c98a; }
+#lore p { margin: 0; font-size: 17px; line-height: 1.2; color: var(--bone); text-wrap: pretty; }
+#lore i { font-style: normal; font-size: 14px; color: var(--dim); }
+#lore.pop { animation: tutpop .35s ease-out; }
+body.loreon #toasts { top: var(--loreb, 260px); }
+body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
+.dbar { height: 8px; background: #120d0b; border: 1px solid #33281f; }
+.dbar i { display: block; height: 100%; background: linear-gradient(90deg, #a8261d, #e2622b, #ffd27a); }
+.chap { padding: 0; gap: 0; }
+.chead { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 12px; text-align: left; }
+.chead b { font: 400 22px/1 var(--display); color: #f3c98a; } .chead small { color: var(--dim); font-size: 15px; }
+.chap.locked .chead b { color: #6f6355; }
+.chap .q { margin: 0; padding: 0 12px 9px; font: 400 21px/1.1 var(--display); color: #9fd8ff; }
+.entry { border-top: 1px solid #2c221b; padding: 8px 12px; display: flex; flex-direction: column; gap: 3px; }
+.entry small { color: var(--dim); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+.entry b { font: 400 20px/1 var(--display); color: #f3c98a; }
+.entry p { margin: 0; font-size: 17px; line-height: 1.22; color: var(--bone); text-wrap: pretty; }
+.entry p.spk { color: #ffb060; font-size: 16px; }
+.entry p.rule { color: var(--dim); font-size: 16px; }
+.entry.miss p { color: #6f6355; } .entry.miss small { color: #5a4d40; }
+.entry.omen { border-left: 3px solid #ffb060; }
+.entry.answer { border-left: 3px solid #9fd8ff; background: rgba(159, 216, 255, .05); }
+.entry.new { background: rgba(224, 178, 60, .1); }
+#mcard .kick { color: #9fd8ff; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.choice { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 11px; background: var(--slab); border: 1px solid var(--edge); color: var(--bone); }
+.choice b { font: 400 23px/1 var(--display); color: #f3c98a; } .choice span { font-size: 17px; line-height: 1.2; } .choice small { color: var(--gold); font-size: 15px; }
+.choice.on { border-color: var(--gold); } .choice:disabled { opacity: .5; } .choice:active { background: var(--edge); }
+.ndot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-left: 6px; vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { #lore.pop { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -316,6 +349,7 @@ body.lefty #pad > * { transform: scaleX(-1); }
 </div>
 
 <aside id="tut" hidden></aside>
+<aside id="lore" hidden aria-live="polite"></aside>
 <div id="toasts" aria-live="polite"></div>
 <div id="banner"><b></b><i></i></div>
 
@@ -706,7 +740,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '1.12';
+const VERSION = '2.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -836,6 +870,139 @@ const TIPS = {
   'monsters slain': ['Records', 'A running tally for this hero.'],
 };
 
+/* ============ STORY: the descent, its echoes, its omens and its endings ============ */
+const LAST_FLOOR = 25, SPARK_MAX = 15;
+
+// Shown once to every hero: what they were sent to do, and what to look for on the way down.
+const CHARGE = [
+  ['The charge', 'The hearths of the world are going out. Winters run long, and fires gutter that never guttered before. One fire still burns true: this one, at the mouth of the Emberdeep. The old tale says the First Flame fell down this pit, and that whoever carries it back up will light the world again.'],
+  ['Twenty-five floors', 'That is how far down it lies. You are not the first to go. Look for what the others left behind: an echo on every floor, a scrap of someone\'s words. And watch for omens, floors where the pit itself does something strange and plays by its own rule.'],
+  ['Sparks', 'Pieces of the Flame are scattered along the stair. The great beasts hold some. Omens hide others, for those who work out what the floor is asking. Each spark you carry makes you a little stronger. Keep them. They will matter at the bottom.'],
+];
+
+// Five chapters, one per zone. Each asks a question; the zone's boss holds the answer.
+const CHAPTERS = [
+  { n: 'I', name: 'The Crypt', from: 1, to: 5, q: 'Who sealed the stair?', a: 'His hands were burned to the bone long before he died. The Bone King was no king. He was Orrin, the first to go down for the Flame, and the first to decide that no one else should. Whatever he saw at the bottom, he came back and built an order of Keepers to hold the world away from it.' },
+  { n: 'II', name: 'Gnawed Caverns', from: 6, to: 10, q: 'What became of the Lantern Company?', a: 'The brood nests where the rock is warm, and the rock is warm because something far below is burning. The Lantern Company came through here with nine lanterns and left with five. They did not turn back. By then their captain had begun to hear the Flame calling her by name.' },
+  { n: 'III', name: 'The Frozen Vault', from: 11, to: 15, q: 'Why does it grow colder as you go down?', a: 'The Archivist kept the Vault\'s last record. The First Flame is dying, and as it dies it draws back every fire it ever lent. The hearths above are not failing. They are being called home. The cold is the Flame, taking a breath.' },
+  { n: 'IV', name: 'The Hellforge', from: 16, to: 20, q: 'Who chained the Flame?', a: 'The Smith-Kings did. They built the forge around the First Flame and bled it for an age to light every hearth in the world. That is why it is dying. And their own ledgers admit what it was sitting on: something underneath that sends men back empty.' },
+  { n: 'V', name: 'The Abyss', from: 21, to: 25, q: 'What is the Flame for?', a: 'It is a lid. Beneath it lies the Hollow, which is not a beast and not a god, only an absence that would like everything else to be absent too. The Flame was lit to hold it down. Ysolde Varn learned this sixty years ago, and stayed.' },
+];
+
+// One echo per floor, 1 to 24: [where it was found, what it says].
+const ECHOES = {
+  1: ['Carved above the first stair', 'Here the Stair begins. We who keep it ask one thing of you: turn back. The fire you have come for is not yours to carry.'],
+  2: ['The Keepers\' rule, ninth line', 'A candle for each of our dead, kept lit by the living. When the candles outnumber the Keepers, the vigil will fail. We know this. We light them anyway.'],
+  3: ['Scratched inside a coffin lid', 'They bury us standing, facing down the stair. A Keeper\'s watch does not end. It only gets quieter.'],
+  4: ['The bell-warden\'s ledger', 'Rung once in my grandmother\'s time, when the goblins came up. Rung once in mine, when nine came down with lanterns and would not turn back. The dead rose both times. They did not stop the nine.'],
+  5: ['The First Warden\'s oath', 'I, Orrin, went down for the Flame and came back without it. I have locked the stair behind me. Ask me why, and I will show you my hands.'],
+  6: ['Lantern Company, clerk\'s page 1', 'Nine of us, nine lanterns. Captain Varn says the Keepers are a tomb guarding a hearth, and the world is too cold for manners. We broke their seal at dawn. I am to write everything down. Pell, clerk.'],
+  7: ['Lantern Company, clerk\'s page 2', 'A good camp tonight. Tam sang. Wren shot a bat out of the air on a bet, and Odo cooked it, which we all regret. The rock is warm underfoot. The Captain says that means we are close. She says it every night.'],
+  8: ['Lantern Company, clerk\'s page 3', 'The goblins do not eat what they kill down here. They carry it lower. Odo followed one a little way and came back grey. He will not say what the heap was for.'],
+  9: ['Lantern Company, clerk\'s page 4', 'We lost Tam and Odo in the soft tunnels. The eggs hatch at a footfall. Wren would not leave them. Six of us now, and five lanterns.'],
+  10: ['Lantern Company, clerk\'s page 5', 'The Captain has stopped saying we are close. She says it is calling her. Not the Company. Her. By her name.'],
+  11: ['Vaultwright tablet, the first', 'We built in ice because ice remembers. Whoever comes after, read this and know: the cold is not weather. The cold is a debt being collected.'],
+  12: ['Vaultwright tablet, the second', 'The Keepers of that age marched down to end it. We watched the frost take them between one step and the next. The Flame did that. It drank the warmth out of an army because it was thirsty.'],
+  13: ['Lantern Company, clerk\'s last page', 'My ink freezes. Four of us. The Captain gave me her gloves and walks with her hands bare, and her hands are warm. I do not think I will write the next page. Pell.'],
+  14: ['Vaultwright tablet, the third', 'We could not stop the Flame from dying, so we stole it an hour and locked the hour here. Inside it, nothing spends itself. It was the kindest thing we knew how to do. It was not enough.'],
+  15: ['Cut into the Archivist\'s door', 'Every fire in the world is a thread, and all the threads run down. When it weakens, it pulls. Your hearths are not failing. They are being called home.'],
+  16: ['In another hand: Ysolde Varn', 'Pell is gone, and I will not let the record stop. I am alone now. It is hot here, and I have not been warm in any way that mattered since the Vault. I can hear hammers.'],
+  17: ['Branded on the bellows housing', 'BREATHE IT. BLEED IT. A hearth for every hall and a forge for every king. By order of the Smith-Kings.'],
+  18: ['Ysolde Varn', 'They chained it. They built all of this to milk a fire like a cow, and every hearth I ever sat beside was lit with what they took. We were never given fire. We were sold it.'],
+  19: ['Scratched beside an anchor', 'I broke one chain and it thanked me. I had not known it could. I am coming, I told it. I am coming to let you go. Y.'],
+  20: ['The last Smith-King\'s ledger', 'Yield falls every year. We have lengthened the chains and deepened the bellows. Beneath the Flame the foundation is unsound. Do not send men to look. The last we sent came back empty.'],
+  21: ['Ysolde Varn', 'There is no fire below the forge. I thought the Flame was the bottom of the world. It is the lid.'],
+  22: ['Ysolde Varn', 'My lantern is the only light, and the dark leans on it. Things I killed an hour ago stand up at the edge of the glow, emptied. The dark does not hate us. It is simply not anything, and it would like us to stop being anything too.'],
+  23: ['Ysolde Varn', 'I came to set it free. If I free it, the lid comes off. If I carry it up, the lid comes off. If I leave it chained, it dies, and the lid comes off slowly. I have walked every stair of this argument. They all go down.'],
+  24: ['Ysolde Varn, last page', 'So I will stay and feed it. Oil first. Then the lantern. Then whatever of me will burn. If you are reading this, you came to take it, as I did. I will try to stop you. Forgive me. I have been alone with it a long time, and I no longer trust anyone who wants it.'],
+};
+const ECHO_COUNT = Object.keys(ECHOES).length;
+
+// Omen floors: each plays by its own rule and hides one spark behind an optional goal.
+const OMENS = {
+  2: { id: 'vigil', name: 'The Vigil', lore: 'The Keepers kept a candle for every one of their dead. The candles are out, and the dark here is older than the stone.', rule: 'This floor is dark. Braziers stand unlit in its rooms: walk up to one to light it and push the dark back.', goal: 'Light every brazier.', done: 'The Vigil is kept. For one night the dead are counted, and at rest.' },
+  4: { id: 'bell', name: 'The Waking Bell', lore: 'The dead on this floor are only sleeping. The Keepers hung a bell to wake them, should the stair ever be threatened. You are the threat.', rule: 'Everything here sleeps until you strike it or blunder into it, and the blow that wakes a sleeper hits twice as hard. Stand by the bell to ring it, and every sleeper on the floor comes for you at once. Loot is richer while it tolls.', goal: 'Ring the bell and outlive what answers.', done: 'You rang the bell and stood your ground. The dead lie down again.' },
+  7: { id: 'camp', name: 'The Last Camp', lore: 'The Lantern Company made their last good camp here. Three of them never left the caverns. They have come back to the fire.', rule: 'Tam, Wren and Odo walk with you on this floor, and nothing can harm them. Somewhere here lie their remains. Stand beside one to lay that companion to rest: you lose their help, and they gain their peace.', goal: 'Lay all three to rest.', done: 'Tam, Wren and Odo are at rest. Their lantern is yours to carry.' },
+  9: { id: 'hatch', name: 'The Hatchery', lore: 'The walls are soft here, and warm. Clutches line every room, and the things inside can feel a footstep.', rule: 'Egg clutches hatch if you linger near them. Break them first, from range or with a fast strike, and nothing comes out.', goal: 'Break ten clutches before they hatch.', done: 'Ten clutches broken before they woke. The nest will not recover.' },
+  12: { id: 'host', name: 'The Stilled Host', lore: 'An army stands here in mid-stride under the ice: Keepers of an older age, and what they marched against. The frost took both in the same breath.', rule: 'Everything on this floor is frozen and cannot be harmed until your warmth wakes it. Walk close to a monster and it wakes hungry. Walk close to a frozen Keeper and it fights for you.', goal: 'Wake every Keeper.', done: 'The whole host woke and marched with you. Their war is finished at last.' },
+  14: { id: 'hour', name: 'The Stilled Hour', lore: 'The Vaultwrights stole one hour from the dying Flame and locked it in this hall. You are standing inside it.', rule: 'Time moves only when you do. Stand still and everything stops: monsters, arrows, fire in the air. Your own wounds and cooldowns keep their own time.', goal: 'Find the hourglass and take the hour back.', done: 'You took the stolen hour back. It was never the Vaultwrights\' to keep.' },
+  17: { id: 'bellows', name: 'The Bellows', lore: 'The forge still breathes. Every breath it draws comes back out as fire, through every hall at once.', rule: 'When the forge draws breath, get onto cold iron: the round plates set into the floor. Anything caught off a plate burns, and that includes the monsters.', goal: 'Let the forge kill twelve monsters for you.', done: 'Twelve burned by the forge that made them. It does not care whom it feeds on.' },
+  19: { id: 'chain', name: 'The Chained Spark', lore: 'Four chains run out of this room into the dark. What they hold is small, and bright, and has been screaming for a very long time.', rule: 'Follow the chains to their anchors and break them. Each anchor broken makes you stronger on this floor. Elites guard them.', goal: 'Break all four anchors.', done: 'The last chain fell, and the spark came to your hand of its own accord.' },
+  22: { id: 'unlit', name: 'The Unlit', lore: 'Below the forge there is no fire at all. What you carry is the only light on this floor, and it is hungry.', rule: 'Your light fades with time and is fed by kills. If it goes out, the dark drains your life. Dead lamps stand here and there: light one for a place to rest.', goal: 'Light all four lamps.', done: 'Four lamps burn where nothing has burned before.' },
+  24: { id: 'fell', name: 'Those Who Fell', lore: 'Everyone who died on the stair is still here, emptied out and standing. Some of them are you.', rule: 'There are no beasts on this floor. Only Hollows: one for every death you have died, wearing your face.', goal: 'Put every Hollow down.', done: 'You have buried every self you left behind.' },
+};
+const OMEN_FLOORS = Object.keys(OMENS).map(Number);
+
+// The Lantern Company's dead, who walk the Last Camp.
+const COMPANY = {
+  tam: ['Tam, shield-bearer', 'He held the tunnel mouth so the others could run. They ran. He is done holding it now.'],
+  wren: ['Wren, the youngest', 'She would not leave the other two. Seventeen years old, and the best shot in the Company.'],
+  odo: ['Odo, cook and chirurgeon', 'He went back for his kit. The kit is still here. So, until now, was he.'],
+};
+
+// The bottom of the stair.
+const FINALE = {
+  intro: 'She has kept it lit for sixty years. She will not hand it to a stranger.',
+  lines: ['Another one, come to carry it up the stair.', 'I counted every step down. Did you?', 'Then show me you can hold what I could not.'],
+  truth: '"It is a lid," she says. "Under it is the Hollow, and the Hollow is patient. I fed the Flame everything I had, and it was never enough, because they bled it for an age before I was born. I could keep it. I could never choose for it. You walked the whole stair to stand here. So choose."',
+  after: 'The stair goes on below this floor, into the Hollow itself. Nothing down there has a name.',
+};
+const ENDINGS = {
+  carry: { label: 'Carry it up', sub: 'What you were sent to do. The hearths of the world relight. The lid comes off.', title: 'Fire-Bringer', boon: '+10% to all damage', text: 'You carry the First Flame up twenty-five floors in your bare hands, and it does not burn you. Hearths catch in every hall you pass. Above, the long winter breaks in a single night. Below, something that has waited an age under a lid feels the weight come off. The world is warm. The stair is open. It will need watching.' },
+  keep: { label: 'Keep the watch', sub: 'Take her place. The lid holds. The world stays cold, and learns to live with less.', title: 'Warden of the Flame', boon: '+10% life and +5% to all resistances', text: 'You send the truth up the stair with her journal, and you stay. The Flame steadies under a second pair of hands. Above, the fires burn low and do not go out, and people learn to bank them. Below, the lid holds. You sit where she sat. In time someone will come down for it. You hope they read the pages first.' },
+  kindle: { label: 'Return the sparks', sub: 'Give back every piece that was taken from it.', title: 'Kindler', boon: '+10% damage and +10% life, and a flame that walks with you', text: 'You open your hands. Every spark you carried down, each one a piece of what the Smith-Kings took, goes home. The First Flame draws one breath and then does not need another. It burns whole, on its own light, as it did before anyone thought to sell it. The lid holds. The hearths above catch and stay lit, owing nothing. Ysolde watches for a long moment. Then she picks up her lantern and, for the first time in sixty years, starts up the stair.' },
+};
+const FINAL_BOSS = { name: 'Ysolde, the Last Lantern', spr: 'lantern', pal: { h: '#a89c94', f: '#e9c9a0', y: '#ffd27a', s: '#6f6660' }, hp: 50, dmg: 2.5, spd: 2.6, el: 'fire', scale: 2.3, r: 0.7, moves: ['volley', 'teleport', 'nova', 'gutter', 'slam', 'volley', 'summon'], summon: 'shade', pcol: '#ffd27a', ranged: 1, fin: 1 };
+
+/* ---- art for the story's props and people ---- */
+Object.assign(SPR, {
+  echo: '......../.wwwww../.wkkkw../.wwwww../.wkkww../.wwwww../.wkkkw../.wwwww..',
+  brazier: '...rr.../..ryyr../..yyyy../.mmmmmm./..mmmm../...mm.../..mmmm../.mm..mm.',
+  bell: '..hhhh../...yy.../..yyyy../.yyyyyy./.yyyyyy./yyyyyyyy/...kk.../........',
+  egg: '......../..ww..../.wwww.w./.wgwwwww/.wwwwwgw/..wwwwww/...www../........',
+  anchor: '..mmmm../.mkmmkm./.mmmmmm./..mkkm../..mkkm../.mmmmmm./mmrmmrmm/mmmmmmmm',
+  lamp: '...mm.../..mmmm../..myym../..myym../..mmmm../...mm.../...mm.../..mmmm..',
+  hourglass: '.yyyyyy./.mwwwwm./..mwwm../...mm.../...mm.../..mwwm../.mwwwwm./.yyyyyy.',
+  lantern: '..hhhh../.hhhhhh./.hfkfkh./..hffh../.shhhhy./.hhhhyyy/.hhhhhy./..hh.hh.',
+  wisp: '......../...yy.../..yyyy../.yywwyy./.yywwyy./..yyyy../...yy.../........',
+  grave: '......../..ssss../.ssssss./.sskkss./.ssssss./.sskkss./.ssssss./ssssssss',
+});
+Object.assign(SPR2, { lantern: { 7: '.hh..hh.' }, wisp: { 1: '....y...', 6: '..yy....' } });
+
+const GHOST_PAL = { h: '#9fe0d0', f: '#d8fff0', b: '#6fc0b4', c: '#bfeee0', l: '#4f9a90', k: '#1c3a36' };
+const ICE_PAL = { h: '#b8d8ec', f: '#d6ecf8', b: '#7fa8c8', c: '#9cc4e0', l: '#5f88a8', k: '#2a4458' };
+const HOLLOW_PAL = { h: '#1a1326', f: '#6a5a8a', b: '#2a2040', c: '#3d3260', l: '#120c1c', k: '#c58cff' };
+Object.assign(ALLY, {
+  tam: { spr: 'hero', pal: GHOST_PAL, r: 0.32, spd: 4.5, aps: 0.9, scale: 1.05 },
+  wren: { spr: 'hero', pal: Object.assign({}, GHOST_PAL, { h: '#d8fff0' }), r: 0.28, spd: 4.7, aps: 1.2, scale: 0.92 },
+  odo: { spr: 'hero', pal: Object.assign({}, GHOST_PAL, { b: '#8fd8c0' }), r: 0.3, spd: 4.5, aps: 1.3, scale: 1 },
+  keeper: { spr: 'hero', pal: { h: '#aab8c8', f: '#e0b08a', b: '#5f7fa0', c: '#3f5878', l: '#2a3a50' }, r: 0.3, spd: 4.4, aps: 1.1, scale: 1 },
+  spark: { spr: 'wisp', pal: { y: '#ff9a3a', w: '#fff3b0' }, r: 0.25, spd: 5.2, aps: 1.5, scale: 0.8 },
+});
+Object.assign(MON, {
+  egg: { name: 'Egg Clutch', spr: 'egg', pal: { w: '#d8d0a8', g: '#8fdc4a' }, hp: 0.25, dmg: 0, spd: 0, ai: 'egg', el: 'pois', r: 0.3, xp: 0.2 },
+  hatchling: { name: 'Hatchling', spr: 'spider', pal: { b: '#b8c070' }, hp: 0.28, dmg: 0.55, spd: 4.3, ai: 'melee', el: 'pois', r: 0.2, xp: 0.3, scale: 0.65 },
+  anchor: { name: 'Chain Anchor', spr: 'anchor', pal: { m: '#6a5a58', r: '#ff7a2f' }, hp: 5, dmg: 0, spd: 0, ai: 'still', el: 'fire', r: 0.42, xp: 2, scale: 1.25, res: { fire: 0.5 } },
+  hollow: { name: 'Hollow', spr: 'hero', pal: HOLLOW_PAL, hp: 2.2, dmg: 1.25, spd: 3.7, ai: 'melee', el: 'phys', r: 0.32, xp: 4, pcol: '#c58cff' },
+});
+
+/* ---- the story in the game's reference text ---- */
+GUIDE.splice(1, 0, ['The descent', `<p>Your charge is to reach the <b>First Flame</b> on floor 25. That is how the game is won, and what you do when you get there is your choice.</p><p>Every floor holds an <b>echo</b>: a few words someone left behind. Walk into it to read it. A pale arrow points to one when you are near.</p><p>Two floors in each zone are <b>omens</b>. An omen floor plays by its own rule, shown when you arrive, and hides a goal. Meeting the goal earns a <b>spark</b>.</p><p><b>Sparks</b> are pieces of the Flame. Bosses hold four, omens ten, and the last comes from finding every echo. Each gives +1% damage and life. The <b>Chronicle</b> tab keeps everything you find, and shows what is still missing and where.</p>`]);
+Object.assign(TIPS, {
+  'sparks': ['Sparks', 'Pieces of the First Flame. Four are held by the zone bosses, ten are hidden behind the goals of omen floors, and one comes from finding every echo. Each gives +1% damage and +1% life, for good.'],
+  'echoes found': ['Echoes', 'A few words someone left on a floor. There is one on each of floors 1 to 24. Walk into it to read it; it is kept in your Chronicle.'],
+  'omens seen': ['Omens', 'Two floors in each zone play by a rule of their own. The rule is shown when you arrive. Each omen also has a goal: meet it for a spark.'],
+  'chronicle': ['Chronicle', 'Everything you have uncovered about the Emberdeep, chapter by chapter, and what is still missing.'],
+  'ending chosen': ['Ending', 'What you chose at the First Flame. You can return to floor 25 and choose again.'],
+});
+FEATS.push(
+  ['echo1', 'Listener', 'Find an echo.', () => Object.keys(P.story.e).length >= 1],
+  ['omens', 'Omen-reader', 'Set foot on all ten omen floors.', () => Object.keys(P.story.o).length >= OMEN_FLOORS.length],
+  ['echoes', 'Chronicler', 'Find every echo.', () => Object.keys(P.story.e).length >= ECHO_COUNT],
+  ['won', 'The Bottom of the Stair', 'Reach the First Flame and choose.', () => !!P.story.end],
+  ['kindle', 'Kindler', 'Return every spark to the First Flame.', () => P.story.end === 'kindle'],
+);
+
 /* ============ CORE: util, items, stats, save ============ */
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
@@ -937,7 +1104,7 @@ function affText(a) { return STAT_FMT[AFFIXES[a.a].stat](a.v); }
 function gemStat(g, base) { const G = GEMS[g.k], pr = BASES[base].g === 'W' ? G.w : G.a; return [pr[0], pr[1][g.t]]; }
 function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS[g.k].name; }
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
-function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; }
+function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
 function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
@@ -1000,11 +1167,12 @@ function computeStats(swap) {
   const tal = {}; for (const k in (P.talents || {})) tal[P.talents[k]] = 1; s.tal = tal;
   if (tal.quickstep) s.move += 8; if (tal.avatar) s.move += 6; if (tal.warded) s.resAll += 20; if (tal.evasive) s.dodge += 10; if (tal.precision) s.crit += 8; if (tal.overcharge) s.critDmg += 40; if (tal.relentless) s.aspd += 12; if (tal.fortune) { s.mf += 40; s.gf += 40; } if (tal.soulfire) s.cdr += 15; if (tal.juggernaut) s.armorPct += 25;
   if (pw.avarice) s.gf += 50;
+  const sm = storyMult(); s.resAll += sm.r;   // sparks of the First Flame, and the ending chosen
   if (pw.wind) s.move += 20;
   s.resAll += rank('ward') * 5;
   s.crit += rank('precise') * 2; s.critDmg += rank('lethal') * 12; s.dodge += rank('evade') * 3;
   s.move += rank('swift') * 3; s.aspd += rank('swift') * 2; s.cdr += rank('quick') * 4;
-  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1));
+  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1) * sm.l);
   s.maxMp = Math.round((30 + 2 * P.level + s.int * 3 + s.mana) * (1 + rank('mind') * 0.1));
   s.hpRegen = s.hpRegen + 0.5 + s.vit * 0.04;
   s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6) * (tal.flow ? 1.25 : 1);
@@ -1025,7 +1193,7 @@ function computeStats(swap) {
   s.atkM = 1 + (s[s.wattr] + s.dmgPct) / 100;
   s.schoolM = {};
   for (const k in SCHOOLS) s.schoolM[k] = 1 + (s[SCHOOLS[k].attr] + s.skillDmg + s.dmgPct) / 100;
-  const pgM = (1 + (pg.might || 0) / 100) * (tal.brute ? 1.12 : 1) * (tal.glass ? 1.25 : 1) * (tal.avatar ? 1.1 : 1) * (tal.conqueror ? 1.18 : 1); s.atkM *= pgM; for (const k in s.schoolM) s.schoolM[k] *= pgM;
+  const pgM = (1 + (pg.might || 0) / 100) * (tal.brute ? 1.12 : 1) * (tal.glass ? 1.25 : 1) * (tal.avatar ? 1.1 : 1) * (tal.conqueror ? 1.18 : 1) * sm.d; s.atkM *= pgM; for (const k in s.schoolM) s.schoolM[k] *= pgM;
   if (pw.set_grave) s.schoolM.might *= 1.4; if (pw.set_night) s.schoolM.finesse *= 1.4; if (pw.set_archon) s.schoolM.sorcery *= 1.4;
   const elemAdd = s.addFire + s.addCold + s.addLight + s.addPois;
   s.avgHit = ((s.wmin + s.wmax) / 2 + s.addPhys) * s.physM + elemAdd * s.elemM;
@@ -1210,7 +1378,7 @@ async function cloudFlush() {
 /* ============ WORLD: dungeon, combat, AI ============ */
 const G = { mode: 'title', floor: 1, map: null, pl: null, ens: [], projs: [], items: [], props: [], zones: [], fx: [], nums: [], time: 0, shake: 0, st: null, paused: false, boss: null, later: [] };
 const input = { mx: 0, my: 0, attack: false };
-G.allies = []; G.haz = []; G.lurk = []; G.mini = null; G.stop = 0;
+G.allies = []; G.haz = []; G.lurk = []; G.mini = null; G.stop = 0; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22;
 function hitStop(t) { if (S.juice !== false) G.stop = Math.max(G.stop || 0, t); }
 
 // The ramp eases in over floors 2 to 8 so the first floors stay gentle, then holds, so there is no step later on.
@@ -1377,8 +1545,9 @@ function startFloor(f, rift, tut) {
   };
   G.mode = 'dungeon'; G.paused = false; G.stop = 0;
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
-  G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined) : [];
+  G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
   for (const a of G.allies) { const q = freeSpotNear(G.pl.x, G.pl.y, 0.8, 1.8); a.x = q[0]; a.y = q[1]; a.tgt = null; }
+  storyLeave(); if (!rift && !tut) storyFloor(f);
   m.px = -1; updateVis(true);
   if (!rift) P.maxFloor = Math.max(P.maxFloor, f);
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else tutHide();
@@ -1409,9 +1578,9 @@ function spawnEnemy(key, x, y, f, elite, bossDef) {
   return e;
 }
 function spawnBoss(f, x, y) {
-  const idx = (f / 5 - 1) % BOSSES.length, d = BOSSES[idx], tier = Math.floor((f / 5 - 1) / BOSSES.length);
+  const fin = f === LAST_FLOOR, idx = (f / 5 - 1) % BOSSES.length, d = fin ? FINAL_BOSS : BOSSES[idx], tier = fin ? 0 : Math.floor((f / 5 - 1) / BOSSES.length);
   const e = spawnEnemy('boss', x, y, f, 0, d);
-  e.boss = true; e.moveI = 0; e.cd = 3;
+  e.boss = true; e.moveI = 0; e.cd = 3; if (fin) e.fin = true;
   if (tier > 0) { e.name = 'Abyssal ' + d.name.replace('The ', ''); e.mods = [pick(['swift', 'mighty', 'regen', 'frost'])]; if (e.mods[0] === 'swift') e.spd *= 1.3; if (e.mods[0] === 'mighty') e.dmg *= 1.3; }
   G.boss = e;
 }
@@ -1438,10 +1607,10 @@ function updateVis(force) {
   const m = G.map, pl = G.pl, px = Math.floor(pl.x), py = Math.floor(pl.y);
   if (!force && px === m.px && py === m.py) return;
   m.px = px; m.py = py; m.vis.fill(0);
-  const R = 8;
+  const Rv = G.visR || 8, R = Math.ceil(Rv);   // omens can shrink how far the hero sees
   for (let y = py - R; y <= py + R; y++) for (let x = px - R; x <= px + R; x++) {
     if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.t[y * m.w + x]) continue;
-    if (dist(x, y, px, py) > R + 0.5) continue;
+    if (dist(x, y, px, py) > Rv + 0.5) continue;
     if (los(pl.x, pl.y, x + 0.5, y + 0.5) || los(pl.x, pl.y, x + 0.2, y + 0.2) || los(pl.x, pl.y, x + 0.8, y + 0.8) || los(pl.x, pl.y, x + 0.8, y + 0.2) || los(pl.x, pl.y, x + 0.2, y + 0.8)) m.vis[y * m.w + x] = 1;
   }
   for (let y = Math.max(1, py - R); y <= Math.min(m.h - 2, py + R); y++) for (let x = Math.max(1, px - R); x <= Math.min(m.w - 2, px + R); x++) {
@@ -1452,7 +1621,7 @@ function updateVis(force) {
   const fl = m.flow; fl.fill(-1);
   const q = [px + py * m.w]; fl[q[0]] = 0;
   for (let i = 0; i < q.length; i++) {
-    const c = q[i], d = fl[c]; if (d >= 22) continue;
+    const c = q[i], d = fl[c]; if (d >= (G.flowCap || 22)) continue;
     const cx = c % m.w, cy = (c / m.w) | 0;
     for (let k = 0; k < 4; k++) { const nx = cx + (k === 0 ? 1 : k === 1 ? -1 : 0), ny = cy + (k === 2 ? 1 : k === 3 ? -1 : 0), n = nx + ny * m.w; if (m.t[n] && fl[n] < 0) { fl[n] = d + 1; q.push(n); } }
   }
@@ -1488,6 +1657,8 @@ function playerHit(e, coeff, o) {
   if (tl.momentum && pl.momT > 0) m *= 1.3;
   if (tl.retaliate && pl.retT > 0) m *= 1.2;
   if (st.pw.lg_hunt && (e.elite || e.boss)) m *= 1 + (15 + st.pw.lg_hunt * 1.5) / 100;
+  if (e.sleep) m *= 2;
+  if (G.omen && G.omen.id === 'chain') m *= 1 + 0.12 * G.omen.n;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
   const crit = bs || chance(st.crit / 100); if (crit) m *= st.critMult;
   for (const k in d) d[k] *= m;
@@ -1497,6 +1668,7 @@ function playerHit(e, coeff, o) {
 function damageEnemy(e, d, o) {
   o = o || {};
   if (e.dead) return 0;
+  if (e.ice) { if (!(e.iceN > G.time)) { e.iceN = G.time + 0.7; num(e.x, e.y, 'Frozen', '#bfe8ff'); } return 0; }
   if (e.shieldT > 0) { num(e.x, e.y, 'Immune', '#b9b3a5'); return 0; }
   const st = G.st, pl = G.pl;
   let tot = 0, top = 'phys', tv = -1;
@@ -1504,11 +1676,11 @@ function damageEnemy(e, d, o) {
   if (e.shockT > 0) tot *= 1.25;
   if (e.freezeT > 0) tot *= 1.1;
   tot = Math.max(1, tot);
-  e.hp -= tot; e.flash = 0.12; e.aggro = true;
+  e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
   num(e.x, e.y - e.r, Math.round(tot), o.crit ? '#fff3b0' : ELCOL[top], o.crit);
   if (o.crit && !o.minion && !o.thorn) { hitStop(0.045); if (S.juice !== false) G.shake = Math.max(G.shake, 0.05); }
-  if (((o.basic && !st.proj) || o.kb) && !e.boss) { const kd = dist(pl.x, pl.y, e.x, e.y) || 1, kk = (o.kb || 0.13) * (e.elite ? 0.5 : 1); moveEnt(e, (e.x - pl.x) / kd * kk, (e.y - pl.y) / kd * kk); }
+  if (((o.basic && !st.proj) || o.kb) && !e.boss && !e.fixed) { const kd = dist(pl.x, pl.y, e.x, e.y) || 1, kk = (o.kb || 0.13) * (e.elite ? 0.5 : 1); moveEnt(e, (e.x - pl.x) / kd * kk, (e.y - pl.y) / kd * kk); }
   const cc = e.boss ? 0.3 : e.elite ? 0.7 : 1;
   if (d.fire > 0) { e.burnD = Math.max(e.burnD, d.fire * 0.3); e.burnT = 3; }
   if (d.pois > 0) { const p = d.pois * 0.25 * (st.pw.widow ? 2 : 1); e.poisD = Math.min(e.poisD + p, p * 5); e.poisT = 4; }
@@ -1627,10 +1799,11 @@ function scatter(x, y, r) { const nx = x + rnd(-r, r), ny = y + rnd(-r, r); retu
 function dropGold(x, y, amt) { amt = Math.max(1, Math.round(amt * (1 + G.st.gf / 100) * (buffOn('fortune') ? 2 : 1) * (1 + 0.3 * (G.dread || 0)))); const [nx, ny] = scatter(x, y, 0.35); G.items.push({ k: 'gold', x: nx, y: ny, amt, t: 0 }); }
 function dropItem(x, y, it) { const [nx, ny] = scatter(x, y, 0.6); G.items.push({ k: 'item', x: nx, y: ny, item: it, t: 0 }); if (it.rar >= 2) sfx(it.rar === 3 ? 'legend' : 'rare'); }
 function dropGem(x, y, f) { const t = clamp(Math.floor(f / 7) + (chance(0.15) ? 1 : 0) - (chance(0.4) ? 1 : 0), 0, 4); const [nx, ny] = scatter(x, y, 0.45); G.items.push({ k: 'gem', x: nx, y: ny, gem: { k: pick(GEM_KEYS), t }, t: 0 }); }
-function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.dread || 0); }
+function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.dread || 0) + ((G.omen && G.omen.mf) || 0); }
 function killEnemy(e, o) {
   if (e.dead) return; e.dead = true;
   o = o || {}; const pl = G.pl, st = G.st, f = e.f;
+  storyKill(e);
   P.kills++; if (st.tal.bloodlust && !pl.dead) pl.hp = Math.min(st.maxHp, pl.hp + st.maxHp * 0.03);
   parts(e.x, e.y, e.boss ? 60 : 10, e.elite ? RAR[e.elite].col : '#8a1f1a', e.boss ? 8 : 4);
   G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 0.6 : 0.26 });
@@ -1677,10 +1850,12 @@ function killEnemy(e, o) {
     for (const t of G.ens) if (!t.dead && t.minion) { t.dead = true; parts(t.x, t.y, 6, '#8a1f1a'); }
     if (G.rift) riftComplete(e);
     else {
-      G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1);
+      const hold = e.fin && !P.story.end;   // the first time, the stair below stays shut until a choice is made at the Flame
+      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1); }
       if (f >= 10) gainKey(1);
       if (f >= 20 && (P.dread || 0) >= P.dreadMax && P.dreadMax < 10) { P.dreadMax++; toast('Dread ' + ROMAN[P.dreadMax] + ' unlocked at camp', '#ff7a5a'); }
-      banner(e.name + ' falls', 'The way down is open');
+      banner(e.fin ? 'The Last Lantern kneels' : e.name + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
+      storyBoss(e, f);
     }
     saveLocal();
   }
@@ -1732,7 +1907,7 @@ function tryPickup(dt) {
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
-  if (!o.dot) G.slain = src ? (src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
+  if (!o.dot) G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
   if (!o.dot && !o.aoe) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); if (st.pw.wind) setBuff('wind', 3); return; }
     if (st.block && chance(st.block / 100)) {
@@ -1749,7 +1924,7 @@ function hurtPlayer(amount, el, src, o) {
   if (st.melee) dmg *= 0.85;
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
-  dmg = Math.max(1, dmg);
+  dmg = Math.max(1, dmg) + (o.raw || 0);
   pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
@@ -1779,14 +1954,14 @@ function die() {
     if (cloud.doc) cloud.doc.delete().catch(() => { });
     P.dead = true; showDeath(0, true); return;
   }
-  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++;
+  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath();
   sfx('die'); saveLocal(); showDeath(lost);
 }
 
 /* ---- skills ---- */
 function nearestEnemy(maxD, needVis) {
   const pl = G.pl; let best = null, bd = maxD;
-  for (const e of G.ens) { if (e.dead) continue; const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
+  for (const e of G.ens) { if (e.dead || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
   return best;
 }
 function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (e) { pl.dir = Math.atan2(e.y - pl.y, e.x - pl.x); pl.face = e.x < pl.x ? -1 : 1; } return e; }
@@ -1904,7 +2079,7 @@ function castSkill(id, free) {
     pl.cds[id] = skillCd(id);
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
-  if (G.tut) G.tut.cast = true;
+  pl.actT = 0.5; if (G.tut) G.tut.cast = true;
   return true;
 }
 function meleeArc(range, arc, fn) {
@@ -1982,7 +2157,7 @@ function updatePlayer(dt) {
   // whirlwind
   if (pl.whirl > 0) {
     pl.whirl -= dt; pl.whirlT -= dt; pl.spin = (pl.spin || 0) + dt * 22;
-    if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
+    if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
     return;
   }
   // basic attack
@@ -2118,7 +2293,7 @@ function updateAllies(dt) {
     a.tt -= dt;
     if (a.tt <= 0 || (a.tgt && a.tgt.dead)) {
       a.tt = 0.4; let best = null, bd = 7.5;
-      for (const e of G.ens) { if (e.dead || !(e.aggro || visAt(e.x, e.y)) || dist(e.x, e.y, pl.x, pl.y) > 9) continue; const d = dist(a.x, a.y, e.x, e.y); if (d < bd && los(a.x, a.y, e.x, e.y)) { bd = d; best = e; } }
+      for (const e of G.ens) { if (e.dead || e.ice || e.sleep || !(e.aggro || visAt(e.x, e.y)) || dist(e.x, e.y, pl.x, pl.y) > 9) continue; const d = dist(a.x, a.y, e.x, e.y); if (d < bd && los(a.x, a.y, e.x, e.y)) { bd = d; best = e; } }
       a.tgt = best;
     }
     const T = a.tgt, sp = a.spd * (pact ? 1.15 : 1);
@@ -2160,7 +2335,8 @@ function updateEnemies(dt) {
   for (const e of G.ens) {
     if (e.dead) continue;
     const d = dist(e.x, e.y, pl.x, pl.y);
-    if (d > 18 && !e.boss) continue;
+    if ((d > 18 && !e.boss && !e.hunt) || e.ice) continue;
+    if (e.sleep && e.aggro) e.sleep = false;
     if (e.flash > 0) e.flash -= dt; if (e.lunge > 0) e.lunge -= dt;
     e.bob += dt * 6;
     for (const k in e.tm) if (e.tm[k] > 0) e.tm[k] -= dt;
@@ -2175,7 +2351,7 @@ function updateEnemies(dt) {
     if (e.shieldT > 0) e.shieldT -= dt;
     if (e.freezeT > 0) { e.freezeT -= dt; e.aimT = 0; continue; }
     if (e.stunT > 0) { e.stunT -= dt; e.aimT = 0; continue; }
-    if (!e.aggro) { if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
+    if (!e.aggro) { if (e.sleep) { if (d < 0.95) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
     if (pl.dead) continue;
     if (e.cd > 0) e.cd -= dt; if (e.mcd > 0) e.mcd -= dt;
     const sp = e.spd * (e.chillT > 0 ? 0.6 : 1) * (e.enrage ? 1.2 : 1);
@@ -2234,6 +2410,7 @@ function updateEnemies(dt) {
         else if (d < 1.3) e.fuse = 0.65; else chase(e, dt, sp);
         break;
       case 'boss': bossAI(e, dt, d, sp, seen); break;
+      case 'egg': omenEgg(e, dt, d); break;
     }
   }
   // separation
@@ -2242,7 +2419,7 @@ function updateEnemies(dt) {
     const a = act[i], b = act[j], dx = b.x - a.x, dy = b.y - a.y, mn = a.r + b.r; if (Math.abs(dx) > mn || Math.abs(dy) > mn) continue;
     const d = Math.hypot(dx, dy) || 0.01; if (d >= mn) continue;
     const push = (mn - d) / 2, ux = dx / d, uy = dy / d;
-    if (!a.boss) moveEnt(a, -ux * push, -uy * push); if (!b.boss) moveEnt(b, ux * push, uy * push);
+    if (!a.boss && !a.fixed) moveEnt(a, -ux * push, -uy * push); if (!b.boss && !b.fixed) moveEnt(b, ux * push, uy * push);
   }
   if (G.ens.length > 0 && G.ens.some(e => e.dead)) G.ens = G.ens.filter(e => !e.dead);
 }
@@ -2255,11 +2432,12 @@ function bossMove(e, mv, d) {
   else if (mv === 'charge') { if (d > 2) { e.chargeT = 0.7; e.dx = Math.cos(a); e.dy = Math.sin(a); e.face = e.dx < 0 ? -1 : 1; } else e.cd = 0.5; }
   else if (mv === 'slam') { const n = e.enrage ? 3 : 1; for (let i = 0; i < n; i++) later(i * 0.5, () => { if (e.dead) return; G.zones.push({ k: 'tele', x: G.pl.x, y: G.pl.y, r: e.boss ? 2.3 : 1.8, t: 0, delay: 0.9, dmg: e.dmg * (e.boss ? 1.6 : 1.3), el: e.el, col: ELCOL[e.el] }); }); }
   else if (mv === 'teleport') { parts(e.x, e.y, 14, '#7fd4ff'); const [x, y] = freeSpotNear(pl.x, pl.y, 4, 6); e.x = x; e.y = y; parts(x, y, 14, '#7fd4ff'); e.cd = 0.8; }
+  else if (mv === 'gutter') finaleGutter(e);
   else if (mv === 'pools') { for (let i = 0; i < 4; i++) { const [x, y] = i === 0 ? [pl.x, pl.y] : freeSpotNear(pl.x, pl.y, 1.5, 4); G.zones.push({ k: 'pool', x, y, r: 1.4, t: 0, delay: 0.7, dur: 6, dmg: e.dmg * 0.5, el: 'pois', col: ELCOL.pois, tick: 0 }); } }
 }
 function bossAI(e, dt, d, sp, seen) {
   const pl = G.pl, bd = e.d;
-  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.name + ' is enraged', ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); }
+  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : e.name + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); }
   if (e.dashT > 0) { e.dashT -= dt; if (!moveEnt(e, e.dx * 12 * dt, e.dy * 12 * dt)) e.dashT = 0; if (!e.dashHit && dist(e.x, e.y, pl.x, pl.y) < e.r + pl.r + 0.2) { e.dashHit = true; hurtPlayer(e.dmg * 1.5, e.el, e); } return; }
   if (e.chargeT > 0) { e.chargeT -= dt; if (e.chargeT <= 0) { e.dashT = 0.55; e.dashHit = false; } return; }
   if (e.cd <= 0 && d < 12) { const mv = bd.moves[e.moveI++ % bd.moves.length]; e.cd = (e.enrage ? 2.4 : 4) + rnd(0.6); bossMove(e, mv, d); return; }
@@ -2365,9 +2543,634 @@ function update(dt) {
   P.time = (P.time || 0) + dt; G.featT = (G.featT || 0) - dt; if (G.featT <= 0) { G.featT = 4; checkFeats(); }
   updatePlayer(dt);
   if (G.mode !== 'dungeon') return;
-  updateEnemies(dt); updateAllies(dt); updateProjs(dt); updateZones(dt); updateHazards(dt); updateProps(); updateEvent(dt); tryPickup(dt); updateFx(dt); if (G.tut) tutUpdate();
+  storyUpdate(dt);
+  if (G.mode !== 'dungeon') return;
+  const wdt = dt * G.tflow;   // the Stilled Hour slows the world, never the hero
+  updateEnemies(wdt); updateAllies(wdt); updateProjs(wdt); updateZones(wdt); updateHazards(wdt); updateProps(); updateEvent(wdt); tryPickup(dt); updateFx(dt); if (G.tut) tutUpdate();
   if (G.rift && G.rift.daily) { if (!G.rift.done) G.rift.t += dt; }
   else if (G.rift && !G.rift.done) { const R = G.rift, was = R.t > 0; R.t -= dt; if (was && R.t <= 0) { banner('Time is up', 'Finish the rift for a lesser prize'); sfx('die'); } }
+}
+
+/* ============ STORY LOGIC: echoes, sparks, omen floors, the finale ============ */
+
+/* ---- saved state ---- */
+// e: echoes found by floor · o: omens (1 seen, 2 goal met) · s: sparks held · b: boss answers · c: chapter cards shown
+// nw: Chronicle entries not yet read · fin: the Last Lantern has been beaten · end: the ending chosen · dl: floors of recent deaths
+function storyDefaults() {
+  const d = P.story = Object.assign({ e: {}, o: {}, s: {}, b: {}, c: {}, nw: {}, fin: 0, won: 0, end: null, intro: 0, dl: [] }, P.story);
+  // a hero who is already past a zone boss must have slain it: the spark and the answer are theirs
+  for (const f of [5, 10, 15, 20]) if (P.maxFloor > f && !d.b[f]) { d.b[f] = 1; d.s['b' + f] = 1; d.nw['b' + f] = 1; }
+}
+function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
+function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
+// permanent bonuses from sparks and from the ending chosen
+function storyMult() {
+  const s = P && P.story; if (!s) return { d: 1, l: 1, r: 0 };
+  const n = 1 + sparkCount() / 100;
+  return { d: n * (s.end === 'carry' || s.end === 'kindle' ? 1.1 : 1), l: n * (s.end === 'keep' || s.end === 'kindle' ? 1.1 : 1), r: s.end === 'keep' ? 5 : 0 };
+}
+function sparkGain(id, x, y) {
+  const s = P.story; if (s.s[id]) return false;
+  s.s[id] = 1; s.nw.sparks = 1;
+  if (G.pl && G.mode === 'dungeon') { const px = x === undefined ? G.pl.x : x, py = y === undefined ? G.pl.y : y; ring(px, py, 2.6, '#ffb060', 0.7); parts(px, py, 26, '#ffd27a', 6); }
+  sfx('spark'); toast('A spark of the First Flame · ' + sparkCount() + ' of ' + SPARK_MAX, '#ffb060', 6500);
+  recalc(); hudDirty(); saveLocal();
+  return true;
+}
+function storyDeath() { const s = P.story; if (!s || G.rift) return; s.dl.unshift(G.floor); s.dl = s.dl.slice(0, 9); }
+
+/* ---- the lore card: a few lines shown over the dungeon without stopping it ---- */
+let loreT = 0, loreNext = null;
+function showLore(kick, title, text, ms, next) {
+  const el = $('lore'); if (!el) return;
+  el.innerHTML = `<small>${esc(kick)}</small><b>${esc(title)}</b><p>${esc(text)}</p>${next ? '<i>Tap for the rule of this floor</i>' : ''}`;
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  const b = Math.round(el.getBoundingClientRect().bottom); UI.loreB = b;
+  document.body.classList.add('loreon'); document.body.style.setProperty('--loreb', (b + (G.boss || G.mini ? 76 : 36)) + 'px');
+  loreNext = next || null; clearTimeout(loreT); loreT = setTimeout(() => hideLore(), ms || 11000);
+}
+// drop = true also forgets any card queued behind this one (leaving the floor, dying)
+function hideLore(drop) {
+  clearTimeout(loreT); const el = $('lore'), nx = loreNext; loreNext = null;
+  if (el) el.hidden = true; UI.loreB = 0; document.body.classList.remove('loreon');
+  if (nx && !drop) nx();
+}
+// The charge is told once per hero, and not at all to a new hero on a device that has already heard it.
+function chargeDue() {
+  const s = P.story; if (!s || s.intro) return false;
+  let heard = false; try { heard = localStorage.getItem('emberdeep.charge') === '1'; } catch (e) { heard = false; }
+  if (heard) { s.intro = 1; return false; }
+  return true;
+}
+
+/* ---- helpers ---- */
+// a free tile in a room, off the centre lines that corridors run along
+function storySpot(r, clear) {
+  const m = G.map, c = clear || 1.2;
+  for (let i = 0; i < 60; i++) {
+    const x = r.x + rint(1, r.w - 2), y = r.y + rint(1, r.h - 2);
+    if (i < 45 && (x === r.cx || x === r.cx + 1 || y === r.cy || y === r.cy + 1)) continue;
+    const px = x + 0.5, py = y + 0.5;
+    if (G.props.some(p => dist(p.x, p.y, px, py) < c) || G.haz.some(h => dist(h.x, h.y, px, py) < Math.max(1.2, c - 0.6)) || (m.stairs && dist(m.stairs.x, m.stairs.y, px, py) < Math.max(1.6, c - 0.4))) continue;
+    return { x: px, y: py };
+  }
+  return { x: r.x + 1.5, y: r.y + 1.5 };
+}
+function storyReveal(x, y, r) {
+  const m = G.map;
+  for (let yy = Math.floor(y - r); yy <= y + r; yy++) for (let xx = Math.floor(x - r); xx <= x + r; xx++) {
+    if (xx < 1 || yy < 1 || xx >= m.w - 1 || yy >= m.h - 1 || dist(xx + 0.5, yy + 0.5, x, y) > r) continue;
+    const i = yy * m.w + xx; if (!m.t[i] || !los(x, y, xx + 0.5, yy + 0.5)) continue;
+    m.seen[i] = 1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dx + dy * m.w; if (!m.t[j]) m.seen[j] = 1; }
+  }
+  miniDirty = true;
+}
+// standing beside something for a moment is a deliberate act; walking past it is not
+function holdNear(p, dt, r, need) {
+  if (dist(G.pl.x, G.pl.y, p.x, p.y) < r) p.hold = (p.hold || 0) + dt; else p.hold = Math.max(0, (p.hold || 0) - dt * 2);
+  p.need = need; return p.hold >= need;
+}
+function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rint(0, i), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function omenIs(id) { return !!G.omen && G.omen.id === id; }
+function onPlate(x, y) { for (const p of G.props) if (p.k === 'plate' && dist(x, y, p.x, p.y) < p.r) return true; return false; }
+
+/* ---- arriving on a floor ---- */
+function storyFloor(f) {
+  const m = G.map, s = P.story, others = m.rooms.filter(r => r !== m.start && !r.boss);
+  if (ECHOES[f] && !s.e[f] && others.length) { const pool = others.filter(r => r !== m.end), q = storySpot(pick(pool.length ? pool : others), 1.4); G.props.push({ k: 'echo', x: q.x, y: q.y, f }); }
+  const ch = Math.min(4, Math.floor((f - 1) / 5));
+  if (f <= LAST_FLOOR && (f - 1) % 5 === 0 && !s.c[ch]) { s.c[ch] = 1; const C = CHAPTERS[ch]; showLore('Chapter ' + C.n + ' · ' + C.name, C.q, C.to === LAST_FLOOR ? 'The answer waits at the bottom of the stair.' : 'The answer lies with whatever guards floor ' + C.to + '.', 10000); }
+  // below the Flame the old omens come round again, one every third floor; only the first ten hold sparks
+  const again = !OMENS[f] && f > LAST_FLOOR && f % 3 === 0 && f % 5 !== 0, D = again ? OMENS[OMEN_FLOORS[(Math.floor(f / 3) - Math.floor(f / 15)) % OMEN_FLOORS.length]] : OMENS[f];
+  if (D) {
+    const o = G.omen = { id: D.id, f, def: D, n: 0, need: 1, again }, first = !again && !s.o[f];
+    if (first) { s.o[f] = 1; s.nw['o' + f] = 1; }
+    OM[D.id].setup(o, m, others);
+    const rule = () => showLore((again ? 'An omen returns' : 'Omen') + ' · floor ' + f + ' · the rule', D.name, D.rule + (o.note ? ' ' + o.note : ''), 14000);
+    if (first) showLore('Omen · floor ' + f, D.name, D.lore, 9000, rule); else rule();
+  }
+  if (f === LAST_FLOOR) finaleSetup(m);
+}
+function storyLeave() { G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
+
+/* ---- every frame ---- */
+function storyUpdate(dt) {
+  const pl = G.pl; if (!pl || pl.dead) return;
+  for (const p of G.props) if (p.k === 'echo' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) echoFind(p);
+  const o = G.omen; if (o) OM[o.id].update(o, dt);
+  if (G.fin) finaleUpdate(dt);
+}
+function echoFind(p) {
+  const f = p.f, E = ECHOES[f], s = P.story; p.used = true; if (!E) return;
+  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; }
+  ring(p.x, p.y, 1.6, '#9fd8ff', 0.6); parts(p.x, p.y, 14, '#eaf6ff', 4); sfx('lore');
+  showLore('Echo · floor ' + f, E[0], E[1], 15000);
+  if (Object.keys(s.e).length >= ECHO_COUNT) sparkGain('tale', p.x, p.y);
+  hudDirty(); saveLocal();
+}
+// an omen's goal is met: the spark (once), a line of lore, and a chest for the trouble
+function omenDone(o, x, y) {
+  o.done = true; if (!o.again) P.story.o[o.f] = 2;
+  const got = !o.again && sparkGain('o' + o.f, x, y);
+  banner(o.def.name, got ? 'The spark here is yours' : 'Done again, and still worth doing');
+  if (got) later(1.2, () => { if (G.mode === 'dungeon' && G.omen === o) showLore('Omen · floor ' + o.f, o.def.name, o.def.done, 11000); });
+  const q = freeSpotNear(x, y, 1, 1.9); G.props.push({ k: 'chest', x: q[0], y: q[1], vault: 1 });
+  saveLocal();
+}
+function omenWake(e, chain) {
+  if (!e.sleep) return; e.sleep = false; e.aggro = true; num(e.x, e.y - e.r - 0.3, '!', '#ffd27a');
+  if (chain) { const x = e.x, y = e.y; later(0.3, () => { for (const t of G.ens) if (t.sleep && !t.dead && dist(t.x, t.y, x, y) < 2.4) omenWake(t, false); }); }
+}
+function omenEgg(e, dt, d) {
+  const pl = G.pl;
+  if (d < 2.1 && los(e.x, e.y, pl.x, pl.y)) {
+    e.hatchT = (e.hatchT || 0) + dt / 1.5; if (Math.sin(e.hatchT * 40) > 0) e.flash = 0.03;   // a second and a half from first footstep to hatching
+    if (e.hatchT >= 1) {
+      e.dead = true; parts(e.x, e.y, 12, '#b8c070', 4); sfx('growl'); num(e.x, e.y - 0.4, 'Hatched', '#ff5a4a');
+      for (let i = 0; i < 2; i++) { const q = freeSpotNear(e.x, e.y, 0.2, 0.8), c = spawnEnemy('hatchling', q[0], q[1], e.f, 0); c.aggro = true; c.mcd = 0.5; }
+    }
+  } else if (e.hatchT > 0) e.hatchT = Math.max(0, e.hatchT - dt * 0.5);
+}
+function omenBreath(o) {
+  const pl = G.pl, st = G.st; o.flash = 0.5; G.shake = Math.max(G.shake, 0.5); sfx('boom'); ring(pl.x, pl.y, 9, '#ff8a3a', 0.6);
+  for (const e of G.ens.slice()) {
+    if (e.dead || e.boss || e.fixed || dist(e.x, e.y, pl.x, pl.y) > 11 || onPlate(e.x, e.y)) continue;
+    // the forge does not care what it feeds on: a monster's own resistance to fire is no help
+    const dmg = e.maxHp * (e.elite ? 0.2 : 0.4); e.hp -= dmg; e.flash = 0.15; num(e.x, e.y - e.r, Math.round(dmg), ELCOL.fire);
+    if (e.hp <= 0) { killEnemy(e, {}); o.n++; }
+  }
+  for (const a of G.allies) if (!a.dead && !a.inv && !onPlate(a.x, a.y)) hurtAlly(a, a.maxHp * 0.3);
+  // part of the breath is plain heat that gear cannot turn, so the plates matter to every hero
+  if (!pl.dead && !pl.leap && !onPlate(pl.x, pl.y)) hurtPlayer(st.maxHp * 0.2, 'fire', null, { aoe: 1, raw: st.maxHp * 0.15, by: 'the breath of the forge' });
+  if (o.n >= o.need && !o.done && !pl.dead) omenDone(o, pl.x, pl.y);
+}
+
+/* ---- the ten omens ---- */
+const OM = {
+  // floor 2: the floor is dark until its braziers are lit
+  vigil: {
+    setup(o, m, others) { const rooms = shuffled(others).slice(0, 6); o.need = rooms.length || 1; for (const r of rooms) { const q = storySpot(r, 1.4); G.props.push({ k: 'brazier', x: q.x, y: q.y }); } G.visR = 4.2; },
+    update(o) {
+      const pl = G.pl;
+      for (const p of G.props) {
+        if (p.k !== 'brazier' || p.lit || dist(pl.x, pl.y, p.x, p.y) > 0.95) continue;
+        p.lit = p.used = true; o.n++; G.visR = o.n >= o.need ? 0 : 4.2 + 3.8 * o.n / o.need; storyReveal(p.x, p.y, 5.5); updateVis(true);
+        ring(p.x, p.y, 3, '#ffb060', 0.6); parts(p.x, p.y, 16, '#ffd27a', 5); sfx('spark'); toast('A brazier catches · ' + o.n + ' of ' + o.need, '#ffb060');
+        if (o.n >= o.need && !o.done) {
+          for (const e of G.ens.slice()) { if (e.dead || e.boss) continue; e.stunT = Math.max(e.stunT, 3); e.hp -= e.maxHp * 0.3; e.flash = 0.2; if (e.hp <= 0) killEnemy(e, {}); }
+          omenDone(o, p.x, p.y);
+        }
+      }
+    },
+    chip(o) { return [o.done ? 'The Vigil is kept' : 'The Vigil · ' + o.n + ' of ' + o.need + ' braziers lit', o.n / o.need, '#ffb060']; },
+  },
+  // floor 4: everything sleeps; the bell wakes the whole floor at once
+  bell: {
+    setup(o, m, others) {
+      for (const e of G.ens) e.sleep = true;
+      const mid = others.filter(r => r !== m.end), cx = m.w / 2, cy = m.h / 2, r = (mid.length ? mid : others).slice().sort((a, b) => dist(a.cx, a.cy, cx, cy) - dist(b.cx, b.cy, cx, cy))[0] || m.end;
+      const q = storySpot(r, 1.8); o.bell = { k: 'bell', x: q.x, y: q.y }; G.props.push(o.bell); o.left = 0;
+    },
+    update(o, dt) {
+      const b = o.bell;
+      if (!o.rung) {
+        if (!holdNear(b, dt, 1.1, 1.2)) return;
+        o.rung = true; b.used = true; b.hold = 0; b.rungAt = G.time; G.flowCap = 999; o.mf = 100; let n = 0;
+        for (const e of G.ens) { if (e.dead) continue; e.sleep = false; e.aggro = true; e.hunt = true; e.woke = true; e.spd *= 1.1; n++; }
+        o.left = n; updateVis(true); sfx('bell'); G.shake = 0.5; ring(b.x, b.y, 7, '#e0b23c', 0.9);
+        banner('The bell tolls', 'Every sleeper on this floor is coming');
+      } else if (!o.done) {
+        o.left = 0; for (const e of G.ens) if (e.woke && !e.dead) o.left++;
+        if (!o.left) { G.flowCap = 22; o.mf = 0; omenDone(o, b.x, b.y); }
+      }
+    },
+    chip(o) { return o.done ? ['The dead lie down again', 1, '#b9b3a5'] : o.rung ? ['The bell tolls · ' + o.left + ' still coming', 1, '#d8352f'] : ['All sleep. Tread softly, or ring the bell', 0, '#b9b3a5']; },
+  },
+  // floor 7: three dead companions walk with you until you lay them to rest
+  camp: {
+    setup(o, m, others) {
+      const pl = G.pl, defs = { tam: { coeff: 0.45, taunt: 1 }, wren: { coeff: 0.5, ranged: 1 }, odo: { coeff: 0.7 } };
+      const rooms = shuffled(others.filter(r => r !== m.end)); o.need = 3; let i = 0;
+      for (const who in defs) {
+        const q = freeSpotNear(pl.x, pl.y, 0.9, 1.9); summonAlly(who, q[0], q[1], Object.assign({ omen: 1, inv: 1, who }, defs[who]));
+        const s = storySpot(rooms.length ? rooms[i++ % rooms.length] : m.end, 1.8); G.props.push({ k: 'remains', x: s.x, y: s.y, who });
+      }
+      G.props.push({ k: 'campfire', x: pl.x + 1.2, y: pl.y - 0.9, used: true });
+    },
+    update(o, dt) {
+      for (const p of G.props) {
+        if (p.k !== 'remains' || p.used) continue;
+        if (!holdNear(p, dt, 1.05, 1)) continue;
+        p.used = true; o.n++; const g = G.allies.find(a => a.who === p.who && !a.dead);
+        if (g) { g.dead = true; parts(g.x, g.y, 16, '#9fe0d0', 4); ring(g.x, g.y, 1.2, '#9fe0d0', 0.6); }
+        sfx('lore'); showLore('The Lantern Company', COMPANY[p.who][0], COMPANY[p.who][1], 9000);
+        if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
+      }
+    },
+    chip(o) { return [o.done ? 'The Company is at rest' : 'The Last Camp · ' + o.n + ' of 3 laid to rest', o.n / 3, '#9fe0d0']; },
+  },
+  // floor 9: egg clutches hatch at a footstep unless they are broken first
+  hatch: {
+    setup(o, m, others) {
+      o.need = 10; const pl = G.pl;
+      G.ens = G.ens.filter(e => e.elite || e.key === 'hoarder' || chance(0.6));
+      let n = 0;
+      for (let k = 0; k < 300 && n < 18; k++) {
+        const r = pick(others.length ? others : m.rooms), x = r.x + rnd(0.8, r.w - 0.8), y = r.y + rnd(0.8, r.h - 0.8);
+        if (dist(x, y, pl.x, pl.y) < 4 || (m.stairs && dist(x, y, m.stairs.x, m.stairs.y) < 1.5) || G.ens.some(e => e.egg && dist(e.x, e.y, x, y) < 1.7)) continue;
+        const e = spawnEnemy('egg', x, y, o.f, 0); e.egg = e.fixed = e.minion = true; e.aggro = true; n++;
+      }
+      o.need = Math.min(10, Math.max(1, n - 4));
+    },
+    update() { },
+    chip(o) { return [o.done ? 'The nest is broken' : 'The Hatchery · ' + Math.min(o.n, o.need) + ' of ' + o.need + ' clutches broken', o.n / o.need, '#8fdc4a']; },
+  },
+  // floor 12: a frozen army; your warmth wakes friend and foe alike
+  host: {
+    setup(o, m, others) {
+      for (const e of G.ens) { e.ice = true; e.aggro = false; }
+      const pl = G.pl, spots = [];
+      for (let i = 0; i < 2; i++) { const q = freeSpotNear(pl.x, pl.y, 2.6, 3.4); spots.push({ x: q[0], y: q[1] }); }
+      const rooms = shuffled(others); for (let i = 0; i < 5 && rooms.length; i++) spots.push(storySpot(rooms[i % rooms.length], 1.5));
+      o.need = spots.length; for (const q of spots) G.props.push({ k: 'statue', x: q.x, y: q.y });
+    },
+    update(o, dt) {
+      const pl = G.pl;
+      for (const e of G.ens) {
+        if (!e.ice || e.dead || dist(e.x, e.y, pl.x, pl.y) > 2.7 || !los(e.x, e.y, pl.x, pl.y)) continue;
+        e.thawT = (e.thawT || 0) + dt; if (e.thawT < 0.6) continue;
+        e.ice = false; e.aggro = true; e.stunT = Math.max(e.stunT, 0.45); parts(e.x, e.y, 10, '#bfe8ff', 4); sfx('ice');
+      }
+      for (const p of G.props) {
+        if (p.k !== 'statue' || p.used || dist(pl.x, pl.y, p.x, p.y) > 2.2 || !los(pl.x, pl.y, p.x, p.y)) continue;
+        p.used = true; o.n++; summonAlly('keeper', p.x, p.y, { omen: 1, coeff: 0.5, hpM: 0.8 }); num(p.x, p.y - 0.7, 'A Keeper wakes', '#bfe8ff'); sfx('ice');
+        if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
+      }
+    },
+    chip(o) { return [o.done ? 'The whole host marches' : 'The Stilled Host · ' + o.n + ' of ' + o.need + ' Keepers woken', o.n / o.need, '#bfe8ff']; },
+  },
+  // floor 14: time moves only when you do
+  hour: {
+    setup(o, m, others) {
+      G.haz = G.haz.filter(h => h.k !== 'spike');
+      const far = others.filter(r => r !== m.end).sort((a, b) => dist(b.cx, b.cy, m.start.cx, m.start.cy) - dist(a.cx, a.cy, m.start.cx, m.start.cy))[0] || m.end;
+      const q = storySpot(far, 1.5); G.props.push({ k: 'hourglass', x: q.x, y: q.y });
+    },
+    update(o, dt) {
+      const pl = G.pl; if (pl.actT > 0) pl.actT -= dt;
+      if (o.done) { G.tflow = 1; return; }
+      const acting = Math.hypot(input.mx, input.my) > 0.15 || !!pl.swing || !!pl.roll || !!pl.leap || pl.whirl > 0 || pl.actT > 0;
+      G.tflow += ((acting ? 1 : 0.04) - G.tflow) * Math.min(1, dt * 12);
+      const p = G.props.find(q => q.k === 'hourglass' && !q.used);
+      if (p && dist(pl.x, pl.y, p.x, p.y) < 0.9) { p.used = true; o.n = 1; G.tflow = 1; setBuff('haste', 90); ring(p.x, p.y, 4, '#7fd4ff', 0.7); parts(p.x, p.y, 30, '#fff3b0', 6); sfx('ice'); omenDone(o, p.x, p.y); }
+    },
+    chip(o) { return o.done ? ['The hour is yours · time runs again', 1, '#7fd4ff'] : [G.tflow < 0.5 ? 'The Stilled Hour · everything waits for you' : 'The Stilled Hour · time moves when you do', G.tflow, '#7fd4ff']; },
+  },
+  // floor 17: the forge breathes fire through every hall; cold iron plates are safe
+  bellows: {
+    setup(o, m) {
+      o.need = 12; o.t = 22; o.period = 13;   // the first breath waits for the floor's rule to be read
+      const add = r => { const q = storySpot(r, 2.3); G.props.push({ k: 'plate', x: q.x, y: q.y, r: 1.35, used: true }); };
+      for (const r of m.rooms) { add(r); if (r.w * r.h >= 70) add(r); }
+    },
+    update(o, dt) {
+      o.t -= dt; if (o.flash > 0) o.flash -= dt;
+      if (o.t <= 3 && !o.warned) { o.warned = true; sfx('rumble'); toast('The forge draws breath. Get onto cold iron.', '#ff8a3a'); }
+      if (o.t <= 0) { o.t = o.period; o.warned = false; omenBreath(o); }
+    },
+    chip(o) { const w = o.t <= 3; return [(w ? 'Get onto cold iron! ' + Math.max(1, Math.ceil(o.t)) + 's' : 'Next breath in ' + Math.ceil(o.t) + 's') + ' · forge kills ' + Math.min(o.n, o.need) + '/' + o.need, 1 - o.t / o.period, w ? '#ff5a3a' : '#ff8a3a']; },
+  },
+  // floor 19: four guarded anchors; each one broken makes you stronger here
+  chain: {
+    setup(o, m, others) {
+      const pl = G.pl; o.cap = { k: 'captive', x: pl.x - 1.4, y: pl.y - 0.8, used: true }; G.props.push(o.cap);
+      const pool = others.slice(), chosen = [];
+      while (chosen.length < 4 && pool.length) {
+        let bi = 0, bv = -1;
+        pool.forEach((r, i) => { let v = dist(r.cx, r.cy, m.start.cx, m.start.cy); for (const c of chosen) v = Math.min(v, dist(r.cx, r.cy, c.cx, c.cy)); if (v > bv) { bv = v; bi = i; } });
+        chosen.push(pool.splice(bi, 1)[0]);
+      }
+      o.need = chosen.length || 1;
+      const guards = m.theme.pool.filter(k => !MON[k].lurk && MON[k].ai !== 'exploder');
+      for (const r of chosen) {
+        const q = storySpot(r, 1.8), e = spawnEnemy('anchor', q.x, q.y, o.f, 0); e.anchor = e.fixed = e.minion = true; e.aggro = true;
+        const gq = freeSpotNear(q.x, q.y, 1, 2); spawnEnemy(pick(guards), gq[0], gq[1], o.f, 1);
+      }
+    },
+    update() { },
+    chip(o) { return [o.done ? 'The Spark is free' : 'Anchors broken ' + o.n + ' of ' + o.need + (o.n ? ' · +' + o.n * 12 + '% damage' : ' · follow the chains'), o.n / o.need, '#ff9a3a']; },
+  },
+  // floor 22: your light is a fuel, fed by kills
+  unlit: {
+    setup(o, m, others) {
+      o.light = 100; const rooms = shuffled(others); o.need = Math.min(4, rooms.length) || 1;
+      for (let i = 0; i < o.need && i < rooms.length; i++) { const q = storySpot(rooms[i], 1.5); G.props.push({ k: 'lamp', x: q.x, y: q.y }); }
+    },
+    update(o, dt) {
+      const pl = G.pl, st = G.st; let safe = false;
+      for (const p of G.props) {
+        if (p.k !== 'lamp') continue; const d = dist(pl.x, pl.y, p.x, p.y);
+        if (p.lit) { if (d < 4) safe = true; continue; }
+        if (d > 0.95) continue;
+        p.lit = true; p.used = true; o.n++; o.light = 100; safe = true; storyReveal(p.x, p.y, 5.5); ring(p.x, p.y, 3, '#ffe9a0', 0.6); sfx('spark'); toast('A lamp catches · ' + o.n + ' of ' + o.need, '#ffe9a0');
+        if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
+      }
+      o.light = o.done ? 100 : clamp(o.light + (safe ? 10 : -2) * dt, 0, 100);   // with every lamp lit, the dark is beaten on this floor
+      const want = 2.6 + 5.4 * o.light / 100; if (Math.abs(want - (G.visR || 8)) > 0.22) { G.visR = want; updateVis(true); }
+      // with the light out, the dark wears the hero down to a sliver but leaves the killing to what lives in it
+      if (o.light <= 0 && !pl.dead && pl.hp > st.maxHp * 0.15) {
+        pl.hp = Math.max(st.maxHp * 0.15, pl.hp - st.maxHp * 0.03 * dt); o.dk = (o.dk || 0) - dt;
+        if (o.dk <= 0) { o.dk = 1.2; num(pl.x, pl.y - 0.4, 'The dark', '#b46cff'); pl.flash = 0.1; }
+      }
+    },
+    chip(o) { return o.done ? ['The Unlit · every lamp burns', 1, '#ffe9a0'] : [(o.light <= 0 ? 'Your light is out' : 'Your light ' + Math.ceil(o.light) + '%') + ' · lamps lit ' + o.n + '/' + o.need, o.light / 100, o.light < 25 ? '#d8352f' : '#ffe9a0']; },
+  },
+  // floor 24: no beasts, only a Hollow for each death you have died
+  fell: {
+    setup(o, m, others) {
+      const s = P.story, deaths = P.deaths || 0, n = clamp(deaths, 3, 9), ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth'];
+      G.ens = []; G.lurk = []; G.mini = null; G.props = G.props.filter(p => p.k !== 'cursed');
+      o.clean = deaths === 0; o.need = n; if (o.clean) o.note = 'You have not died. Nothing here wears your face.';
+      const rooms = shuffled(others.length ? others : m.rooms);
+      for (let i = 0; i < n; i++) {
+        const r = rooms[i % rooms.length], e = spawnEnemy('hollow', r.x + rnd(1.2, r.w - 1.2), r.y + rnd(1.2, r.h - 1.2), o.f, i === n - 1 ? 2 : 1);
+        e.hollow = e.named = true; if (G.st.proj) e.ai = 'ranged';
+        e.name = o.clean ? 'A Nameless Hollow' : s.dl[i] ? 'Your Hollow of Floor ' + s.dl[i] : 'Your ' + ORD[i] + ' Hollow';
+      }
+      for (let i = 0; i < 12; i++) { const q = storySpot(pick(m.rooms), 1); G.props.push({ k: 'grave', x: q.x, y: q.y, used: true }); }
+    },
+    update() { },
+    chip(o) { let left = 0; for (const e of G.ens) if (e.hollow && !e.dead) left++; return [left ? 'Those Who Fell · ' + left + ' of ' + o.need + ' Hollows still walk' : 'Those Who Fell · the stair is quiet', 1 - left / o.need, '#c58cff']; },
+  },
+};
+
+/* ---- kills that matter to the story ---- */
+function storyKill(e) {
+  const o = G.omen; if (!o) return;
+  if (o.id === 'unlit' && !e.minion) o.light = Math.min(100, o.light + (e.elite ? 25 : 9));
+  else if (o.id === 'hatch' && e.egg) { o.n++; num(e.x, e.y - 0.4, 'Broken', '#8fdc4a'); if (o.n >= o.need && !o.done) omenDone(o, e.x, e.y); }
+  else if (o.id === 'fell' && e.hollow) { if (!o.done && !G.ens.some(t => t.hollow && !t.dead)) omenDone(o, e.x, e.y); }
+  else if (o.id === 'chain' && e.anchor) {
+    o.n++; const x = e.x, y = e.y; ring(x, y, 6, '#ff9a3a', 0.6); sfx('boom'); G.shake = Math.max(G.shake, 0.35);
+    for (const t of G.ens.slice()) { if (t.dead || t.boss || t.anchor || dist(t.x, t.y, x, y) > 6) continue; const dmg = t.maxHp * 0.5; t.hp -= dmg; t.flash = 0.15; t.aggro = true; num(t.x, t.y - t.r, Math.round(dmg), ELCOL.fire); if (t.hp <= 0) killEnemy(t, {}); }
+    toast('A chain breaks · ' + o.n + ' of ' + o.need, '#ff9a3a');
+    if (o.n >= o.need && !o.done) { const q = freeSpotNear(G.pl.x, G.pl.y, 0.8, 1.6); summonAlly('spark', q[0], q[1], { omen: 1, inv: 1, ranged: 1, coeff: 1.1, conv: 'fire' }); o.cap.gone = true; omenDone(o, x, y); }
+  }
+}
+// a zone boss falls: its spark, and the answer to its chapter
+function storyBoss(e, f) {
+  const s = P.story;
+  if (e.fin) {
+    const F = G.fin; s.fin = 1; if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
+    for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
+    later(1.8, () => { if (G.mode === 'dungeon' && G.fin) showLore('Floor 25', 'She kneels', 'Take what she dropped. Then stand in the light of the First Flame.', 13000); });
+    return;
+  }
+  const ch = f / 5 - 1, C = CHAPTERS[ch]; if (f > 20 || f % 5 !== 0 || !C) return;
+  const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; }
+  sparkGain('b' + f, e.x, e.y);
+  if (first) later(2.4, () => { if (G.mode === 'dungeon') showLore('Chapter ' + C.n + ' · answered', C.q, C.a, 20000); });
+}
+
+/* ---- floor 25: the Last Lantern and the First Flame ---- */
+function finaleSetup(m) {
+  const s = P.story, end = m.end, F = G.fin = { phase: 'fight', x: end.cx + 0.5, y: end.cy - 3.5, dark: 0, said: 0, cool: 0 };
+  F.prop = { k: 'flame', x: F.x, y: F.y, used: true }; G.props.push(F.prop);
+  if (s.fin && !s.end) {
+    for (const e of G.ens) if (e.boss) e.dead = true; G.ens = G.ens.filter(e => !e.dead); G.boss = null; F.phase = 'down';
+    showLore('Floor 25', 'The First Flame', 'She is still kneeling where you left her. The Flame waits.', 10000);
+  } else showLore('Floor 25', 'The First Flame', FINALE.intro, 11000);
+}
+function finaleGutter(e) {
+  const F = G.fin; if (!F) return;
+  F.dark = 7; summonNear(e, 'shade', 3); sfx('rumble'); parts(e.x, e.y, 20, '#140f0d', 5);
+  toast('The lantern gutters. Get to the Flame.', '#ffd27a', 5000);
+  const [x, y] = freeSpotNear(G.pl.x, G.pl.y, 4, 6); e.x = x; e.y = y;
+}
+function finaleUpdate(dt) {
+  const F = G.fin, pl = G.pl, b = G.boss;
+  if (F.cool > 0) F.cool -= dt;
+  if (b && !b.dead && b.fin) {
+    const fr = b.hp / b.maxHp, say = i => toast('"' + FINALE.lines[i] + '"', '#ffd27a', 6500);
+    if (b.aggro && F.said === 0) { F.said = 1; say(0); } else if (fr < 0.66 && F.said === 1) { F.said = 2; say(1); } else if (fr < 0.33 && F.said === 2) { F.said = 3; say(2); }
+  }
+  if (F.dark > 0) {
+    F.dark -= dt; const want = dist(pl.x, pl.y, F.x, F.y) < 3.3 ? 8 : 3;
+    if (F.dark <= 0) { G.visR = 0; updateVis(true); }
+    else {
+      if (want !== G.visR) { G.visR = want; updateVis(true); }
+      F.bt = (F.bt || 0) - dt;   // the Flame burns whatever the dark sends near it
+      if (F.bt <= 0) { F.bt = 0.5; for (const e of G.ens.slice()) if (!e.dead && !e.boss && dist(e.x, e.y, F.x, F.y) < 3.3) { e.hp -= e.maxHp * 0.12; e.flash = 0.12; if (e.hp <= 0) killEnemy(e, {}); } }
+    }
+  }
+  const fd = dist(pl.x, pl.y, F.x, F.y); if (fd > 2.6) F.armed = true;
+  if (F.phase === 'down' && F.armed !== false && !(F.cool > 0) && !UI.modal) { if (holdNear(F.prop, dt, 1.5, 0.7)) { F.prop.hold = 0; F.armed = false; openModal('fin', P.story.end ? 1 : 0); } } else F.prop.hold = 0;
+}
+function finChoose(id) {
+  const s = P.story, E = ENDINGS[id]; if (!E || (id === 'kindle' && sparkCount() < SPARK_MAX)) return false;
+  s.end = id; s.won = (s.won || 0) + 1; s.nw.end = 1; P.maxFloor = Math.max(P.maxFloor, LAST_FLOOR + 1);
+  const F = G.fin; if (F) { F.phase = 'done'; if (G.map && !G.map.stairs) G.map.stairs = { x: F.x, y: F.y + 2.5 }; }
+  recalc(); checkFeats(); saveLocal(); sfx('legend');
+  return true;
+}
+
+// Leaving from the Flame takes whatever still lies on the floor: nobody should lose her lantern's last gift to a button.
+function sweepLoot() {
+  let n = 0;
+  for (const g of G.items) {
+    if (g.k === 'gold') P.gold += g.amt; else if (g.k === 'gem') addGem(g.gem.k, g.gem.t);
+    else if (P.inv.length < INV_MAX) { g.item.nw = 1; P.inv.push(g.item); n++; } else continue;
+    g.gone = true;
+  }
+  G.items = G.items.filter(g => !g.gone);
+  if (n) UI.runMsg2 = n + ' piece' + (n > 1 ? 's' : '') + ' of loot came up the stair with you.';
+}
+
+/* ---- what the HUD chip says about this floor ---- */
+function storyChip() {
+  const F = G.fin;
+  if (F) { if (F.dark > 0) return ['The lantern gutters · stand by the Flame', F.dark / 7, '#ffd27a']; if (F.phase === 'down') return ['The First Flame waits · stand in its light', 1, '#ffb060']; return null; }
+  const o = G.omen; return o ? OM[o.id].chip(o) : null;
+}
+
+/* ---- drawing ---- */
+const STORY_PROP = { echo: 1, brazier: 1, bell: 1, remains: 1, campfire: 1, statue: 1, hourglass: 1, lamp: 1, plate: 1, captive: 1, flame: 1, grave: 1 };
+// [label, colour, shown even once used, height above the prop]
+const PROP_LABEL = { echo: ['Echo', '#9fd8ff'], brazier: ['Unlit brazier', '#ffb060'], bell: ['The Waking Bell', '#e0b23c'], remains: ['', '#9fe0d0'], statue: ['Frozen Keeper', '#bfe8ff'], hourglass: ['The stolen hour', '#7fd4ff'], lamp: ['Dead lamp', '#ffe9a0'], captive: ['The Chained Spark', '#ff9a3a', 1], flame: ['The First Flame', '#ffb060', 1, 2.6] };
+const MINI_COL = { cursed: '#b46cff', shrine: '#6fd0ff', echo: '#9fd8ff', brazier: '#ffb060', lamp: '#ffe9a0', bell: '#e0b23c', remains: '#9fe0d0', statue: '#bfe8ff', hourglass: '#7fd4ff' };
+function storyLabels(sx, sy, lit) {
+  for (const p of G.props) {
+    const L = PROP_LABEL[p.k]; if (!L || p.gone || (p.used && !L[2]) || !lit(p.x, p.y)) continue;
+    label(p.k === 'remains' ? COMPANY[p.who][0].split(',')[0] + ' lies here' : L[0], sx(p.x), sy(p.y) - TS * (L[3] || 1.15), L[1], 10);
+  }
+}
+// cold iron plates lie under everything else on the floor
+function storyDrawFloor(sx, sy, seenAt) { if (!omenIs('bellows')) return; for (const p of G.props) if (p.k === 'plate' && seenAt(p.x, p.y)) storyDrawProp(p, null, sx, sy); }
+function drawStoryChip(top, bb) {
+  const c = G.rift ? null : storyChip(); if (!c) return;
+  const maxW = VW - 124 * DPR, cx = (10 * DPR + VW - 104 * DPR) / 2; let size = 16, w;
+  ctx.textAlign = 'center';
+  do { size--; ctx.font = `${Math.round(size * DPR)}px "Jersey 15", monospace`; w = ctx.measureText(c[0]).width + 16 * DPR; } while (w > maxW && size > 10);
+  w = Math.min(w, maxW); const y = Math.max(top + (bb ? 112 : 102) * DPR, ((UI.loreB || 0) + (bb ? 46 : 6)) * DPR);
+  ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(cx - w / 2, y, w, 22 * DPR);
+  ctx.fillStyle = c[2]; ctx.fillRect(cx - w / 2, y + 20 * DPR, w * clamp(c[1], 0, 1), 2 * DPR); ctx.fillText(c[0], cx, y + 15 * DPR);
+}
+function holdArc(p, X, Y, col) {
+  if (!(p.hold > 0) || !p.need) return;
+  ctx.strokeStyle = 'rgba(10,7,6,0.7)'; ctx.lineWidth = DPR * 6; ctx.beginPath(); ctx.arc(X, Y, TS * 0.8, 0, 6.283); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = DPR * 4; ctx.beginPath(); ctx.arc(X, Y, TS * 0.8, -1.571, -1.571 + 6.283 * Math.min(1, p.hold / p.need)); ctx.stroke();
+}
+function drawFlame(X, Y, s, t) {
+  const fl = 0.86 + Math.sin(t * 9) * 0.08 + Math.sin(t * 23) * 0.05;
+  ctx.fillStyle = '#2a211c'; ctx.beginPath(); ctx.ellipse(X, Y, s * 0.62, s * 0.26, 0, 0, 6.283); ctx.fill();
+  for (const [col, k] of [['rgba(255,90,30,0.92)', 1], ['rgba(255,170,50,0.96)', 0.68], ['rgba(255,244,200,1)', 0.36]]) {
+    const w = s * 0.44 * k, h = s * 1.55 * k * fl, tip = Math.sin(t * 5 + k * 3) * s * 0.09;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(X - w, Y); ctx.quadraticCurveTo(X - w * 1.25, Y - h * 0.45, X + tip, Y - h); ctx.quadraticCurveTo(X + w * 1.25, Y - h * 0.45, X + w, Y); ctx.closePath(); ctx.fill();
+  }
+}
+function storyDrawProp(p, drawSpr, sx, sy) {
+  const X = sx(p.x), Y = sy(p.y), t = G.time;
+  switch (p.k) {
+    case 'echo': {
+      if (p.used) return;
+      const g = ctx.createLinearGradient(0, Y - TS * 2.6, 0, Y); g.addColorStop(0, 'rgba(159,216,255,0)'); g.addColorStop(1, 'rgba(159,216,255,0.42)'); ctx.fillStyle = g; ctx.fillRect(X - TS * 0.13, Y - TS * 2.6, TS * 0.26, TS * 2.6);
+      drawSpr(hd('echo', { w: '#eaf6ff', k: '#6f8aa8' }), p.x, p.y + 0.2, 0.62, false, 0.14 + Math.sin(t * 3 + p.x) * 0.05); break;
+    }
+    case 'brazier': drawSpr(hd('brazier', p.lit ? (Math.sin(t * 12 + p.x * 5) > 0 ? { r: '#ff5a2a', y: '#ffd23a' } : { r: '#ff7a2f', y: '#ffe95c' }) : { r: '#1c1815', y: '#2e2823' }), p.x, p.y + 0.3, 1); break;
+    case 'bell': {
+      const sw = p.rungAt ? Math.sin((t - p.rungAt) * 7) * 0.12 * Math.max(0, 1 - (t - p.rungAt) / 6) : 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y + TS * 0.1, TS * 0.5, TS * 0.2, 0, 0, 6.283); ctx.fill();
+      drawSpr(hd('bell', p.rungAt ? { y: '#b08a2c' } : null), p.x + sw, p.y + 0.3, 1.5, false, 0.28); holdArc(p, X, Y - TS * 0.6, '#e0b23c'); break;
+    }
+    case 'remains': ctx.globalAlpha = p.used ? 0.3 : 1; drawSpr(hd('bag', { b: '#6a6a64', y: '#9fe0d0' }), p.x, p.y + 0.25, 0.72); ctx.globalAlpha = 1; if (!p.used) holdArc(p, X, Y - TS * 0.2, '#9fe0d0'); break;
+    case 'campfire': {
+      ctx.fillStyle = '#2e2823'; ctx.beginPath(); ctx.ellipse(X, Y, TS * 0.4, TS * 0.2, 0, 0, 6.283); ctx.fill();
+      const h = TS * (0.42 + Math.sin(t * 8) * 0.06); ctx.fillStyle = 'rgba(159,224,208,0.75)'; ctx.beginPath(); ctx.moveTo(X - TS * 0.16, Y); ctx.quadraticCurveTo(X - TS * 0.2, Y - h * 0.5, X + Math.sin(t * 5) * TS * 0.05, Y - h); ctx.quadraticCurveTo(X + TS * 0.2, Y - h * 0.5, X + TS * 0.16, Y); ctx.fill(); break;
+    }
+    case 'statue': if (p.used) return; drawSpr(hd('hero', ICE_PAL), p.x, p.y + 0.22, 1); ctx.fillStyle = 'rgba(127,212,255,0.32)'; ctx.fillRect(X - TS * 0.4, Y - TS * 0.7, TS * 0.8, TS * 0.9); break;
+    case 'hourglass': if (p.used) return; drawSpr(hd('hourglass'), p.x, p.y + 0.25, 1.1, false, 0.12 + Math.sin(t * 2.5) * 0.05); break;
+    case 'lamp': drawSpr(hd('lamp', p.lit ? { y: '#ffe9a0', m: '#8a8494' } : { y: '#221d2c', m: '#5a5468' }), p.x, p.y + 0.3, 1.05); break;
+    case 'plate': {
+      const o = G.omen, warn = o && o.id === 'bellows' && o.t <= 3, R = p.r * TS;
+      ctx.fillStyle = 'rgba(34,40,50,0.9)'; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = warn ? 'rgba(160,230,255,' + (0.65 + Math.sin(t * 12) * 0.3).toFixed(2) + ')' : 'rgba(140,160,180,0.55)'; ctx.lineWidth = DPR * (warn ? 3.5 : 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(140,160,180,0.3)'; ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(X, Y, R * 0.62, 0, 6.283); ctx.stroke();
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; ctx.fillStyle = 'rgba(160,180,200,0.6)'; ctx.fillRect(X + Math.cos(a) * R * 0.8 - DPR * 1.5, Y + Math.sin(a) * R * 0.8 - DPR * 1.5, DPR * 3, DPR * 3); }
+      break;
+    }
+    case 'captive': {
+      if (p.gone) return;
+      ctx.strokeStyle = 'rgba(150,140,150,0.8)'; ctx.lineWidth = DPR * 2.5; ctx.setLineDash([TS * 0.14, TS * 0.1]);
+      for (const e of G.ens) if (e.anchor && !e.dead) { const d = dist(p.x, p.y, e.x, e.y) || 1, L = Math.min(d, 2.6); ctx.beginPath(); ctx.moveTo(X, Y - TS * 0.3); ctx.lineTo(sx(p.x + (e.x - p.x) / d * L), sy(p.y + (e.y - p.y) / d * L)); ctx.stroke(); }
+      ctx.setLineDash([]);
+      drawSpr(hd('wisp', { y: '#ff9a3a', w: '#fff3b0' }, false, Math.floor(t * 6) & 1), p.x, p.y + 0.2, 0.75, false, 0.22 + Math.sin(t * 7) * 0.05); break;
+    }
+    case 'flame': { const big = P.story.end === 'kindle' ? 1.35 : P.story.end === 'carry' ? 0.55 : 1; drawFlame(X, Y, TS * 1.5 * big, t); holdArc(p, X, Y - TS * 0.8, '#ffd27a'); break; }
+    case 'grave': drawSpr(hd('grave', { s: '#4a4658', k: '#2a2636' }), p.x, p.y + 0.25, 0.8); break;
+  }
+}
+// warm light that cuts through the dark: lit braziers and lamps, the Flame, an unread echo
+function storyGlow(sx, sy) {
+  const glow = (x, y, r, col, a) => { const X = sx(x), Y = sy(y), R = TS * r; if (X < -R || Y < -R || X > VW + R || Y > VH + R) return; const g = ctx.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, hexA(col, a)); g.addColorStop(1, hexA(col, 0)); ctx.fillStyle = g; ctx.fillRect(X - R, Y - R, R * 2, R * 2); };
+  const m = G.map;
+  for (const p of G.props) {
+    if (!STORY_PROP[p.k] || !m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) continue;
+    if (p.k === 'brazier' && p.lit) glow(p.x, p.y, 3.4 + Math.sin(G.time * 7 + p.x) * 0.12, '#ff963c', 0.36);
+    else if (p.k === 'lamp' && p.lit) glow(p.x, p.y, 4.2, '#ffe9a0', 0.32);
+    else if (p.k === 'flame') glow(p.x, p.y - 0.5, 5.5 + Math.sin(G.time * 6) * 0.2, '#ff963c', 0.45);
+    else if (p.k === 'echo' && !p.used) glow(p.x, p.y, 1.4, '#9fd8ff', 0.26);
+    else if (p.k === 'campfire') glow(p.x, p.y, 2.2, '#9fe0d0', 0.22);
+    else if (p.k === 'hourglass' && !p.used) glow(p.x, p.y, 1.6, '#7fd4ff', 0.28);
+    else if (p.k === 'captive' && !p.gone) glow(p.x, p.y, 1.8, '#ff9a3a', 0.34);
+  }
+  if (G.pl && P.story.end === 'kindle') glow(G.pl.x, G.pl.y - 0.3, 1.5 + Math.sin(G.time * 8) * 0.08, '#ff963c', 0.3);
+}
+function storyEnemyMark(e, sx, sy, sc, top) {
+  const X = sx(e.x);
+  if (e.ice) { ctx.fillStyle = 'rgba(127,212,255,' + (e.thawT > 0 ? 0.22 : 0.42) + ')'; ctx.fillRect(X - TS * sc * 0.42, sy(e.y) - TS * sc * 0.72, TS * sc * 0.84, TS * sc * 0.94); }
+  else if (e.sleep) { const k = (G.time * 0.6 + e.x * 0.37) % 1; ctx.font = Math.round(TS * 0.42) + 'px "Jersey 15", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(210,210,230,' + (0.9 - k * 0.6).toFixed(2) + ')'; ctx.fillText('z', X + TS * (0.18 + k * 0.12), top - DPR * 4 - k * TS * 0.3); }
+  else if (e.anchor) label('Chain anchor', X, top - DPR * 12, '#ff9a3a', 10);
+  else if (e.egg && e.hatchT > 0) { const w = TS * 0.8; ctx.fillStyle = '#000000aa'; ctx.fillRect(X - w / 2 - 1, top - DPR * 11, w + 2, DPR * 4); ctx.fillStyle = '#ff5a4a'; ctx.fillRect(X - w / 2, top - DPR * 10, w * Math.min(1, e.hatchT), DPR * 2); }
+}
+// screen-wide effects, and the pale arrow that points at an unread echo nearby
+function storyOverlay() {
+  const o = G.omen, pl = G.pl;
+  if (o && o.id === 'hour' && !o.done) { const a = (1 - G.tflow) * 0.2; if (a > 0.01) { ctx.fillStyle = 'rgba(120,170,220,' + a.toFixed(3) + ')'; ctx.fillRect(0, 0, VW, VH); } }
+  if (o && o.id === 'bellows') {
+    if (o.t <= 3) { const k = 1 - o.t / 3, a = (0.14 + k * 0.32) * (0.7 + Math.sin(G.time * (8 + k * 14)) * 0.3), g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.25, VW / 2, VH / 2, Math.max(VW, VH) * 0.72); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(1, 'rgba(255,120,40,' + a.toFixed(3) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); }
+    if (o.flash > 0) { ctx.fillStyle = 'rgba(255,170,80,' + (o.flash / 0.5 * 0.55).toFixed(3) + ')'; ctx.fillRect(0, 0, VW, VH); }
+  }
+  if (G.paused) return;
+  for (const p of G.props) {
+    if (p.k !== 'echo' || p.used) continue;
+    const dx = p.x - pl.x, dy = p.y - pl.y, d = Math.hypot(dx, dy); if (d < 2.5 || d > 14) continue;
+    const an = Math.atan2(dy, dx), R = Math.min(VW, VH) * 0.15 + Math.sin(G.time * 4) * DPR * 2, q = DPR * 7;
+    ctx.save(); ctx.translate(heroSX + Math.cos(an) * R, heroSY - TS * 0.3 + Math.sin(an) * R); ctx.rotate(an); ctx.globalAlpha = 0.5 + 0.35 * (1 - d / 14);
+    ctx.fillStyle = '#9fd8ff'; ctx.strokeStyle = '#0c1a26'; ctx.lineWidth = DPR * 1.5; ctx.beginPath(); ctx.moveTo(q, 0); ctx.lineTo(-q * 0.7, -q * 0.75); ctx.lineTo(-q * 0.3, 0); ctx.lineTo(-q * 0.7, q * 0.75); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+  }
+}
+
+/* ---- the Chronicle and the camp's view of the descent ---- */
+function chapterIdx(f) { return Math.min(4, Math.floor((Math.min(f, LAST_FLOOR) - 1) / 5)); }
+function descentHTML() {
+  const s = P.story, f = Math.min(P.maxFloor, LAST_FLOOR), C = CHAPTERS[chapterIdx(f)];
+  const line = s.end ? `<b style="color:#ffb060">${ENDINGS[s.end].title}.</b> You reached the First Flame and chose. ${s.end === 'kindle' ? 'The Flame burns whole.' : sparkCount() < SPARK_MAX ? 'The Flame is patient: you may choose again, and with every spark in hand a third choice opens.' : 'Every spark is in your hands. A third choice waits at the Flame.'}`
+    : s.fin ? `<b style="color:#ffb060">The First Flame waits on floor 25.</b> She is still kneeling where you left her.`
+      : `<b style="color:#f3c98a">Chapter ${C.n} · ${C.name}.</b> ${C.q}`;
+  return `<div class="slab descent"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">The Descent</b><span class="hint">floor ${f} of ${LAST_FLOOR}</span></div>
+    <div class="dbar"><i style="width:${Math.round(f / LAST_FLOOR * 100)}%"></i></div>
+    <p class="hint">${line}</p>
+    <div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button></div></div>`;
+}
+function floorNote(f) {
+  const s = P.story, D = OMENS[f]; let t = '';
+  if (f === LAST_FLOOR) t += ' · the First Flame';
+  if (D) t += s.o[f] === 2 ? ' · ' + D.name + ', spark claimed' : s.o[f] ? ' · ' + D.name + ', spark unclaimed' : ' · an omen';
+  if (ECHOES[f] && !s.e[f]) t += ' · echo unread';
+  return t;
+}
+function chronHTML() {
+  const s = P.story, reach = Math.min(P.maxFloor, LAST_FLOOR), cur = chapterIdx(reach), open = UI.chOpen === undefined ? cur : UI.chOpen;
+  const nOm = Object.keys(s.o).length, nE = Object.keys(s.e).length;
+  let h = `<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
+    <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
+    <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
+    <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
+  if (s.end) h += `<div class="slab chap notip"><div class="entry answer${s.nw.end ? ' new' : ''}" style="border-top:0"><small>Ending · ${ENDINGS[s.end].title}</small><p>${ENDINGS[s.end].text}</p><p class="spk">Boon: ${ENDINGS[s.end].boon}.</p></div></div>`;
+  CHAPTERS.forEach((C, i) => {
+    const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '';
+    for (let f = C.from; f <= C.to; f++) {
+      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; body += got ? `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>Echo · floor ${f} · ${esc(ECHOES[f][0])}</small><p>${esc(ECHOES[f][1])}</p></div>` : `<div class="entry miss"><small>Echo · floor ${f}</small><p>Not yet found.</p></div>`; }
+      const D = OMENS[f];
+      if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
+    }
+    all++; const ans = i < 4 ? !!s.b[C.to] : !!s.fin; if (ans) have++; if (s.nw['b' + C.to]) fresh = true;
+    body += ans ? `<div class="entry answer${s.nw['b' + C.to] ? ' new' : ''}"><small>${i < 4 ? 'Answered · spark kindled' : 'Answered at the First Flame'}</small><p>${C.a}</p></div>` : `<div class="entry miss"><small>The answer</small><p>${i < 4 ? 'Held by whatever guards floor ' + C.to + '.' : 'At the bottom of the stair.'}</p></div>`;
+    h += `<div class="slab chap${reached ? '' : ' locked'}"><button type="button" class="chead" data-act="chap" data-i="${i}" ${reached ? '' : 'disabled'}><b>${C.n} · ${reached ? C.name : 'Not yet reached'}${fresh && open !== i ? '<span class="ndot"></span>' : ''}</b><small>floors ${C.from} to ${C.to}${reached ? ' · ' + have + ' of ' + all + ' found' : ''}</small></button>`;
+    if (reached && open === i) { h += `<p class="q">${C.q}</p><div class="notip">${body}</div>`; for (let f = C.from; f <= C.to; f++) { delete s.nw['e' + f]; delete s.nw['o' + f]; delete s.nw['b' + f]; } }
+    h += `</div>`;
+  });
+  delete s.nw.sparks; delete s.nw.end;
+  return h + `<p class="hint">A pale arrow points to an unread echo when you are near one. An omen's rule is shown when you arrive on its floor.</p>`;
+}
+function finModalHTML(M) {
+  const s = P.story, n = sparkCount();
+  if (M.page === 0) return `<small class="kick">The Last Lantern</small><h4>Ysolde Varn</h4><p class="notip">${FINALE.truth}</p><div class="mrow"><button type="button" class="btn" data-act="mclose">Not yet</button><button type="button" class="btn go" data-act="mnext">Choose</button></div>`;
+  if (M.page === 1) {
+    const opt = k => { const E = ENDINGS[k], lock = k === 'kindle' && n < SPARK_MAX; return `<button type="button" class="choice${s.end === k ? ' on' : ''}" data-act="finchoose" data-k="${k}" ${lock ? 'disabled' : ''}><b>${E.label}</b><span>${lock ? 'You carry ' + n + ' of ' + SPARK_MAX + ' sparks. The Flame needs every one.' : E.sub}</span><small>${E.title} · ${E.boon}</small></button>`; };
+    return `<small class="kick">The First Flame</small><h4>What will you do with it?</h4>${s.end ? `<p class="notip">You chose before: ${ENDINGS[s.end].title}. The Flame is patient. Choose again, or leave it as it is.</p>` : ''}${opt('carry')}${opt('keep')}${opt('kindle')}<button type="button" class="btn" data-act="mclose">${s.end ? 'Leave it as it is' : 'Not yet'}</button>`;
+  }
+  const E = ENDINGS[s.end];
+  return `<small class="kick">The descent is complete</small><h4>${E.title}</h4><p class="notip">${E.text}</p>
+    <div class="kv two"><span>Time in the dungeon</span><b>${playTime()}</b><span>Deaths</span><b>${P.deaths}</b><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Sparks</span><b>${n} of ${SPARK_MAX}</b><span>Echoes found</span><b>${Object.keys(s.e).length} of ${ECHO_COUNT}</b><span>Level</span><b>${P.level}${P.pg.lvl ? ' · P' + P.pg.lvl : ''}</b></div>
+    <p class="hint">Your boon: ${E.boon}. ${FINALE.after}${n < SPARK_MAX ? ' You may return to floor 25 and choose again; with every spark in hand, a third choice opens.' : ''}</p>
+    <div class="mrow"><button type="button" class="btn" data-act="mclose">Stay a while</button><button type="button" class="btn go" data-act="finhome">Return to the Last Fire</button></div>`;
+}
+function chargeModalHTML(M) {
+  const pages = CHARGE.slice(), s = P.story, n = sparkCount();
+  if (P.maxFloor > 1) pages.push(['You have already begun', 'What you have done still counts. ' + (n ? 'The bosses you have slain gave up ' + n + ' spark' + (n > 1 ? 's' : '') + ', and their answers are in your Chronicle. ' : '') + 'The echoes and omens of the floors you passed are still down there, unread. Pick any floor from camp to go back for them.']);
+  const pg = Math.min(M.page, pages.length - 1), t = pages[pg], last = pg >= pages.length - 1;
+  return `<small class="kick">The Last Fire</small><h4>${t[0]}</h4><p class="notip">${t[1]}</p><div class="pips">${pages.map((x, i) => `<i class="${i === pg ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? (UI.afterCharge ? 'Begin the descent' : 'To the fire') : 'Next'}</button></div>`;
 }
 
 /* ============ RENDER ============ */
@@ -2544,6 +3347,7 @@ function render() {
     else if (z.k === 'trap') { ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), 0.22 * TS, 0, 6.283); ctx.fillStyle = hexA(z.col, 0.9); ctx.fill(); }
   }
   // props
+  if (!demo) storyDrawFloor(sx, sy, seenAt);
   for (const p of G.props) {
     if (!seenAt(p.x, p.y)) continue;
     if (p.k === 'chest') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSpr(hd('chest'), p.x, p.y + 0.25, 0.9); ctx.globalAlpha = 1; }
@@ -2551,6 +3355,7 @@ function render() {
     else if (p.k === 'tnt') drawSpr(hd('barrel', { b: '#a8261d', d: '#6a1410', y: '#ffd23a' }), p.x, p.y + 0.25, 0.8);
     else if (p.k === 'cursed') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSpr(hd('chest', { y: '#b46cff', b: '#3a2a5a' }), p.x, p.y + 0.25, 0.9); ctx.globalAlpha = 1; if (!p.used) { ctx.fillStyle = hexA('#b46cff', 0.14 + Math.sin(G.time * 5) * 0.06); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
     else if (p.k === 'shrine') { const s = SHRINES[p.kind]; drawSpr(hd('shrine', { g: p.used ? '#3a3a40' : s.col }), p.x, p.y + 0.3, 1.1); if (!p.used) { ctx.fillStyle = hexA(s.col, 0.12 + Math.sin(G.time * 4) * 0.05); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
+    else if (STORY_PROP[p.k] && p.k !== 'plate') storyDrawProp(p, drawSpr, sx, sy);
   }
   // ground loot
   for (const g of G.items) {
@@ -2599,7 +3404,7 @@ function render() {
     if (e.windT > 0 || e.aimT > 0 || e.chargeT > 0) { const by = sy(e.y) - TS * (0.95 * (sc || 1) + 0.1) + Math.sin(G.time * 22) * DPR; ctx.font = Math.round(TS * 0.62) + 'px "Jersey 15", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#1a0503'; ctx.strokeText('!', sx(e.x), by); ctx.fillStyle = '#ff5a3c'; ctx.fillText('!', sx(e.x), by); }
     if (e.chargeT > 0) { ctx.strokeStyle = 'rgba(255,70,50,0.85)'; ctx.lineWidth = DPR * 5; ctx.beginPath(); ctx.moveTo(sx(e.x), sy(e.y)); ctx.lineTo(sx(e.x + e.dx * 5), sy(e.y + e.dy * 5)); ctx.stroke(); }
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
-    const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro;
+    const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const img = hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1);
     drawSpr(img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, still ? 0 : Math.abs(Math.sin(e.bob)) * 0.06);
     if (e.freezeT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.4)'; ctx.fillRect(sx(e.x) - TS * sc * 0.4, sy(e.y) - TS * sc * 0.7, TS * sc * 0.8, TS * sc * 0.9); }
@@ -2614,6 +3419,7 @@ function render() {
     let pi = 0; const pip = c => { ctx.fillStyle = c; ctx.fillRect(sx(e.x) - TS * 0.3 + pi * DPR * 6, top - DPR * 10, DPR * 4, DPR * 4); pi++; };
     if (e.burnT > 0) pip(ELCOL.fire); if (e.poisT > 0) pip(ELCOL.pois); if (e.chillT > 0) pip(ELCOL.cold); if (e.shockT > 0) pip(ELCOL.light); if (e.bleedT > 0) pip('#c8352f'); if (e.stunT > 0) pip('#ffffff');
     if (e.elite) label(e.name, sx(e.x), top - DPR * 12, RAR[e.elite].col, 10);
+    if (e.ice || e.sleep || e.anchor || e.egg) storyEnemyMark(e, sx, sy, sc, top);
   }
   // projectiles
   for (const p of G.projs) {
@@ -2637,8 +3443,8 @@ function render() {
   const ti = Math.max(0, THEMES.indexOf(m.theme));
   if (!demo) {
     heroSX = sx(G.pl.x); heroSY = sy(G.pl.y);
-    const lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
-    const grd = ctx.createRadialGradient(lx, ly, TS * 1.5, lx, ly, R);
+    const vk = Math.min(1, (G.visR || 8) / 8), lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 * vk + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
+    const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R);
     grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)');
     ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH);
     ctx.globalCompositeOperation = 'lighter';
@@ -2654,12 +3460,15 @@ function render() {
     const rr = TS * (2.5 + Math.sin(G.time * 7 + tc.ph) * 0.12), tg = ctx.createRadialGradient(px, py, 0, px, py, rr);
     tg.addColorStop(0, 'rgba(255,150,60,0.30)'); tg.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = tg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
   }
+  if (!demo) storyGlow(sx, sy);
   ctx.globalCompositeOperation = 'source-over';
   drawAmbient(ti);
   if (demo) return;
+  storyOverlay();
   // loot labels
   for (const g of G.items) if (g.k === 'item' && lit(g.x, g.y)) { const mk = g.v === 'up' || g.v === 'swap'; if (g.item.rar >= 1 || mk) label(itemName(g.item), sx(g.x), sy(g.y) - TS * 0.75, RAR[g.item.rar].col, g.item.rar >= 3 ? 12 : 10); if (mk) label(g.v === 'up' ? '▲ upgrade' : '◆ swap?', sx(g.x), sy(g.y) - TS * 0.75 - DPR * 17, g.v === 'up' ? '#8fdc4a' : '#e0b23c', 10); }
   for (const p of G.props) if (!p.used && lit(p.x, p.y)) { if (p.k === 'shrine') label(SHRINES[p.kind].name, sx(p.x), sy(p.y) - TS * 1.1, SHRINES[p.kind].col, 10); else if (p.k === 'cursed') label('Cursed chest', sx(p.x), sy(p.y) - TS * 0.9, '#b46cff', 10); }
+  storyLabels(sx, sy, lit);
   // numbers
   ctx.textAlign = 'center';
   for (const n of G.nums) { const k = n.t / 0.9, pop = 1 + 0.7 * Math.max(0, 1 - k * 7); ctx.font = `${Math.round(((n.big ? 19 : 13) * DPR) * 1.25 * pop)}px "Jersey 15", monospace`; const x = sx(n.x), y = sy(n.y) - TS * (0.6 + k * 0.9); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(n.txt, x, y); ctx.fillStyle = n.col; ctx.fillText(n.txt, x, y); }
@@ -2668,7 +3477,7 @@ function render() {
 }
 let amb = [], ambTi = -1, lastRT = 0;
 function drawAmbient(ti) {
-  const A = AMB[ti], rdt = Math.min(0.05, Math.max(0, G.time - lastRT)); lastRT = G.time;
+  const A = AMB[ti], rdt = Math.min(0.05, Math.max(0, G.time - lastRT)) * G.tflow; lastRT = G.time;
   if (ambTi !== ti) { ambTi = ti; amb = []; for (let i = 0; i < A.n; i++) amb.push({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, z: 0.5 + Math.random() }); }
   const u = Math.max(DPR * 2, TS / 12) * A.s;
   for (const p of amb) {
@@ -2752,7 +3561,7 @@ function drawHud() {
   // boss bar
   const bb = G.boss && G.boss.aggro ? G.boss : G.mini && !G.mini.dead && G.mini.aggro ? G.mini : null;
   if (bb) {
-    const b = bb, w = Math.min(VW - 124 * DPR, 360 * DPR), x = Math.max(12 * DPR, (VW - 104 * DPR - w) / 2), y = top + 92 * DPR, mid = x + w / 2;
+    const b = bb, w = Math.min(VW - 124 * DPR, 360 * DPR), x = Math.max(12 * DPR, (VW - 104 * DPR - w) / 2), y = Math.max(top + 92 * DPR, ((UI.loreB || 0) + 26) * DPR), mid = x + w / 2;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
     ctx.fillStyle = b.enrage ? '#ff5a3a' : '#a8261d'; ctx.fillRect(x, y, w * clamp(b.hp / b.maxHp, 0, 1), 10 * DPR);
     ctx.strokeStyle = '#6a5744'; ctx.lineWidth = DPR; ctx.strokeRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
@@ -2769,6 +3578,7 @@ function drawHud() {
     ctx.font = `${Math.round(15 * DPR)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, y = top + 78 * DPR;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(VW / 2 - w / 2, y, w, 22 * DPR); ctx.fillStyle = ev.t > 0 ? '#b46cff' : '#a89a80'; ctx.fillRect(VW / 2 - w / 2, y + 20 * DPR, w * clamp(ev.t / 36, 0, 1), 2 * DPR); ctx.fillText(txt, VW / 2, y + 15 * DPR);
   }
+  drawStoryChip(top, bb);
   // low life vignette
   if (pl.hp / st.maxHp < 0.3) { const a = 0.25 + Math.sin(G.time * 6) * 0.1; const grd = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); grd.addColorStop(0, 'rgba(168,38,29,0)'); grd.addColorStop(1, `rgba(168,38,29,${a})`); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
   // joystick
@@ -2792,8 +3602,9 @@ function drawMini(top) {
     ctx.globalAlpha = a; ctx.drawImage(miniCv, x0, y0, size, size); ctx.globalAlpha = 1;
     const k = size / m.w, u = Math.max(3 * DPR, k), dot = (x, y, c, s) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * k - s / 2, y0 + y * k - s / 2, s, s); };
     if (m.stairs && m.seen[Math.floor(m.stairs.y) * m.w + Math.floor(m.stairs.x)]) dot(m.stairs.x, m.stairs.y, '#e2622b', u * 1.3);
-    for (const p of G.props) if (!p.used && p.k !== 'barrel' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, p.k === 'cursed' ? '#b46cff' : p.k === 'shrine' ? '#6fd0ff' : '#e0b23c', u * 0.8);
-    for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
+    for (const p of G.props) if (!p.used && p.k !== 'barrel' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
+    if (G.fin && m.seen[Math.floor(G.fin.y) * m.w + Math.floor(G.fin.x)]) dot(G.fin.x, G.fin.y, '#ffb060', u * 1.3);
+    for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.anchor || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.anchor ? '#ff9a3a' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
     dot(G.pl.x, G.pl.y, Math.sin(G.time * 8) > 0 ? '#ffffff' : '#8fdc4a', u);
   };
   const size = Math.round(84 * DPR);
@@ -2909,6 +3720,10 @@ function sfx(n) {
       case 'block': tone(900, 0.07, 'square', 0.05, 600); noise(0.05, 0.08, 4000); break;
       case 'die': tone(300, 0.9, 'sawtooth', 0.1, 40); break;
       case 'growl': tone(80, 0.3, 'sawtooth', 0.07, 50); break;
+      case 'lore': tone(880, 0.5, 'sine', 0.05, 660); tone(1320, 0.7, 'sine', 0.03, 990, 0.12); break;
+      case 'spark': [784, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, 0, i * 0.1)); noise(0.2, 0.04, 5000); break;
+      case 'bell': tone(196, 2.2, 'sine', 0.16, 190); tone(392, 1.8, 'sine', 0.08, 388); tone(588, 1.2, 'triangle', 0.05, 580); break;
+      case 'rumble': noise(1.6, 0.12, 160); tone(55, 1.4, 'sawtooth', 0.07, 40); break;
     }
   } catch (e) { /* audio is optional */ }
 }
@@ -2951,8 +3766,8 @@ function gemCount() { let n = 0; for (const k in P.gems) n += P.gems[k]; for (co
 /* ---- panel ---- */
 function tabsFor() {
   return G.mode === 'camp'
-    ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['system', 'System']]
-    : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['system', 'System']];
+    ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['chron', 'Chronicle'], ['system', 'System']]
+    : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['chron', 'Chronicle'], ['system', 'System']];
 }
 function openPanel(tab) {
   if (G.mode === 'dungeon') G.paused = true;
@@ -2968,7 +3783,7 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && P.sp) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && P.sp) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && storyNew()) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
@@ -2980,12 +3795,13 @@ function powerHTML(st) { return `<div class="kv two"><span>Attack damage/s</span
 const TABS = {
   camp() {
     const f = UI.floor = clamp(UI.floor, 1, P.maxFloor), th = themeFor(f), boss = f % 5 === 0;
-    return `<h3>The Last Fire <small>Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    return `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    ${descentHTML()}
     <div class="slab">
       <div class="floorsel">
         <button type="button" class="mini" data-act="floor" data-d="-5" ${f <= 1 ? 'disabled' : ''}>−5</button>
         <button type="button" class="mini" data-act="floor" data-d="-1" ${f <= 1 ? 'disabled' : ''}>−</button>
-        <div><b>Floor ${f}</b><small>${th.name}${boss ? ' · boss lair' : ''}</small></div>
+        <div><b>Floor ${f}</b><small>${th.name}${boss && f !== LAST_FLOOR ? ' · boss lair' : ''}${floorNote(f)}</small></div>
         <button type="button" class="mini" data-act="floor" data-d="1" ${f >= P.maxFloor ? 'disabled' : ''}>+</button>
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
@@ -3036,7 +3852,7 @@ const TABS = {
     <div class="slab"><b>Offense</b>${kv([['Weapon damage', Math.round(st.wmin) + '–' + Math.round(st.wmax)], ['Attacks/s', st.aps.toFixed(2)], ['Attack damage/s', fmt(st.dps)], ['Skill power', fmt(st.skillPow)], ['Critical chance', st.crit.toFixed(1) + '%'], ['Critical damage', pc(st.critMult * 100)], ['Life steal', st.leech.toFixed(1) + '%'], ['Life per hit', st.loh], ['Cooldown cut', pc(st.cdr)], ['Stun chance', pc(st.stun)]])}</div>
     <div class="slab"><b>Defense</b>${kv([['Toughness', fmt(st.tough)], ['Life', st.maxHp], ['Mana', st.maxMp], ['Armor', st.armor + ' (' + pc(armorDR(st.armor, Math.max(G.floor, 1)) * 100) + ')'], ['Dodge', pc(st.dodge)], ['Close quarters', st.melee ? '-15% damage' : 'ranged: none'], ['Block', pc(st.block)], ['Thorns', st.thorns], ['Fire resist', pc(st.res.fire)], ['Cold resist', pc(st.res.cold)], ['Lightning resist', pc(st.res.light)], ['Poison resist', pc(st.res.pois)], ['Life regen/s', st.hpRegen.toFixed(1)], ['Mana regen/s', st.mpRegen.toFixed(1)]])}</div>
     <p class="hint">Tap any stat, here or on an item, for what it means.</p>
-    <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)]])}</div>
+    <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)], ['Sparks', sparkCount() + ' of ' + SPARK_MAX]])}</div>
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
   skills() {
@@ -3103,6 +3919,7 @@ const TABS = {
     }
     return s;
   },
+  chron() { return chronHTML(); },
   system() {
     const nf = FEATS.filter(f => P.feats[f[0]]).length;
     return `<h3>System${G.mode === 'dungeon' ? ' <small>Paused</small>' : ''}</h3><div class="slab">${optRows(true)}</div>
@@ -3318,7 +4135,15 @@ const ACT = {
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
   modal(d) { openModal(d.k, +d.i || 0); return 'none'; },
-  mclose() { const tour = UI.modal && UI.modal.kind === 'tour'; closeModal(); if (tour) banner('The descent begins', 'Spend your points, then go down'); return 'none'; },
+  mclose() {
+    const k = UI.modal && UI.modal.kind; closeModal();
+    if (k === 'tour') banner('The descent begins', 'Spend your points, then go down');
+    if (k === 'charge') { P.story.intro = 1; try { localStorage.setItem('emberdeep.charge', '1'); } catch (e) { /* optional */ } saveLocal(); if (UI.afterCharge) { UI.afterCharge = 0; return ACT.descend(); } renderPanel(); }
+    return 'none';
+  },
+  chap(d) { const i = +d.i; UI.chOpen = UI.chOpen === i ? -1 : i; },
+  finchoose(d) { if (UI.modal && finChoose(d.k)) { UI.modal.page = 2; $('mcard').scrollTop = 0; } },
+  finhome() { closeModal(); sweepLoot(); enterCamp(); if (UI.runMsg2) { UI.runMsg = (UI.runMsg ? UI.runMsg + ' ' : '') + UI.runMsg2; UI.runMsg2 = ''; renderPanel(); } return 'none'; },
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; },
@@ -3328,7 +4153,7 @@ const ACT = {
   toggle(d) { S[d.k] = d.k === 'keepUp' ? S.keepUp === false : !S[d.k]; if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
     P.gold -= c;
@@ -3431,6 +4256,8 @@ function renderModal() {
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
   } else if (M.kind === 'loadcode') {
     h = `<h4>Load a save</h4><p>Paste a save code here, or pick the file you saved.${P ? ' It replaces the hero on this device.' : ''}</p><textarea id="loadTxt" rows="5" placeholder="EMBER1..." aria-label="Paste a save code" autocapitalize="off" autocomplete="off" spellcheck="false">${esc(UI.loadTxt || '')}</textarea>${UI.loadErr ? `<p class="vd" style="border-color:var(--bad);color:#ffb3a8">${UI.loadErr}</p>` : ''}<label class="btn filebtn">Pick a save file<input type="file" id="loadFile" accept=".txt,text/plain"></label><div class="mrow"><button type="button" class="btn" data-act="mclose">Cancel</button><button type="button" class="btn go" data-act="loadcode">${UI.confirm === 'loadcode' ? 'Tap again to replace your hero' : 'Load this hero'}</button></div>`;
+  } else if (M.kind === 'fin') { h = finModalHTML(M);
+  } else if (M.kind === 'charge') { h = chargeModalHTML(M);
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
@@ -3457,13 +4284,13 @@ function onAct(ev) {
 
 /* ---- screens ---- */
 function showTitle() {
-  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; G.rift = null; G.dread = 0; G.allies = [];
+  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; G.rift = null; G.dread = 0; G.allies = []; storyLeave();
   if (!G.map || G.pl) { G.pl = null; genFloor(1, true); }
   if (UI.noTut === undefined) { try { UI.noTut = localStorage.getItem('emberdeep.tut') === '1'; } catch (e) { UI.noTut = false; } }
   tutHide(); G.tut = null;
   let s = '';
   if (P && !UI.picking) {
-    s = `<button type="button" class="big" data-act="cont">Continue</button><p class="note">Level ${P.level} ${ORIGINS[P.origin].name} · deepest floor ${P.maxFloor}</p><button type="button" class="ghostb" data-act="newhero">New hero</button>`;
+    s = `<button type="button" class="big" data-act="cont">Continue</button><p class="note">${P.story && P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name} · deepest floor ${P.maxFloor}</p><button type="button" class="ghostb" data-act="newhero">New hero</button>`;
   } else {
     s = `<p class="note">${P ? 'A new hero replaces your current one. Tap an origin twice to confirm.' : 'Choose an origin. It sets your start, not your fate: any hero can learn any skill.'}</p>` +
       Object.keys(ORIGINS).map(k => { const o = ORIGINS[k]; return `<button type="button" class="origin ${UI.confirm === 'origin' + k ? 'sel' : ''}" data-act="origin" data-k="${k}"><img src="${iconURL('hero', o.pal)}" alt=""><span><b>${o.name}</b><span>${UI.confirm === 'origin' + k ? 'Tap again to begin' : o.blurb}</span></span></button>`; }).join('') +
@@ -3479,15 +4306,16 @@ function showTitle() {
 function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }
   const came = G.mode === 'dungeon' || G.mode === 'dead';
-  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0;
+  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; $('title').hidden = true;
   UI.floor = P.maxFloor; recalc(); checkFeats(); saveLocal(); cloudFlush();
   openPanel('camp');
+  if (P.maxFloor > 1 && chargeDue()) { UI.afterCharge = 0; openModal('charge', 0); }   // a hero from before the story learns of it once
 }
-function announceFloor() { const boss = G.floor % 5 === 0; banner(G.map.theme.name, P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : '')); }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
+function announceFloor() { const boss = G.floor % 5 === 0; if (G.omen) { banner(G.omen.def.name, (G.omen.again ? 'An omen returns' : 'An omen') + ' · floor ' + G.floor); return; } if (G.fin) { banner('The First Flame', 'Floor ' + G.floor + ' · the bottom of the stair'); return; } banner(G.map.theme.name, P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : '')); }
+function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
 function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);
@@ -3511,11 +4339,12 @@ const keys = {};
 function keyVec() { let x = 0, y = 0; if (keys.KeyA || keys.ArrowLeft) x--; if (keys.KeyD || keys.ArrowRight) x++; if (keys.KeyW || keys.ArrowUp) y--; if (keys.KeyS || keys.ArrowDown) y++; if (!joy.on) { input.mx = x; input.my = y; } }
 function bindInput() {
   document.addEventListener('pointerdown', () => { if (!$('tip').hidden && performance.now() - (UI.tipAt || 0) > 150) hideTip(); }, true);
-  document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
+  document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip,.notip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
   document.addEventListener('click', onAct);
   document.addEventListener('change', e => { const f = e.target && e.target.id === 'loadFile' && e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { UI.loadTxt = String(r.result || ''); UI.loadErr = ''; renderModal(); }; r.readAsText(f); });
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { closeSheet(); } });
   $('closeP').addEventListener('click', closePanel);
+  $('lore').addEventListener('pointerdown', e => { e.preventDefault(); hideLore(); });
   cv.addEventListener('pointerdown', e => {
     audioInit(); if (actx && actx.state === 'suspended') actx.resume();
     if (G.mode !== 'dungeon' || G.paused || joy.on) return;

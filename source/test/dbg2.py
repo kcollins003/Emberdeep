@@ -4,7 +4,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     for attempt in range(8):
         page = b.new_context(viewport={'width':390,'height':844}).new_page()
-        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(300); page.evaluate(BOT)
+        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(300); page.evaluate(BOT)
         page.click('[data-k="rogue"]'); page.wait_for_timeout(100)
         prev=None; stall=0
         for i in range(15):

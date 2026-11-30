@@ -3,7 +3,7 @@ exec(open('test/run.py').read().split("def main")[0])
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     page = br.new_context(viewport={'width':390,'height':844}, device_scale_factor=2).new_page(); errs=[]; page.on('pageerror', lambda e: errs.append(str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400); page.evaluate(BOT)
+    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(400); page.evaluate(BOT)
     page.click('[data-k="warrior"]'); page.wait_for_timeout(200)
     page.evaluate("P.maxFloor=8;")
     r=page.evaluate("""(()=>{ ACT.daily({}); const R=G.rift; const res={need:R.need, elites:G.ens.filter(e=>e.elite).length, mut:R.mut};

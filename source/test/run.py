@@ -16,9 +16,10 @@ window.__bot = function(seconds, opts){
   while(t<seconds){
     t+=dt;
     if(G.mode==='dead'){ log.deaths++; log.floors.push({f:G.floor,dead:1,lvl:P.level}); enterCamp(); }
-    if(G.mode==='camp'){ __manage(); if(opts.rifts && P.keys>0){ UI.rift=(P.riftMax||0)+1; ACT.rift({}); log.rifts=(log.rifts||0)+1; } else { UI.floor=opts.floor||P.maxFloor; ACT.descend({}); } floorStart=G.time; }
+    if(G.mode==='camp'){ if(P.story) P.story.intro=1; __manage(); if(opts.rifts && P.keys>0){ UI.rift=(P.riftMax||0)+1; ACT.rift({}); log.rifts=(log.rifts||0)+1; } else { UI.floor=opts.floor||P.maxFloor; ACT.descend({}); } floorStart=G.time; }
     if(G.mode!=='dungeon') break;
     const pl=G.pl, st=G.st;
+    if(G.fin && G.fin.phase==='down' && !P.story.end){ finChoose(sparkCount()>=SPARK_MAX?'kindle':'carry'); log.won=G.time; }
     if(pl.hp<st.maxHp*0.45) useFlask();
     if(G.paused) closePanel();
     let e=null, bd=1e9; for(const x of G.ens){ if(x.dead) continue; const d=dist(pl.x,pl.y,x.x,x.y); if(d<bd){bd=d;e=x;} }
@@ -30,7 +31,10 @@ window.__bot = function(seconds, opts){
     let it=null, id=6; for(const g of G.items){ const d=dist(pl.x,pl.y,g.x,g.y); if(d<id && (g.k!=='item'||P.inv.length<INV_MAX)){id=d;it=g;} }
     window.__lock=(window.__lock||0)-dt; let goItem = it && (!e || bd>5 || window.__lock>0); if(it && (!e||bd>5)) window.__lock=2.5; if(goItem){ tx=it.x; ty=it.y; }
     const reach = st.proj?5:st.range*0.8;
-    if(e && bd-e.r<reach && los(pl.x,pl.y,e.x,e.y) && !goItem){ input.mx=0; input.my=0; input.attack=true; window.__idle=(pl.swing||pl.whirl>0||pl.leap?0:(window.__idle||0)+dt); if(window.__idle>1.5){ log.errs.push('cannot attack visible enemy at d='+bd.toFixed(2)); break; } }
+    let shelter=false; const om=G.omen;
+    if(om && om.id==='bellows' && om.t<3.2 && !onPlate(pl.x,pl.y)){ let bp=null, bq=1e9; for(const p of G.props) if(p.k==='plate'){ const d=dist(pl.x,pl.y,p.x,p.y); if(d<bq){bq=d;bp=p;} } if(bp){ tx=bp.x; ty=bp.y; shelter=true; } }
+    if(om && om.id==='unlit' && om.light<40){ let bp=null, bq=1e9; for(const p of G.props) if(p.k==='lamp'){ const d=dist(pl.x,pl.y,p.x,p.y); if(d<bq && (!p.lit || d>3.5)){bq=d;bp=p;} } if(bp && (!e||bd>3)){ tx=bp.x; ty=bp.y; shelter=true; } }
+    if(e && bd-e.r<reach && los(pl.x,pl.y,e.x,e.y) && !goItem && !shelter){ input.mx=0; input.my=0; input.attack=true; window.__idle=(pl.swing||pl.whirl>0||pl.leap?0:(window.__idle||0)+dt); if(window.__idle>1.5){ log.errs.push('cannot attack visible enemy at d='+bd.toFixed(2)); break; } }
     else { const v=__bfsStep(tx,ty); const l=Math.hypot(v[0],v[1])||1; input.mx=v[0]/l; input.my=v[1]/l; input.attack=false; }
     if(e && bd<4){ for(const id of P.bar) if(id) castSkill(id); }
     try{ update(dt); }catch(err){ log.errs.push(String(err.stack||err)); break; }
@@ -63,7 +67,7 @@ def main():
         errs=[]
         page.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
         page.on('console', lambda m: errs.append('CONSOLE '+m.text) if m.type=='error' and 'fonts' not in m.text and 'ERR_' not in m.text else None)
-        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html')
+        page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html')
         page.wait_for_timeout(600)
         page.evaluate(BOT)
         if mode=='shots':

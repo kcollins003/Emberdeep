@@ -172,6 +172,7 @@ function render() {
     else if (z.k === 'trap') { ctx.beginPath(); ctx.arc(sx(z.x), sy(z.y), 0.22 * TS, 0, 6.283); ctx.fillStyle = hexA(z.col, 0.9); ctx.fill(); }
   }
   // props
+  if (!demo) storyDrawFloor(sx, sy, seenAt);
   for (const p of G.props) {
     if (!seenAt(p.x, p.y)) continue;
     if (p.k === 'chest') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSpr(hd('chest'), p.x, p.y + 0.25, 0.9); ctx.globalAlpha = 1; }
@@ -179,6 +180,7 @@ function render() {
     else if (p.k === 'tnt') drawSpr(hd('barrel', { b: '#a8261d', d: '#6a1410', y: '#ffd23a' }), p.x, p.y + 0.25, 0.8);
     else if (p.k === 'cursed') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSpr(hd('chest', { y: '#b46cff', b: '#3a2a5a' }), p.x, p.y + 0.25, 0.9); ctx.globalAlpha = 1; if (!p.used) { ctx.fillStyle = hexA('#b46cff', 0.14 + Math.sin(G.time * 5) * 0.06); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
     else if (p.k === 'shrine') { const s = SHRINES[p.kind]; drawSpr(hd('shrine', { g: p.used ? '#3a3a40' : s.col }), p.x, p.y + 0.3, 1.1); if (!p.used) { ctx.fillStyle = hexA(s.col, 0.12 + Math.sin(G.time * 4) * 0.05); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
+    else if (STORY_PROP[p.k] && p.k !== 'plate') storyDrawProp(p, drawSpr, sx, sy);
   }
   // ground loot
   for (const g of G.items) {
@@ -227,7 +229,7 @@ function render() {
     if (e.windT > 0 || e.aimT > 0 || e.chargeT > 0) { const by = sy(e.y) - TS * (0.95 * (sc || 1) + 0.1) + Math.sin(G.time * 22) * DPR; ctx.font = Math.round(TS * 0.62) + 'px "Jersey 15", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#1a0503'; ctx.strokeText('!', sx(e.x), by); ctx.fillStyle = '#ff5a3c'; ctx.fillText('!', sx(e.x), by); }
     if (e.chargeT > 0) { ctx.strokeStyle = 'rgba(255,70,50,0.85)'; ctx.lineWidth = DPR * 5; ctx.beginPath(); ctx.moveTo(sx(e.x), sy(e.y)); ctx.lineTo(sx(e.x + e.dx * 5), sy(e.y + e.dy * 5)); ctx.stroke(); }
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
-    const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro;
+    const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const img = hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1);
     drawSpr(img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, still ? 0 : Math.abs(Math.sin(e.bob)) * 0.06);
     if (e.freezeT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.4)'; ctx.fillRect(sx(e.x) - TS * sc * 0.4, sy(e.y) - TS * sc * 0.7, TS * sc * 0.8, TS * sc * 0.9); }
@@ -242,6 +244,7 @@ function render() {
     let pi = 0; const pip = c => { ctx.fillStyle = c; ctx.fillRect(sx(e.x) - TS * 0.3 + pi * DPR * 6, top - DPR * 10, DPR * 4, DPR * 4); pi++; };
     if (e.burnT > 0) pip(ELCOL.fire); if (e.poisT > 0) pip(ELCOL.pois); if (e.chillT > 0) pip(ELCOL.cold); if (e.shockT > 0) pip(ELCOL.light); if (e.bleedT > 0) pip('#c8352f'); if (e.stunT > 0) pip('#ffffff');
     if (e.elite) label(e.name, sx(e.x), top - DPR * 12, RAR[e.elite].col, 10);
+    if (e.ice || e.sleep || e.anchor || e.egg) storyEnemyMark(e, sx, sy, sc, top);
   }
   // projectiles
   for (const p of G.projs) {
@@ -265,8 +268,8 @@ function render() {
   const ti = Math.max(0, THEMES.indexOf(m.theme));
   if (!demo) {
     heroSX = sx(G.pl.x); heroSY = sy(G.pl.y);
-    const lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
-    const grd = ctx.createRadialGradient(lx, ly, TS * 1.5, lx, ly, R);
+    const vk = Math.min(1, (G.visR || 8) / 8), lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 * vk + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
+    const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R);
     grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)');
     ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH);
     ctx.globalCompositeOperation = 'lighter';
@@ -282,12 +285,15 @@ function render() {
     const rr = TS * (2.5 + Math.sin(G.time * 7 + tc.ph) * 0.12), tg = ctx.createRadialGradient(px, py, 0, px, py, rr);
     tg.addColorStop(0, 'rgba(255,150,60,0.30)'); tg.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = tg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
   }
+  if (!demo) storyGlow(sx, sy);
   ctx.globalCompositeOperation = 'source-over';
   drawAmbient(ti);
   if (demo) return;
+  storyOverlay();
   // loot labels
   for (const g of G.items) if (g.k === 'item' && lit(g.x, g.y)) { const mk = g.v === 'up' || g.v === 'swap'; if (g.item.rar >= 1 || mk) label(itemName(g.item), sx(g.x), sy(g.y) - TS * 0.75, RAR[g.item.rar].col, g.item.rar >= 3 ? 12 : 10); if (mk) label(g.v === 'up' ? '▲ upgrade' : '◆ swap?', sx(g.x), sy(g.y) - TS * 0.75 - DPR * 17, g.v === 'up' ? '#8fdc4a' : '#e0b23c', 10); }
   for (const p of G.props) if (!p.used && lit(p.x, p.y)) { if (p.k === 'shrine') label(SHRINES[p.kind].name, sx(p.x), sy(p.y) - TS * 1.1, SHRINES[p.kind].col, 10); else if (p.k === 'cursed') label('Cursed chest', sx(p.x), sy(p.y) - TS * 0.9, '#b46cff', 10); }
+  storyLabels(sx, sy, lit);
   // numbers
   ctx.textAlign = 'center';
   for (const n of G.nums) { const k = n.t / 0.9, pop = 1 + 0.7 * Math.max(0, 1 - k * 7); ctx.font = `${Math.round(((n.big ? 19 : 13) * DPR) * 1.25 * pop)}px "Jersey 15", monospace`; const x = sx(n.x), y = sy(n.y) - TS * (0.6 + k * 0.9); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(n.txt, x, y); ctx.fillStyle = n.col; ctx.fillText(n.txt, x, y); }
@@ -296,7 +302,7 @@ function render() {
 }
 let amb = [], ambTi = -1, lastRT = 0;
 function drawAmbient(ti) {
-  const A = AMB[ti], rdt = Math.min(0.05, Math.max(0, G.time - lastRT)); lastRT = G.time;
+  const A = AMB[ti], rdt = Math.min(0.05, Math.max(0, G.time - lastRT)) * G.tflow; lastRT = G.time;
   if (ambTi !== ti) { ambTi = ti; amb = []; for (let i = 0; i < A.n; i++) amb.push({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, z: 0.5 + Math.random() }); }
   const u = Math.max(DPR * 2, TS / 12) * A.s;
   for (const p of amb) {
@@ -380,7 +386,7 @@ function drawHud() {
   // boss bar
   const bb = G.boss && G.boss.aggro ? G.boss : G.mini && !G.mini.dead && G.mini.aggro ? G.mini : null;
   if (bb) {
-    const b = bb, w = Math.min(VW - 124 * DPR, 360 * DPR), x = Math.max(12 * DPR, (VW - 104 * DPR - w) / 2), y = top + 92 * DPR, mid = x + w / 2;
+    const b = bb, w = Math.min(VW - 124 * DPR, 360 * DPR), x = Math.max(12 * DPR, (VW - 104 * DPR - w) / 2), y = Math.max(top + 92 * DPR, ((UI.loreB || 0) + 26) * DPR), mid = x + w / 2;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
     ctx.fillStyle = b.enrage ? '#ff5a3a' : '#a8261d'; ctx.fillRect(x, y, w * clamp(b.hp / b.maxHp, 0, 1), 10 * DPR);
     ctx.strokeStyle = '#6a5744'; ctx.lineWidth = DPR; ctx.strokeRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
@@ -397,6 +403,7 @@ function drawHud() {
     ctx.font = `${Math.round(15 * DPR)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, y = top + 78 * DPR;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(VW / 2 - w / 2, y, w, 22 * DPR); ctx.fillStyle = ev.t > 0 ? '#b46cff' : '#a89a80'; ctx.fillRect(VW / 2 - w / 2, y + 20 * DPR, w * clamp(ev.t / 36, 0, 1), 2 * DPR); ctx.fillText(txt, VW / 2, y + 15 * DPR);
   }
+  drawStoryChip(top, bb);
   // low life vignette
   if (pl.hp / st.maxHp < 0.3) { const a = 0.25 + Math.sin(G.time * 6) * 0.1; const grd = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); grd.addColorStop(0, 'rgba(168,38,29,0)'); grd.addColorStop(1, `rgba(168,38,29,${a})`); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
   // joystick
@@ -420,8 +427,9 @@ function drawMini(top) {
     ctx.globalAlpha = a; ctx.drawImage(miniCv, x0, y0, size, size); ctx.globalAlpha = 1;
     const k = size / m.w, u = Math.max(3 * DPR, k), dot = (x, y, c, s) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * k - s / 2, y0 + y * k - s / 2, s, s); };
     if (m.stairs && m.seen[Math.floor(m.stairs.y) * m.w + Math.floor(m.stairs.x)]) dot(m.stairs.x, m.stairs.y, '#e2622b', u * 1.3);
-    for (const p of G.props) if (!p.used && p.k !== 'barrel' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, p.k === 'cursed' ? '#b46cff' : p.k === 'shrine' ? '#6fd0ff' : '#e0b23c', u * 0.8);
-    for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
+    for (const p of G.props) if (!p.used && p.k !== 'barrel' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
+    if (G.fin && m.seen[Math.floor(G.fin.y) * m.w + Math.floor(G.fin.x)]) dot(G.fin.x, G.fin.y, '#ffb060', u * 1.3);
+    for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.anchor || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.anchor ? '#ff9a3a' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
     dot(G.pl.x, G.pl.y, Math.sin(G.time * 8) > 0 ? '#ffffff' : '#8fdc4a', u);
   };
   const size = Math.round(84 * DPR);

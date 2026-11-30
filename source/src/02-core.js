@@ -99,7 +99,7 @@ function affText(a) { return STAT_FMT[AFFIXES[a.a].stat](a.v); }
 function gemStat(g, base) { const G = GEMS[g.k], pr = BASES[base].g === 'W' ? G.w : G.a; return [pr[0], pr[1][g.t]]; }
 function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS[g.k].name; }
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
-function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; }
+function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
 function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
@@ -162,11 +162,12 @@ function computeStats(swap) {
   const tal = {}; for (const k in (P.talents || {})) tal[P.talents[k]] = 1; s.tal = tal;
   if (tal.quickstep) s.move += 8; if (tal.avatar) s.move += 6; if (tal.warded) s.resAll += 20; if (tal.evasive) s.dodge += 10; if (tal.precision) s.crit += 8; if (tal.overcharge) s.critDmg += 40; if (tal.relentless) s.aspd += 12; if (tal.fortune) { s.mf += 40; s.gf += 40; } if (tal.soulfire) s.cdr += 15; if (tal.juggernaut) s.armorPct += 25;
   if (pw.avarice) s.gf += 50;
+  const sm = storyMult(); s.resAll += sm.r;   // sparks of the First Flame, and the ending chosen
   if (pw.wind) s.move += 20;
   s.resAll += rank('ward') * 5;
   s.crit += rank('precise') * 2; s.critDmg += rank('lethal') * 12; s.dodge += rank('evade') * 3;
   s.move += rank('swift') * 3; s.aspd += rank('swift') * 2; s.cdr += rank('quick') * 4;
-  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1));
+  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1) * sm.l);
   s.maxMp = Math.round((30 + 2 * P.level + s.int * 3 + s.mana) * (1 + rank('mind') * 0.1));
   s.hpRegen = s.hpRegen + 0.5 + s.vit * 0.04;
   s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6) * (tal.flow ? 1.25 : 1);
@@ -187,7 +188,7 @@ function computeStats(swap) {
   s.atkM = 1 + (s[s.wattr] + s.dmgPct) / 100;
   s.schoolM = {};
   for (const k in SCHOOLS) s.schoolM[k] = 1 + (s[SCHOOLS[k].attr] + s.skillDmg + s.dmgPct) / 100;
-  const pgM = (1 + (pg.might || 0) / 100) * (tal.brute ? 1.12 : 1) * (tal.glass ? 1.25 : 1) * (tal.avatar ? 1.1 : 1) * (tal.conqueror ? 1.18 : 1); s.atkM *= pgM; for (const k in s.schoolM) s.schoolM[k] *= pgM;
+  const pgM = (1 + (pg.might || 0) / 100) * (tal.brute ? 1.12 : 1) * (tal.glass ? 1.25 : 1) * (tal.avatar ? 1.1 : 1) * (tal.conqueror ? 1.18 : 1) * sm.d; s.atkM *= pgM; for (const k in s.schoolM) s.schoolM[k] *= pgM;
   if (pw.set_grave) s.schoolM.might *= 1.4; if (pw.set_night) s.schoolM.finesse *= 1.4; if (pw.set_archon) s.schoolM.sorcery *= 1.4;
   const elemAdd = s.addFire + s.addCold + s.addLight + s.addPois;
   s.avgHit = ((s.wmin + s.wmax) / 2 + s.addPhys) * s.physM + elemAdd * s.elemM;

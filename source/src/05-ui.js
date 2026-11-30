@@ -106,6 +106,10 @@ function sfx(n) {
       case 'block': tone(900, 0.07, 'square', 0.05, 600); noise(0.05, 0.08, 4000); break;
       case 'die': tone(300, 0.9, 'sawtooth', 0.1, 40); break;
       case 'growl': tone(80, 0.3, 'sawtooth', 0.07, 50); break;
+      case 'lore': tone(880, 0.5, 'sine', 0.05, 660); tone(1320, 0.7, 'sine', 0.03, 990, 0.12); break;
+      case 'spark': [784, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, 0, i * 0.1)); noise(0.2, 0.04, 5000); break;
+      case 'bell': tone(196, 2.2, 'sine', 0.16, 190); tone(392, 1.8, 'sine', 0.08, 388); tone(588, 1.2, 'triangle', 0.05, 580); break;
+      case 'rumble': noise(1.6, 0.12, 160); tone(55, 1.4, 'sawtooth', 0.07, 40); break;
     }
   } catch (e) { /* audio is optional */ }
 }
@@ -148,8 +152,8 @@ function gemCount() { let n = 0; for (const k in P.gems) n += P.gems[k]; for (co
 /* ---- panel ---- */
 function tabsFor() {
   return G.mode === 'camp'
-    ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['system', 'System']]
-    : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['system', 'System']];
+    ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['chron', 'Chronicle'], ['system', 'System']]
+    : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['chron', 'Chronicle'], ['system', 'System']];
 }
 function openPanel(tab) {
   if (G.mode === 'dungeon') G.paused = true;
@@ -165,7 +169,7 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && P.sp) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && P.sp) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && storyNew()) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
@@ -177,12 +181,13 @@ function powerHTML(st) { return `<div class="kv two"><span>Attack damage/s</span
 const TABS = {
   camp() {
     const f = UI.floor = clamp(UI.floor, 1, P.maxFloor), th = themeFor(f), boss = f % 5 === 0;
-    return `<h3>The Last Fire <small>Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    return `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    ${descentHTML()}
     <div class="slab">
       <div class="floorsel">
         <button type="button" class="mini" data-act="floor" data-d="-5" ${f <= 1 ? 'disabled' : ''}>−5</button>
         <button type="button" class="mini" data-act="floor" data-d="-1" ${f <= 1 ? 'disabled' : ''}>−</button>
-        <div><b>Floor ${f}</b><small>${th.name}${boss ? ' · boss lair' : ''}</small></div>
+        <div><b>Floor ${f}</b><small>${th.name}${boss && f !== LAST_FLOOR ? ' · boss lair' : ''}${floorNote(f)}</small></div>
         <button type="button" class="mini" data-act="floor" data-d="1" ${f >= P.maxFloor ? 'disabled' : ''}>+</button>
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
@@ -233,7 +238,7 @@ const TABS = {
     <div class="slab"><b>Offense</b>${kv([['Weapon damage', Math.round(st.wmin) + '–' + Math.round(st.wmax)], ['Attacks/s', st.aps.toFixed(2)], ['Attack damage/s', fmt(st.dps)], ['Skill power', fmt(st.skillPow)], ['Critical chance', st.crit.toFixed(1) + '%'], ['Critical damage', pc(st.critMult * 100)], ['Life steal', st.leech.toFixed(1) + '%'], ['Life per hit', st.loh], ['Cooldown cut', pc(st.cdr)], ['Stun chance', pc(st.stun)]])}</div>
     <div class="slab"><b>Defense</b>${kv([['Toughness', fmt(st.tough)], ['Life', st.maxHp], ['Mana', st.maxMp], ['Armor', st.armor + ' (' + pc(armorDR(st.armor, Math.max(G.floor, 1)) * 100) + ')'], ['Dodge', pc(st.dodge)], ['Close quarters', st.melee ? '-15% damage' : 'ranged: none'], ['Block', pc(st.block)], ['Thorns', st.thorns], ['Fire resist', pc(st.res.fire)], ['Cold resist', pc(st.res.cold)], ['Lightning resist', pc(st.res.light)], ['Poison resist', pc(st.res.pois)], ['Life regen/s', st.hpRegen.toFixed(1)], ['Mana regen/s', st.mpRegen.toFixed(1)]])}</div>
     <p class="hint">Tap any stat, here or on an item, for what it means.</p>
-    <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)]])}</div>
+    <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)], ['Sparks', sparkCount() + ' of ' + SPARK_MAX]])}</div>
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
   skills() {
@@ -300,6 +305,7 @@ const TABS = {
     }
     return s;
   },
+  chron() { return chronHTML(); },
   system() {
     const nf = FEATS.filter(f => P.feats[f[0]]).length;
     return `<h3>System${G.mode === 'dungeon' ? ' <small>Paused</small>' : ''}</h3><div class="slab">${optRows(true)}</div>
@@ -515,7 +521,15 @@ const ACT = {
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
   modal(d) { openModal(d.k, +d.i || 0); return 'none'; },
-  mclose() { const tour = UI.modal && UI.modal.kind === 'tour'; closeModal(); if (tour) banner('The descent begins', 'Spend your points, then go down'); return 'none'; },
+  mclose() {
+    const k = UI.modal && UI.modal.kind; closeModal();
+    if (k === 'tour') banner('The descent begins', 'Spend your points, then go down');
+    if (k === 'charge') { P.story.intro = 1; try { localStorage.setItem('emberdeep.charge', '1'); } catch (e) { /* optional */ } saveLocal(); if (UI.afterCharge) { UI.afterCharge = 0; return ACT.descend(); } renderPanel(); }
+    return 'none';
+  },
+  chap(d) { const i = +d.i; UI.chOpen = UI.chOpen === i ? -1 : i; },
+  finchoose(d) { if (UI.modal && finChoose(d.k)) { UI.modal.page = 2; $('mcard').scrollTop = 0; } },
+  finhome() { closeModal(); sweepLoot(); enterCamp(); if (UI.runMsg2) { UI.runMsg = (UI.runMsg ? UI.runMsg + ' ' : '') + UI.runMsg2; UI.runMsg2 = ''; renderPanel(); } return 'none'; },
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; },
@@ -525,7 +539,7 @@ const ACT = {
   toggle(d) { S[d.k] = d.k === 'keepUp' ? S.keepUp === false : !S[d.k]; if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
     P.gold -= c;
@@ -628,6 +642,8 @@ function renderModal() {
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
   } else if (M.kind === 'loadcode') {
     h = `<h4>Load a save</h4><p>Paste a save code here, or pick the file you saved.${P ? ' It replaces the hero on this device.' : ''}</p><textarea id="loadTxt" rows="5" placeholder="EMBER1..." aria-label="Paste a save code" autocapitalize="off" autocomplete="off" spellcheck="false">${esc(UI.loadTxt || '')}</textarea>${UI.loadErr ? `<p class="vd" style="border-color:var(--bad);color:#ffb3a8">${UI.loadErr}</p>` : ''}<label class="btn filebtn">Pick a save file<input type="file" id="loadFile" accept=".txt,text/plain"></label><div class="mrow"><button type="button" class="btn" data-act="mclose">Cancel</button><button type="button" class="btn go" data-act="loadcode">${UI.confirm === 'loadcode' ? 'Tap again to replace your hero' : 'Load this hero'}</button></div>`;
+  } else if (M.kind === 'fin') { h = finModalHTML(M);
+  } else if (M.kind === 'charge') { h = chargeModalHTML(M);
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
@@ -654,13 +670,13 @@ function onAct(ev) {
 
 /* ---- screens ---- */
 function showTitle() {
-  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; G.rift = null; G.dread = 0; G.allies = [];
+  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; G.rift = null; G.dread = 0; G.allies = []; storyLeave();
   if (!G.map || G.pl) { G.pl = null; genFloor(1, true); }
   if (UI.noTut === undefined) { try { UI.noTut = localStorage.getItem('emberdeep.tut') === '1'; } catch (e) { UI.noTut = false; } }
   tutHide(); G.tut = null;
   let s = '';
   if (P && !UI.picking) {
-    s = `<button type="button" class="big" data-act="cont">Continue</button><p class="note">Level ${P.level} ${ORIGINS[P.origin].name} · deepest floor ${P.maxFloor}</p><button type="button" class="ghostb" data-act="newhero">New hero</button>`;
+    s = `<button type="button" class="big" data-act="cont">Continue</button><p class="note">${P.story && P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name} · deepest floor ${P.maxFloor}</p><button type="button" class="ghostb" data-act="newhero">New hero</button>`;
   } else {
     s = `<p class="note">${P ? 'A new hero replaces your current one. Tap an origin twice to confirm.' : 'Choose an origin. It sets your start, not your fate: any hero can learn any skill.'}</p>` +
       Object.keys(ORIGINS).map(k => { const o = ORIGINS[k]; return `<button type="button" class="origin ${UI.confirm === 'origin' + k ? 'sel' : ''}" data-act="origin" data-k="${k}"><img src="${iconURL('hero', o.pal)}" alt=""><span><b>${o.name}</b><span>${UI.confirm === 'origin' + k ? 'Tap again to begin' : o.blurb}</span></span></button>`; }).join('') +
@@ -676,15 +692,16 @@ function showTitle() {
 function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }
   const came = G.mode === 'dungeon' || G.mode === 'dead';
-  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0;
+  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; $('title').hidden = true;
   UI.floor = P.maxFloor; recalc(); checkFeats(); saveLocal(); cloudFlush();
   openPanel('camp');
+  if (P.maxFloor > 1 && chargeDue()) { UI.afterCharge = 0; openModal('charge', 0); }   // a hero from before the story learns of it once
 }
-function announceFloor() { const boss = G.floor % 5 === 0; banner(G.map.theme.name, P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : '')); }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
+function announceFloor() { const boss = G.floor % 5 === 0; if (G.omen) { banner(G.omen.def.name, (G.omen.again ? 'An omen returns' : 'An omen') + ' · floor ' + G.floor); return; } if (G.fin) { banner('The First Flame', 'Floor ' + G.floor + ' · the bottom of the stair'); return; } banner(G.map.theme.name, P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : '')); }
+function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
 function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);
@@ -708,11 +725,12 @@ const keys = {};
 function keyVec() { let x = 0, y = 0; if (keys.KeyA || keys.ArrowLeft) x--; if (keys.KeyD || keys.ArrowRight) x++; if (keys.KeyW || keys.ArrowUp) y--; if (keys.KeyS || keys.ArrowDown) y++; if (!joy.on) { input.mx = x; input.my = y; } }
 function bindInput() {
   document.addEventListener('pointerdown', () => { if (!$('tip').hidden && performance.now() - (UI.tipAt || 0) > 150) hideTip(); }, true);
-  document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
+  document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip,.notip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
   document.addEventListener('click', onAct);
   document.addEventListener('change', e => { const f = e.target && e.target.id === 'loadFile' && e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { UI.loadTxt = String(r.result || ''); UI.loadErr = ''; renderModal(); }; r.readAsText(f); });
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { closeSheet(); } });
   $('closeP').addEventListener('click', closePanel);
+  $('lore').addEventListener('pointerdown', e => { e.preventDefault(); hideLore(); });
   cv.addEventListener('pointerdown', e => {
     audioInit(); if (actx && actx.state === 'suspended') actx.resume();
     if (G.mode !== 'dungeon' || G.paused || joy.on) return;
