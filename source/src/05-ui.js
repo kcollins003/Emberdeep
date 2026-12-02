@@ -715,7 +715,7 @@ function hudFrame() {
   if (_hudDirty) refreshHud();
   const pl = G.pl; if (!pl) return;
   $('bRoll').lastElementChild.style.height = pl.rollCd > 0 ? Math.round(pl.rollCd / 1.1 * 100) + '%' : '0';
-  for (let i = 0; i < 4; i++) { const id = P.bar[i]; if (!id) continue; const el = $('sk' + i), cd = pl.cds[id] || 0, mx = skillCd(id); el.lastChild.style.height = cd > 0 ? Math.round(cd / mx * 100) + '%' : '0'; el.classList.toggle('oom', pl.mp < skillCost(id)); }
+  for (let i = 0; i < 4; i++) { const id = P.bar[i]; if (!id) continue; const el = $('sk' + i), cd = pl.cds[id] || 0, mx = skillCd(id); el.lastChild.style.height = cd > 0 ? Math.round(cd / mx * 100) + '%' : '0'; if (el._cd > 0 && cd <= 0) { el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._cd = cd; el.classList.toggle('oom', pl.mp < skillCost(id)); }
   const on = onStairs() && !G.paused;
   if (on !== descShown) { descShown = on; $('bDescend').hidden = !on; if (on) $('bDescend').textContent = G.tut ? 'Descend to your camp' : G.rift ? (G.rift.daily ? 'Leave the trial' : 'Leave the rift') : 'Descend to floor ' + (G.floor + 1); }
 }

@@ -301,7 +301,7 @@ function damageEnemy(e, d, o) {
   tot = Math.max(1, tot);
   e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
-  num(e.x, e.y - e.r, Math.round(tot), o.crit ? '#fff3b0' : ELCOL[top], o.crit);
+  num(e.x, e.y - e.r, Math.round(tot), o.crit ? '#fff3b0' : ELCOL[top], o.crit); flairHit(e, o, tot, top);
   if (o.crit && !o.minion && !o.thorn) { hitStop(0.045); if (S.juice !== false) G.shake = Math.max(G.shake, 0.05); }
   if (((o.basic && !st.proj) || o.kb) && !e.boss && !e.fixed) { const kd = dist(pl.x, pl.y, e.x, e.y) || 1, kk = (o.kb || 0.13) * (e.elite ? 0.5 : 1); moveEnt(e, (e.x - pl.x) / kd * kk, (e.y - pl.y) / kd * kk); }
   const cc = e.boss ? 0.3 : e.elite ? 0.7 : 1;
@@ -429,7 +429,7 @@ function killEnemy(e, o) {
   storyKill(e);
   P.kills++; if (st.tal.bloodlust && !pl.dead) pl.hp = Math.min(st.maxHp, pl.hp + st.maxHp * 0.03);
   parts(e.x, e.y, e.boss ? 60 : 10, e.elite ? RAR[e.elite].col : '#8a1f1a', e.boss ? 8 : 4);
-  G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 0.6 : 0.26 });
+  G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 1.1 : 0.5 }); flairDeath(e);
   if (e.boss) hitStop(0.3); else if (e.mini) hitStop(0.2); else if (e.elite) hitStop(0.09);
   sfx('kill');
   const LL = f + 3 * (G.dread || 0);
@@ -551,7 +551,7 @@ function hurtPlayer(amount, el, src, o) {
   pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
-    pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt');
+    pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt'); flairHurt(dmg / st.maxHp, el, src);
     num(pl.x, pl.y, Math.round(dmg), '#ff5a4a');
     if (st.pw.set_grave && pl.hp > 0 && !(pl.graveCd > G.time)) { pl.graveCd = G.time + 1; heal(st.maxHp * 0.03); }
     if (el === 'cold') pl.chillT = 2;
@@ -702,7 +702,7 @@ function castSkill(id, free) {
     pl.cds[id] = skillCd(id);
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
-  pl.actT = 0.5; if (G.tut) G.tut.cast = true;
+  pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id);
   return true;
 }
 function meleeArc(range, arc, fn) {
@@ -762,7 +762,7 @@ function updatePlayer(dt) {
   if (pl.leap) {
     const L = pl.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
     pl.x = L.sx + (L.tx - L.sx) * k; pl.y = L.sy + (L.ty - L.sy) * k; pl.hop = Math.sin(k * Math.PI) * 1.2;
-    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
+    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); flairSlam(pl.x, pl.y, 2.1); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
     updateVis(); return;
   }
   // move
@@ -884,7 +884,7 @@ function summonAlly(kind, x, y, o) {
   const D = ALLY[kind];
   const a = Object.assign({ kind, x, y, r: D.r, spd: D.spd, aps: D.aps, cd: 0.4, flash: 0, bob: rnd(6.28), face: 1, dead: false, stuck: 0, tt: 0 }, o);
   a.maxHp = Math.round(G.st.maxHp * (o.hpM || 1) * (1 + rank('legion') * 0.2)); a.hp = a.maxHp;
-  G.allies.push(a); ring(x, y, 0.8, '#a878e8'); parts(x, y, 8, '#a878e8', 3);
+  G.allies.push(a); ring(x, y, 0.8, '#a878e8'); parts(x, y, 8, '#a878e8', 3); flairSummon(a);
   return a;
 }
 function hurtAlly(a, dmg, src) {
@@ -893,7 +893,7 @@ function hurtAlly(a, dmg, src) {
   if (a.hp <= 0) killAlly(a);
 }
 function killAlly(a) {
-  if (a.dead) return; a.dead = true; parts(a.x, a.y, 10, '#9fe0d0', 4); sfx('kill');
+  if (a.dead) return; a.dead = true; parts(a.x, a.y, 10, '#9fe0d0', 4); burst('mote', a.x, a.y, 10, ['#9fe0d0', '#ffffff'], 2.5); burst('smoke', a.x, a.y, 3, '#2a3a38', 1.5); sfx('kill');
   if (a.burst) { const x = a.x, y = a.y; later(0.05, () => { ring(x, y, 2, '#9fe0d0'); sfx('boom'); aoe(x, y, 2, e => playerHit(e, 1.5 * allyM(), { school: 'conjure', noProc: 1, minion: 1 })); }); }
 }
 function allyAttack(a, T) {
@@ -1157,12 +1157,14 @@ function updateFx(dt) {
   if (G.shake > 0) G.shake -= dt;
   for (const l of G.later) l.t -= dt;
   const due = G.later.filter(l => l.t <= 0); G.later = G.later.filter(l => l.t > 0); due.forEach(l => l.fn());
+  flairUpdate(dt);
 }
 function onStairs() { const s = G.map && G.map.stairs, pl = G.pl; return !!(s && pl && dist(pl.x, pl.y, s.x, s.y) < 0.9); }
 function update(dt) {
   G.time += dt;
   if (G.mode !== 'dungeon' || G.paused) return;
   if (G.stop > 0) { G.stop -= dt; return; }
+  dt *= flairSlow(dt);
   P.time = (P.time || 0) + dt; G.featT = (G.featT || 0) - dt; if (G.featT <= 0) { G.featT = 4; checkFeats(); }
   updatePlayer(dt);
   if (G.mode !== 'dungeon') return;
