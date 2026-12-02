@@ -512,9 +512,9 @@ function tryPickup(dt) {
     } else if (d < 0.75 && g.t > 0.4) {
       const it = g.item, scrap = it.rar <= 2 && it.rar <= S.salv && !G.tut;
       const v = scrap && S.keepUp === false ? { k: 'less' } : (g.vd || verdict(it));
-      if (scrap && v.k === 'less') { addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
-      else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; if (G.run && it.rar >= 3) G.run.l++; }
-      else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true;
+      if (scrap && v.k === 'less') { logEv('scrap'); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
+      else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; }
+      else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true; if (v.k === 'up' || v.k === 'swap') logChoice('gear worth a look'); if (it.rar >= 3) logEv('leg');
         if (v.k === 'up') { toast('▲ Upgrade: ' + itemName(it), '#8fdc4a', 6500); G.bagUp = (G.bagUp || 0) + 1; }
         else if (v.k === 'swap') toast('◆ Possible swap: ' + itemName(it), '#e0b23c');
         else toast(itemName(it), RAR[it.rar].col);
@@ -548,7 +548,7 @@ function hurtPlayer(amount, el, src, o) {
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg) + (o.raw || 0);
-  pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
+  pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
     pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt'); flairHurt(dmg / st.maxHp, el, src);
@@ -570,7 +570,7 @@ function hurtPlayer(amount, el, src, o) {
   }
 }
 function die() {
-  const pl = G.pl; pl.dead = true; pl.hp = 0; G.mode = 'dead'; G.allies = [];
+  const pl = G.pl; pl.dead = true; pl.hp = 0; G.mode = 'dead'; G.allies = []; logDeath();
   if (P.hc) {
     sfx('die');
     try { const g = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); g.unshift({ o: P.origin, l: P.level, p: P.pg.lvl, f: G.rift ? (G.rift.daily ? 'the daily trial' : 'rift ' + G.rift.L) : 'floor ' + G.floor }); localStorage.setItem('emberdeep.graves', JSON.stringify(g.slice(0, 5))); localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage optional */ }
@@ -702,7 +702,7 @@ function castSkill(id, free) {
     pl.cds[id] = skillCd(id);
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
-  pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id);
+  pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id); logCast(id);
   return true;
 }
 function meleeArc(range, arc, fn) {
@@ -722,7 +722,7 @@ function evade() {
   if (ml > 0.2) { dx /= ml; dy /= ml; }
   else { const e = nearestEnemy(4, true); if (e) { const d = dist(pl.x, pl.y, e.x, e.y) || 1; dx = (pl.x - e.x) / d; dy = (pl.y - e.y) / d; } else { dx = Math.cos(pl.dir); dy = Math.sin(pl.dir); } }
   if (G.tut) G.tut.rolled = true;
-  pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
+  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
 function tip(key, txt) { if (G.tut) return; if (!P.tips) P.tips = {}; if (P.tips[key]) return; P.tips[key] = 1; toast(txt, '#f3c98a', 6500); }
@@ -730,7 +730,7 @@ function useFlask() {
   const pl = G.pl, st = G.st;
   if (pl.dead || pl.flask <= 0 || pl.flaskCd > 0 || pl.hp >= st.maxHp) return;
   if (G.tut) G.tut.drank = true;
-  pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 1.25 : 1) / 1.2;
+  logEv('flasks'); pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 1.25 : 1) / 1.2;
   pl.poisT = 0; pl.burnT = 0; parts(pl.x, pl.y, 12, '#e2463c', 3); sfx('drink'); hudDirty();
 }
 
@@ -799,7 +799,7 @@ function updatePlayer(dt) {
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
-      pl.swing = { t: 0, dur: 1 / aspd, hit: false };
+      pl.swing = { t: 0, dur: 1 / aspd, hit: false }; logEv('hits');
     }
   }
 }
@@ -1118,9 +1118,9 @@ function updateProps() {
       const n = p.vault ? 4 : rint(2, 4); for (let i = 0; i < n; i++) dropItem(p.x, p.y, makeItem(G.floor + rint(0, 1), { mf: mfNow(), bonus: p.vault ? 2 : 1, rar: p.vault && i === 0 ? Math.max(2, rollRarityX(mfNow(), 2)) : undefined }));
       dropGold(p.x, p.y, (10 + 6 * G.floor) * rnd(0.8, 1.6) * (p.vault ? 3 : 1)); if (p.vault || chance(0.35)) dropGem(p.x, p.y, G.floor + (p.vault ? 4 : 0));
     } else if (p.k === 'shrine' && d < 0.8) {
-      p.used = true; const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
+      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
     } else if (p.k === 'cursed' && d < 0.8 && !G.ev) {
-      p.used = true; G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
+      p.used = true; logChoice('cursed chest'); G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
       banner('Cursed chest', 'Break three waves before the timer runs out'); sfx('growl'); G.shake = 0.3; ring(p.x, p.y, 3, '#b46cff', 0.6);
     }
   }

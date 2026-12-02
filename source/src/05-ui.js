@@ -311,6 +311,7 @@ const TABS = {
     return `<h3>System${G.mode === 'dungeon' ? ' <small>Paused</small>' : ''}</h3><div class="slab">${optRows(true)}</div>
     <div class="slab"><b>Help</b><p class="hint">Controls, combat, loot, the forge and the endgame, all in one place.</p><div class="row"><button type="button" class="btn" data-act="modal" data-k="guide">Open the Guide</button>${G.mode === 'camp' ? '<button type="button" class="btn" data-act="replaytut">Replay the tutorial</button>' : ''}</div></div>
     <div class="slab"><b>Records</b><div class="kv two"><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deepest floor</span><b>${P.maxFloor}</b><span>Deaths</span><b>${P.deaths}</b><span>Highest rift</span><b>${P.riftMax || 0}</b><span>Dread unlocked</span><b>${P.dreadMax || 0}</b><span>Hoarders caught</span><b>${P.cnt.hoard}</b><span>Vaults opened</span><b>${P.cnt.vault}</b><span>Time in the dungeon</span><b>${playTime()}</b><span>Feats</span><b>${nf} of ${FEATS.length}</b></div><button type="button" class="btn" data-act="modal" data-k="feats">View feats</button></div>
+    <div class="slab"><b>Play log</b><p class="hint">Records how each sitting went (time, floors, skills used, what killed you) so the game can be tuned on evidence. Gameplay only. ${cloud.logDoc ? 'Kept on this device and with your save in your Claude account.' : 'Kept on this device and never sent anywhere.'}</p>${optLog()}<div class="row"><button type="button" class="btn" data-act="modal" data-k="playlog">View and copy the log</button><button type="button" class="btn warn" data-act="clearlog">${UI.confirm === 'clearlog' ? 'Tap again to erase' : 'Erase the log'}</button></div></div>
     <div class="slab"><b>Save</b><p class="hint">${cloud.state === 'cloud' ? 'Saved to your Claude account and on this device.' : 'Saved on this device only.'} The game saves on its own.</p>
     <div class="row"><button type="button" class="btn" data-act="modal" data-k="savecode">Save code</button><button type="button" class="btn" data-act="modal" data-k="loadcode">Load a save</button></div><p class="hint">A save code moves this hero to another device or browser.</p>
     <button type="button" class="btn warn" data-act="abandon">${UI.confirm === 'abandon' ? 'Tap again to delete this hero' : 'Abandon hero and start over'}</button></div>
@@ -496,11 +497,17 @@ const ACT = {
   pgreset() { for (const k in PARAGON) { P.pg.pts += P.pg[k]; P.pg[k] = 0; } },
   dread(d) { P.dread = clamp((P.dread || 0) + (+d.d), 0, P.dreadMax); },
   riftsel(d) { UI.rift = clamp((UI.rift || 1) + (+d.d), 1, (P.riftMax || 0) + 1); },
-  rift() { if (P.keys < 1) return; P.keys--; const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
-  daily() { G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
+  rift() { if (P.keys < 1) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
+  daily() { logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
   lbuy(d) { if (P.lgems[d.id] || !LGEMS[d.id] || P.shards < 3) return; P.shards -= 3; P.lgems[d.id] = { r: 1, in: false }; sfx('legend'); },
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
+  clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
+  copylog() {
+    const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
+    return 'none';
+  },
   copycode() {
     const t = $('codeTxt'); if (!t) return 'none'; const code = t.value, ok = () => toast('Save code copied', '#8fdc4a'), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the code and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -516,7 +523,7 @@ const ACT = {
     document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); $('title').hidden = true; $('hud').hidden = true; G.mode = 'title'; enterCamp(); cloudFlush();
     toast('Loaded your level ' + P.level + ' ' + ORIGINS[P.origin].name, '#8fdc4a', 6500); sfx('level'); return 'none';
   },
-  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; P.talents[i] = d.k; sfx('level'); },
+  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; logChoice('talent'); P.talents[i] = d.k; sfx('level'); },
   tuttoggle() { UI.noTut = !UI.noTut; showTitle(); return 'none'; },
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
@@ -536,10 +543,10 @@ const ACT = {
   learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
   combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
-  toggle(d) { S[d.k] = d.k === 'keepUp' ? S.keepUp === false : !S[d.k]; if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
+  toggle(d) { S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; logEv('run'); startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
     P.gold -= c;
@@ -624,10 +631,11 @@ function beginTutorial() {
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
 function closeModal() { if (!UI.modal) return; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; }
 function optRows(all) {
-  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'keepUp' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
+  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || ((k === 'keepUp' || k === 'log') && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
     (all ? `<div class="tog"><div>Auto-scrap lesser gear<small>Drops of this grade or below become materials on pickup.</small></div><button type="button" class="mini" data-act="salv">${SALV_NAMES[S.salv + 1]}</button></div>` + tg('keepUp', 'Keep anything worth a look', 'Auto-scrap never takes an upgrade or a trade-off.') + tg('autoEq', 'Auto-equip upgrades', 'Put on green-arrow pieces as you pick them up.') : '');
 }
+function optLog() { return `<div class="tog"><div>Record the play log<small>Turn off to stop recording. What is already recorded stays until you erase it.</small></div><button type="button" class="mini" data-act="toggle" data-k="log">${logOn() ? 'On' : 'Off'}</button></div>`; }
 function playTime() { const t = Math.floor((P.time || 0) / 60); return t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm'; }
 function renderModal() {
   const M = UI.modal; if (!M) return; let h = '';
@@ -637,6 +645,8 @@ function renderModal() {
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
     h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+  } else if (M.kind === 'playlog') {
+    logSave(); h = `<h4>Play log</h4>${logHTML()}<p class="hint">To share it, copy the text below and paste it into your chat with Claude.</p><textarea id="logTxt" readonly rows="4" style="width:100%;font:12px monospace;background:#120d0b;color:#b9b3a5;border:1px solid var(--edge);padding:6px">${logExport().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea><div class="row"><button type="button" class="btn go" data-act="copylog">Copy the log</button><button type="button" class="btn" data-act="mclose">Close</button></div>`;
   } else if (M.kind === 'savecode') {
     const code = saveCode();
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
@@ -751,7 +761,7 @@ function bindInput() {
   $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts ? 'skills' : 'hero'));
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Leave floor?'; portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
-  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; bountyTick('floors'); startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); } });
+  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); } });
   $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true; audioInit();

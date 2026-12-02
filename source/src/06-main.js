@@ -4,6 +4,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000 || 0); lastT = t;
   padPoll();
   update(dt);
+  logTick(dt);
   render();
   musicTick();
   if (G.mode === 'title' && (hintT = (hintT + 1) % 20) === 0) { const h = $('sndHint'); if (h) h.hidden = !audioBlocked(); }
@@ -11,13 +12,14 @@ function frame(t) {
     hudFrame();
     saveT += dt; if (saveT > 20) { saveT = 0; saveLocal(); }
   }
-  cloudT += dt; if (cloudT > 30) { cloudT = 0; cloudFlush(); }
+  cloudT += dt; if (cloudT > 30) { cloudT = 0; cloudFlush(); logFlushCloud(); }
   requestAnimationFrame(frame);
 }
 function boot(hot) {
   cv = $('cv'); ctx = cv.getContext('2d');
   resize(); window.addEventListener('resize', resize);
   loadSettings();
+  if (logOn()) logStart();
   let d = loadLocal();
   if (hot && hot.save) { try { const h = JSON.parse(hot.save); if (!d || (h.t || 0) > (d.t || 0)) d = h; } catch (e) { /* ignore */ } }
   if (d) applySave(d);
@@ -31,7 +33,8 @@ function boot(hot) {
     if (G.mode === 'dungeon' || G.mode === 'dead') return;
     if (applySave(nd)) { if (G.mode === 'camp') { recalc(); renderPanel(); } else showTitle(); toast('Loaded your saved hero', '#e0b23c'); }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
+  window.addEventListener('pagehide', () => logVisible(true));
+  document.addEventListener('visibilitychange', () => { logVisible(document.hidden); if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
   requestAnimationFrame(frame);
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (P ? { save: serialize() } : {})); } catch (e) { /* not in viewer */ }

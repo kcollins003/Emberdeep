@@ -763,7 +763,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.1';
+const VERSION = '2.2';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -1381,7 +1381,7 @@ async function cloudInit(onNewer) {
     if (!db || !user) return;
     const id = await user.id();
     if (!id) return;
-    cloud.doc = db.doc('data/users/' + id + '/save');
+    cloud.doc = db.doc('data/users/' + id + '/save'); cloud.logDoc = db.doc('data/users/' + id + '/log');
     cloud.state = 'cloud';
     const snap = await cloud.doc.get();
     if (snap.exists) {
@@ -1396,6 +1396,65 @@ async function cloudFlush() {
   try { await cloud.doc.set({ t: Date.now(), json: serialize() }); cloud.state = 'cloud'; }
   catch (e) { cloud.state = (e && e.code === 'invalid_argument') ? 'local' : 'cloud'; if (cloud.state === 'local') cloud.doc = null; }
   cloud.busy = false;
+}
+
+/* ============ PLAY LOG: what happened in each sitting, kept on this device so the game can be tuned on evidence ============ */
+// Gameplay only: times, counts and causes. No names, no location, nothing typed. Off switch in System.
+const LOG_KEY = 'emberdeep.log';
+let LOG = null, logS = null, logDirty = false, logSaveT = 0, logHidAt = 0, logFloorT = 0;
+function logOn() { return S.log !== false; }
+function logLoad() { try { LOG = JSON.parse(localStorage.getItem(LOG_KEY) || 'null'); } catch (e) { LOG = null; } if (!LOG || LOG.v !== 1 || !Array.isArray(LOG.s)) LOG = { v: 1, s: [] }; }
+function logStart() {
+  if (!LOG) logLoad();
+  LOG.s = LOG.s.filter(s => s.play + s.camp + s.bag > 20);   // a glance at the title screen is not a sitting
+  logS = { at: Date.now(), ver: VERSION, web: window.EMBER_WEB ? 1 : 0, o: '', lvl: 0, play: 0, bag: 0, menu: 0, camp: 0, runs: 0, rifts: 0, floors: 0, deep: 0, deaths: 0, dc: {}, hurt: {}, casts: {}, hits: 0, rolls: 0, flasks: 0, ch: {}, first: -1, firstK: '', kills: 0, leg: 0, eq: 0, scrap: 0, fl: [], end: 'title' };
+  LOG.s.push(logS); if (LOG.s.length > 40) LOG.s.splice(0, LOG.s.length - 40);
+}
+function logSave() { if (!LOG || !logDirty) return; logDirty = false; try { localStorage.setItem(LOG_KEY, JSON.stringify(LOG)); } catch (e) { /* optional */ } cloud.logDirty = true; }
+function logActive() { return logS.play + logS.bag + logS.menu + logS.camp; }
+function logTick(dt) {
+  if (!logOn() || !logS || !P) return;
+  const S_ = logS;
+  if (G.mode === 'dungeon') {
+    if (!G.paused) { S_.play += dt; logFloorT += dt; } else if (!$('panel').hidden) S_.bag += dt; else S_.menu += dt;
+    S_.deep = Math.max(S_.deep, G.rift || G.tut ? 0 : G.floor);
+    S_.end = (G.tut ? 'tutorial' : G.rift ? (G.rift.daily ? 'daily trial' : 'rift') : 'floor ' + G.floor) + (G.paused ? ' (in a menu)' : onStairs() ? ' (on the stairs)' : ' (mid-floor)');
+  } else if (G.mode === 'camp') { S_.camp += dt; S_.end = 'camp'; }
+  else if (G.mode === 'dead') S_.end = 'death screen';
+  else return;
+  S_.o = P.origin; S_.lvl = P.level; if (S_.k0 === undefined) S_.k0 = P.kills; S_.kills = P.kills - S_.k0;
+  logDirty = true; logSaveT += dt; if (logSaveT > 12) { logSaveT = 0; logSave(); }
+}
+function logN(o, k, v) { if (!logOn() || !logS) return; o[k] = Math.round(((o[k] || 0) + (v === undefined ? 1 : v)) * 100) / 100; logDirty = true; }
+function logEv(k) { if (!logOn() || !logS) return; if (k === 'run') { logS.runs++; logFloorT = 0; } else if (k === 'rift') { logS.rifts++; logFloorT = 0; } else if (k === 'floor') { logS.floors++; logS.fl.push(Math.round(logFloorT)); if (logS.fl.length > 30) logS.fl.shift(); logFloorT = 0; } else if (logS[k] !== undefined) logS[k]++; logDirty = true; }
+function logCast(id) { if (logOn() && logS) logN(logS.casts, id); }
+// a moment the player had to decide something: the faster the first one arrives, the better the sitting starts
+function logChoice(k) { if (!logOn() || !logS) return; logN(logS.ch, k); if (logS.first < 0) { logS.first = Math.round(logActive()); logS.firstK = k; } }
+function logCause() { return String(G.slain || 'unknown').replace(/^(an?|the) /i, ''); }
+function logHurt(frac, src, o) { if (!logOn() || !logS || !(frac > 0)) return; const k = src ? String(src.d && src.d.name || src.name || 'unknown') : (o && o.by ? String(o.by).replace(/^(an?|the) /i, '') : 'hazard or blast'); logN(logS.hurt, k, Math.min(1, frac)); }
+function logDeath() { if (!logOn() || !logS) return; logS.deaths++; logN(logS.dc, logCause() + ' @' + (G.rift ? 'rift' : 'f' + G.floor)); logSave(); }
+function logVisible(hidden) {
+  if (!logS) return;
+  if (hidden) { logHidAt = Date.now(); logDirty = true; logSave(); logFlushCloud(); }
+  else if (logHidAt && Date.now() - logHidAt > 10 * 60 * 1000 && logOn()) { logS.gone = 1; logStart(); }   // back after a long break: a new sitting
+}
+async function logFlushCloud() { if (!cloud.logDoc || !cloud.logDirty || cloud.logBusy || !logOn()) return; cloud.logBusy = true; cloud.logDirty = false; try { await cloud.logDoc.set({ t: Date.now(), json: logExport() }); } catch (e) { cloud.logDoc = null; } cloud.logBusy = false; }
+function logMed(a) { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; }
+function logSummary() {
+  if (!LOG) logLoad();
+  const ss = LOG.s.filter(s => s.play + s.camp + s.bag > 20), sum = k => ss.reduce((n, s) => n + (s[k] || 0), 0), merge = k => { const o = {}; for (const s of ss) for (const n in (s[k] || {})) o[n] = (o[n] || 0) + s[k][n]; return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+  const play = sum('play'), bag = sum('bag'), casts = merge('casts'), ct = casts.reduce((n, c) => n + c[1], 0), ends = {}; for (const s of ss.slice(0, -1)) { const e = String(s.end).replace(/floor \d+/, 'a floor'); ends[e] = (ends[e] || 0) + 1; }
+  return { sittings: ss.length, medianMin: +(logMed(ss.map(s => s.play + s.camp + s.bag + s.menu)) / 60).toFixed(1), playMin: Math.round(play / 60), bagShare: play + bag > 0 ? Math.round(bag / (play + bag) * 100) : 0, runsPer: ss.length ? +((sum('runs') + sum('rifts')) / ss.length).toFixed(1) : 0, floorSecs: logMed([].concat(...ss.map(s => s.fl || []))), firstChoice: logMed(ss.filter(s => s.first >= 0).map(s => s.first)), noChoice: ss.filter(s => s.first < 0).length, deaths: sum('deaths'), causes: merge('dc').slice(0, 6), hurt: merge('hurt').slice(0, 6).map(h => [h[0], Math.round(h[1] * 100)]), skills: casts.map(c => [c[0], ct ? Math.round(c[1] / ct * 100) : 0]), strikes: sum('hits'), rolls: sum('rolls'), flasks: sum('flasks'), choices: merge('ch'), ends: Object.entries(ends).sort((a, b) => b[1] - a[1]) };
+}
+function logExport() { if (!LOG) logLoad(); return JSON.stringify({ emberdeepLog: 1, ver: VERSION, made: new Date().toISOString(), summary: logSummary(), s: LOG.s }); }
+function logHTML() {
+  const m = logSummary(), sk = id => (SKILLS[id] ? SKILLS[id].name : id), row = (a, b) => `<span>${a}</span><b>${b}</b>`;
+  if (!m.sittings) return '<p class="hint">Nothing recorded yet. Play a little and look again.</p>';
+  return `<div class="kv two">${row('Sittings recorded', m.sittings)}${row('Typical sitting', m.medianMin + ' min')}${row('Descents per sitting', m.runsPer)}${row('Typical floor', clock(m.floorSecs))}${row('First real choice after', m.firstChoice ? clock(m.firstChoice) : 'n/a')}${row('Time in menus while below', m.bagShare + '%')}${row('Deaths', m.deaths)}${row('Strikes / rolls / flasks', m.strikes + ' / ' + m.rolls + ' / ' + m.flasks)}</div>`
+    + (m.skills.length ? `<p class="hint"><b>Skills used:</b> ${m.skills.map(s => sk(s[0]) + ' ' + s[1] + '%').join(' · ')}</p>` : '')
+    + (m.causes.length ? `<p class="hint"><b>Killed by:</b> ${m.causes.map(c => c[0] + ' ×' + c[1]).join(' · ')}</p>` : '')
+    + (m.hurt.length ? `<p class="hint"><b>Most damage from:</b> ${m.hurt.map(c => c[0]).join(' · ')}</p>` : '')
+    + (m.ends.length ? `<p class="hint"><b>Where you stopped:</b> ${m.ends.map(c => c[0] + ' ×' + c[1]).join(' · ')}</p>` : '');
 }
 
 /* ============ WORLD: dungeon, combat, AI ============ */
@@ -1912,9 +1971,9 @@ function tryPickup(dt) {
     } else if (d < 0.75 && g.t > 0.4) {
       const it = g.item, scrap = it.rar <= 2 && it.rar <= S.salv && !G.tut;
       const v = scrap && S.keepUp === false ? { k: 'less' } : (g.vd || verdict(it));
-      if (scrap && v.k === 'less') { addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
-      else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; if (G.run && it.rar >= 3) G.run.l++; }
-      else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true;
+      if (scrap && v.k === 'less') { logEv('scrap'); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
+      else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; }
+      else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true; if (v.k === 'up' || v.k === 'swap') logChoice('gear worth a look'); if (it.rar >= 3) logEv('leg');
         if (v.k === 'up') { toast('▲ Upgrade: ' + itemName(it), '#8fdc4a', 6500); G.bagUp = (G.bagUp || 0) + 1; }
         else if (v.k === 'swap') toast('◆ Possible swap: ' + itemName(it), '#e0b23c');
         else toast(itemName(it), RAR[it.rar].col);
@@ -1948,7 +2007,7 @@ function hurtPlayer(amount, el, src, o) {
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg) + (o.raw || 0);
-  pl.hp -= dmg; if (st.tal.retaliate && !o.dot) pl.retT = 3;
+  pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
     pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt'); flairHurt(dmg / st.maxHp, el, src);
@@ -1970,7 +2029,7 @@ function hurtPlayer(amount, el, src, o) {
   }
 }
 function die() {
-  const pl = G.pl; pl.dead = true; pl.hp = 0; G.mode = 'dead'; G.allies = [];
+  const pl = G.pl; pl.dead = true; pl.hp = 0; G.mode = 'dead'; G.allies = []; logDeath();
   if (P.hc) {
     sfx('die');
     try { const g = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); g.unshift({ o: P.origin, l: P.level, p: P.pg.lvl, f: G.rift ? (G.rift.daily ? 'the daily trial' : 'rift ' + G.rift.L) : 'floor ' + G.floor }); localStorage.setItem('emberdeep.graves', JSON.stringify(g.slice(0, 5))); localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage optional */ }
@@ -2102,7 +2161,7 @@ function castSkill(id, free) {
     pl.cds[id] = skillCd(id);
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
-  pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id);
+  pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id); logCast(id);
   return true;
 }
 function meleeArc(range, arc, fn) {
@@ -2122,7 +2181,7 @@ function evade() {
   if (ml > 0.2) { dx /= ml; dy /= ml; }
   else { const e = nearestEnemy(4, true); if (e) { const d = dist(pl.x, pl.y, e.x, e.y) || 1; dx = (pl.x - e.x) / d; dy = (pl.y - e.y) / d; } else { dx = Math.cos(pl.dir); dy = Math.sin(pl.dir); } }
   if (G.tut) G.tut.rolled = true;
-  pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
+  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
 function tip(key, txt) { if (G.tut) return; if (!P.tips) P.tips = {}; if (P.tips[key]) return; P.tips[key] = 1; toast(txt, '#f3c98a', 6500); }
@@ -2130,7 +2189,7 @@ function useFlask() {
   const pl = G.pl, st = G.st;
   if (pl.dead || pl.flask <= 0 || pl.flaskCd > 0 || pl.hp >= st.maxHp) return;
   if (G.tut) G.tut.drank = true;
-  pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 1.25 : 1) / 1.2;
+  logEv('flasks'); pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 1.25 : 1) / 1.2;
   pl.poisT = 0; pl.burnT = 0; parts(pl.x, pl.y, 12, '#e2463c', 3); sfx('drink'); hudDirty();
 }
 
@@ -2199,7 +2258,7 @@ function updatePlayer(dt) {
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
-      pl.swing = { t: 0, dur: 1 / aspd, hit: false };
+      pl.swing = { t: 0, dur: 1 / aspd, hit: false }; logEv('hits');
     }
   }
 }
@@ -2518,9 +2577,9 @@ function updateProps() {
       const n = p.vault ? 4 : rint(2, 4); for (let i = 0; i < n; i++) dropItem(p.x, p.y, makeItem(G.floor + rint(0, 1), { mf: mfNow(), bonus: p.vault ? 2 : 1, rar: p.vault && i === 0 ? Math.max(2, rollRarityX(mfNow(), 2)) : undefined }));
       dropGold(p.x, p.y, (10 + 6 * G.floor) * rnd(0.8, 1.6) * (p.vault ? 3 : 1)); if (p.vault || chance(0.35)) dropGem(p.x, p.y, G.floor + (p.vault ? 4 : 0));
     } else if (p.k === 'shrine' && d < 0.8) {
-      p.used = true; const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
+      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
     } else if (p.k === 'cursed' && d < 0.8 && !G.ev) {
-      p.used = true; G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
+      p.used = true; logChoice('cursed chest'); G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
       banner('Cursed chest', 'Break three waves before the timer runs out'); sfx('growl'); G.shake = 0.3; ring(p.x, p.y, 3, '#b46cff', 0.6);
     }
   }
@@ -4402,6 +4461,7 @@ const TABS = {
     return `<h3>System${G.mode === 'dungeon' ? ' <small>Paused</small>' : ''}</h3><div class="slab">${optRows(true)}</div>
     <div class="slab"><b>Help</b><p class="hint">Controls, combat, loot, the forge and the endgame, all in one place.</p><div class="row"><button type="button" class="btn" data-act="modal" data-k="guide">Open the Guide</button>${G.mode === 'camp' ? '<button type="button" class="btn" data-act="replaytut">Replay the tutorial</button>' : ''}</div></div>
     <div class="slab"><b>Records</b><div class="kv two"><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deepest floor</span><b>${P.maxFloor}</b><span>Deaths</span><b>${P.deaths}</b><span>Highest rift</span><b>${P.riftMax || 0}</b><span>Dread unlocked</span><b>${P.dreadMax || 0}</b><span>Hoarders caught</span><b>${P.cnt.hoard}</b><span>Vaults opened</span><b>${P.cnt.vault}</b><span>Time in the dungeon</span><b>${playTime()}</b><span>Feats</span><b>${nf} of ${FEATS.length}</b></div><button type="button" class="btn" data-act="modal" data-k="feats">View feats</button></div>
+    <div class="slab"><b>Play log</b><p class="hint">Records how each sitting went (time, floors, skills used, what killed you) so the game can be tuned on evidence. Gameplay only. ${cloud.logDoc ? 'Kept on this device and with your save in your Claude account.' : 'Kept on this device and never sent anywhere.'}</p>${optLog()}<div class="row"><button type="button" class="btn" data-act="modal" data-k="playlog">View and copy the log</button><button type="button" class="btn warn" data-act="clearlog">${UI.confirm === 'clearlog' ? 'Tap again to erase' : 'Erase the log'}</button></div></div>
     <div class="slab"><b>Save</b><p class="hint">${cloud.state === 'cloud' ? 'Saved to your Claude account and on this device.' : 'Saved on this device only.'} The game saves on its own.</p>
     <div class="row"><button type="button" class="btn" data-act="modal" data-k="savecode">Save code</button><button type="button" class="btn" data-act="modal" data-k="loadcode">Load a save</button></div><p class="hint">A save code moves this hero to another device or browser.</p>
     <button type="button" class="btn warn" data-act="abandon">${UI.confirm === 'abandon' ? 'Tap again to delete this hero' : 'Abandon hero and start over'}</button></div>
@@ -4587,11 +4647,17 @@ const ACT = {
   pgreset() { for (const k in PARAGON) { P.pg.pts += P.pg[k]; P.pg[k] = 0; } },
   dread(d) { P.dread = clamp((P.dread || 0) + (+d.d), 0, P.dreadMax); },
   riftsel(d) { UI.rift = clamp((UI.rift || 1) + (+d.d), 1, (P.riftMax || 0) + 1); },
-  rift() { if (P.keys < 1) return; P.keys--; const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
-  daily() { G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
+  rift() { if (P.keys < 1) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
+  daily() { logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
   lbuy(d) { if (P.lgems[d.id] || !LGEMS[d.id] || P.shards < 3) return; P.shards -= 3; P.lgems[d.id] = { r: 1, in: false }; sfx('legend'); },
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
+  clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
+  copylog() {
+    const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
+    return 'none';
+  },
   copycode() {
     const t = $('codeTxt'); if (!t) return 'none'; const code = t.value, ok = () => toast('Save code copied', '#8fdc4a'), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the code and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -4607,7 +4673,7 @@ const ACT = {
     document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); $('title').hidden = true; $('hud').hidden = true; G.mode = 'title'; enterCamp(); cloudFlush();
     toast('Loaded your level ' + P.level + ' ' + ORIGINS[P.origin].name, '#8fdc4a', 6500); sfx('level'); return 'none';
   },
-  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; P.talents[i] = d.k; sfx('level'); },
+  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; logChoice('talent'); P.talents[i] = d.k; sfx('level'); },
   tuttoggle() { UI.noTut = !UI.noTut; showTitle(); return 'none'; },
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
@@ -4627,10 +4693,10 @@ const ACT = {
   learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
   combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
-  toggle(d) { S[d.k] = d.k === 'keepUp' ? S.keepUp === false : !S[d.k]; if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
+  toggle(d) { S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; logEv('run'); startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
     P.gold -= c;
@@ -4715,10 +4781,11 @@ function beginTutorial() {
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
 function closeModal() { if (!UI.modal) return; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; }
 function optRows(all) {
-  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'keepUp' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
+  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || ((k === 'keepUp' || k === 'log') && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
     (all ? `<div class="tog"><div>Auto-scrap lesser gear<small>Drops of this grade or below become materials on pickup.</small></div><button type="button" class="mini" data-act="salv">${SALV_NAMES[S.salv + 1]}</button></div>` + tg('keepUp', 'Keep anything worth a look', 'Auto-scrap never takes an upgrade or a trade-off.') + tg('autoEq', 'Auto-equip upgrades', 'Put on green-arrow pieces as you pick them up.') : '');
 }
+function optLog() { return `<div class="tog"><div>Record the play log<small>Turn off to stop recording. What is already recorded stays until you erase it.</small></div><button type="button" class="mini" data-act="toggle" data-k="log">${logOn() ? 'On' : 'Off'}</button></div>`; }
 function playTime() { const t = Math.floor((P.time || 0) / 60); return t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm'; }
 function renderModal() {
   const M = UI.modal; if (!M) return; let h = '';
@@ -4728,6 +4795,8 @@ function renderModal() {
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
     h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+  } else if (M.kind === 'playlog') {
+    logSave(); h = `<h4>Play log</h4>${logHTML()}<p class="hint">To share it, copy the text below and paste it into your chat with Claude.</p><textarea id="logTxt" readonly rows="4" style="width:100%;font:12px monospace;background:#120d0b;color:#b9b3a5;border:1px solid var(--edge);padding:6px">${logExport().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea><div class="row"><button type="button" class="btn go" data-act="copylog">Copy the log</button><button type="button" class="btn" data-act="mclose">Close</button></div>`;
   } else if (M.kind === 'savecode') {
     const code = saveCode();
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
@@ -4842,7 +4911,7 @@ function bindInput() {
   $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts ? 'skills' : 'hero'));
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Leave floor?'; portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
-  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; bountyTick('floors'); startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); } });
+  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); } });
   $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true; audioInit();
@@ -4870,6 +4939,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000 || 0); lastT = t;
   padPoll();
   update(dt);
+  logTick(dt);
   render();
   musicTick();
   if (G.mode === 'title' && (hintT = (hintT + 1) % 20) === 0) { const h = $('sndHint'); if (h) h.hidden = !audioBlocked(); }
@@ -4877,13 +4947,14 @@ function frame(t) {
     hudFrame();
     saveT += dt; if (saveT > 20) { saveT = 0; saveLocal(); }
   }
-  cloudT += dt; if (cloudT > 30) { cloudT = 0; cloudFlush(); }
+  cloudT += dt; if (cloudT > 30) { cloudT = 0; cloudFlush(); logFlushCloud(); }
   requestAnimationFrame(frame);
 }
 function boot(hot) {
   cv = $('cv'); ctx = cv.getContext('2d');
   resize(); window.addEventListener('resize', resize);
   loadSettings();
+  if (logOn()) logStart();
   let d = loadLocal();
   if (hot && hot.save) { try { const h = JSON.parse(hot.save); if (!d || (h.t || 0) > (d.t || 0)) d = h; } catch (e) { /* ignore */ } }
   if (d) applySave(d);
@@ -4897,7 +4968,8 @@ function boot(hot) {
     if (G.mode === 'dungeon' || G.mode === 'dead') return;
     if (applySave(nd)) { if (G.mode === 'camp') { recalc(); renderPanel(); } else showTitle(); toast('Loaded your saved hero', '#e0b23c'); }
   });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
+  window.addEventListener('pagehide', () => logVisible(true));
+  document.addEventListener('visibilitychange', () => { logVisible(document.hidden); if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
   requestAnimationFrame(frame);
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (P ? { save: serialize() } : {})); } catch (e) { /* not in viewer */ }

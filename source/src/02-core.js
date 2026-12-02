@@ -353,7 +353,7 @@ async function cloudInit(onNewer) {
     if (!db || !user) return;
     const id = await user.id();
     if (!id) return;
-    cloud.doc = db.doc('data/users/' + id + '/save');
+    cloud.doc = db.doc('data/users/' + id + '/save'); cloud.logDoc = db.doc('data/users/' + id + '/log');
     cloud.state = 'cloud';
     const snap = await cloud.doc.get();
     if (snap.exists) {
