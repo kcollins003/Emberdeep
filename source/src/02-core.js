@@ -104,7 +104,7 @@ function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
 function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
-function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
+function flaskMax() { return Math.max(1, P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0) + boonFlask()); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
 function saveSettings() { try { localStorage.setItem('emberdeep.settings', JSON.stringify(S)); } catch (e) { /* optional */ } }
 function loadSettings() { try { const d = JSON.parse(localStorage.getItem('emberdeep.settings') || 'null'); if (d) Object.assign(S, d); } catch (e) { /* optional */ } }
@@ -158,6 +158,7 @@ function computeStats(swap) {
     if (it.set && SETS[it.set]) (sc[it.set] = sc[it.set] || {})[it.base] = 1;
   }
   if (P.relics) for (const k of P.relics) if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k]) pw[k] = 1;
+  boonStats(s, pw);
   s.sets = {};
   for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) for (const b in SETS[k].b2) s[b] += SETS[k].b2[b]; if (n >= 3) pw['set_' + k] = 1; }
   if (pw.set_fool) s.move += 12;
@@ -181,6 +182,7 @@ function computeStats(swap) {
   s.crit += rank('precise') * 2; s.critDmg += rank('lethal') * 12; s.dodge += rank('evade') * 3;
   s.move += rank('swift') * 3; s.aspd += rank('swift') * 2; s.cdr += rank('quick') * 4;
   s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1) * sm.l);
+  s.maxHp = Math.max(1, Math.round(s.maxHp * boonLife()));
   s.maxMp = Math.round((30 + 2 * P.level + s.int * 3 + s.mana) * (1 + rank('mind') * 0.1));
   s.hpRegen = s.hpRegen + 0.5 + s.vit * 0.04;
   s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6) * (tal.flow ? 1.25 : 1);

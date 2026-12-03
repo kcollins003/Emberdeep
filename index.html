@@ -365,6 +365,16 @@ body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
 body.art #cv, body.art .cell img, body.art #bFlask img, body.art .gemrow img, body.art .origin img { image-rendering: auto; }
 body.art .cell img { width: 78%; height: 78%; }
 
+/* ---- 2.6: ember boons ---- */
+.boon { display: block; width: 100%; text-align: left; border: 2px solid var(--edge); background: #1a130f; padding: 12px; margin-top: 10px; min-height: 84px; animation: cardin .25s cubic-bezier(.2, 1.4, .4, 1) both; }
+.boon:nth-of-type(2) { animation-delay: .07s; } .boon:nth-of-type(3) { animation-delay: .14s; }
+.boon small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.boon b { display: block; font-size: 18px; margin: 3px 0 4px; color: #f1ead8; }
+.boon span { display: block; font-size: 14px; line-height: 1.35; color: #c9c2b4; }
+.boon:active { transform: scale(.98); background: #261a13; }
+.boonrow { margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .boon { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -806,7 +816,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.5';
+const VERSION = '2.6';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -1179,7 +1189,7 @@ function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
 function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
-function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
+function flaskMax() { return Math.max(1, P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0) + boonFlask()); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
 function saveSettings() { try { localStorage.setItem('emberdeep.settings', JSON.stringify(S)); } catch (e) { /* optional */ } }
 function loadSettings() { try { const d = JSON.parse(localStorage.getItem('emberdeep.settings') || 'null'); if (d) Object.assign(S, d); } catch (e) { /* optional */ } }
@@ -1233,6 +1243,7 @@ function computeStats(swap) {
     if (it.set && SETS[it.set]) (sc[it.set] = sc[it.set] || {})[it.base] = 1;
   }
   if (P.relics) for (const k of P.relics) if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k]) pw[k] = 1;
+  boonStats(s, pw);
   s.sets = {};
   for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) for (const b in SETS[k].b2) s[b] += SETS[k].b2[b]; if (n >= 3) pw['set_' + k] = 1; }
   if (pw.set_fool) s.move += 12;
@@ -1256,6 +1267,7 @@ function computeStats(swap) {
   s.crit += rank('precise') * 2; s.critDmg += rank('lethal') * 12; s.dodge += rank('evade') * 3;
   s.move += rank('swift') * 3; s.aspd += rank('swift') * 2; s.cdr += rank('quick') * 4;
   s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1) * sm.l);
+  s.maxHp = Math.max(1, Math.round(s.maxHp * boonLife()));
   s.maxMp = Math.round((30 + 2 * P.level + s.int * 3 + s.mana) * (1 + rank('mind') * 0.1));
   s.hpRegen = s.hpRegen + 0.5 + s.vit * 0.04;
   s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6) * (tal.flow ? 1.25 : 1);
@@ -2082,7 +2094,7 @@ function hurtPlayer(amount, el, src, o) {
   if (st.melee) dmg *= 0.85;
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
-  dmg = Math.max(1, dmg) + (o.raw || 0);
+  dmg = Math.max(1, dmg * boonTake()) + (o.raw || 0);
   if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
   if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
@@ -2131,7 +2143,7 @@ function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (id === 'le
 function dropTrap(x, y, r, R) { G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois }); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
 function castSkill(id, free) {
-  const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id);
+  const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id) ? rank(id) + boonRank(id) : 0;
   if (!sk || !r || pl.dead || pl.leap) return false;
   if (id === 'whirl' && st.pw.cyclone && pl.whirl > 0 && !free) { if (pl.whirlOn > G.time - 0.4) return false; pl.whirl = 0; return true; }
   const lifeCost = st.pw.bloodprice ? Math.ceil(skillCost(id) * 0.004 * st.maxHp) : 0;
@@ -3355,6 +3367,74 @@ function chargeModalHTML(M) {
   return `<small class="kick">The Last Fire</small><h4>${t[0]}</h4><p class="notip">${t[1]}</p><div class="pips">${pages.map((x, i) => `<i class="${i === pg ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? (UI.afterCharge ? 'Begin the descent' : 'To the fire') : 'Next'}</button></div>`;
 }
 
+/* ============ EMBER BOONS: one choice of three before every floor, kept until the descent ends ============ */
+const BOONS = {
+  fury: { name: 'Ember of Fury', desc: '+15% damage.', max: 3, st: { dmgPct: 15 } },
+  vigor: { name: 'Ember of Vigor', desc: '+15% maximum life.', max: 3, hp: 0.15 },
+  haste: { name: 'Ember of Haste', desc: '+12% attack speed and +8% movement speed.', max: 2, st: { aspd: 12, move: 8 } },
+  focus: { name: 'Ember of Focus', desc: 'Skills recover 12% faster and hit 12% harder.', max: 2, st: { cdr: 12, skillDmg: 12 } },
+  edge: { name: 'Ember of the Edge', desc: '+8% critical chance and +30% critical damage.', max: 2, st: { crit: 8, critDmg: 30 } },
+  ward: { name: 'Ember of Warding', desc: '+20% armor and +15 to all resistances.', max: 2, st: { armorPct: 20, resAll: 15 } },
+  thirst: { name: 'Ember of Thirst', desc: '3% of the damage you deal returns as life.', max: 1, st: { leech: 3 } },
+  fortune: { name: 'Ember of Fortune', desc: '+60% magic find and gold find.', max: 2, st: { mf: 60, gf: 60 } },
+  well: { name: 'Ember of the Well', desc: 'Your flask holds one more charge.', max: 1 },
+  // pacts: more power, at a price
+  glass: { name: 'Pact of Glass', desc: '+45% damage. You lose 25% of your maximum life.', max: 1, pact: 1, st: { dmgPct: 45 }, hp: -0.25 },
+  reckless: { name: 'Pact of the Reckless', desc: '+25% attack and movement speed. You take 20% more damage.', max: 1, pact: 1, st: { aspd: 25, move: 25 }, take: 1.2 },
+  hunger: { name: 'Pact of Hunger', desc: '+150% magic find and gold find. Your flask holds one charge fewer.', max: 1, pact: 1, st: { mf: 150, gf: 150 } },
+};
+function boonsOn() { return G.run && G.run.boons ? G.run.boons : null; }
+// stats and powers from the boons carried, folded into the hero's sheet
+function boonStats(s, pw) { const B = boonsOn(); if (!B) return; for (const id in B.st) { const D = BOONS[id]; if (D && D.st) for (const k in D.st) s[k] += D.st[k] * B.st[id]; } for (const p in B.pw) if (LEGEND_BY_POWER[p]) pw[p] = 1; }
+function boonLife() { const B = boonsOn(); let m = 1; if (B) for (const id in B.st) if (BOONS[id] && BOONS[id].hp) m += BOONS[id].hp * B.st[id]; return Math.max(0.4, m); }
+function boonTake() { const B = boonsOn(); let m = 1; if (B) for (const id in B.st) if (BOONS[id] && BOONS[id].take) m *= BOONS[id].take; return m; }
+function boonRank(id) { const B = boonsOn(); return B && B.sk[id] ? B.sk[id] : 0; }
+function boonFlask() { const B = boonsOn(); return B ? (B.st.well ? 1 : 0) - (B.st.hunger ? 1 : 0) : 0; }
+function boonCount() { const B = boonsOn(); if (!B) return 0; let n = Object.keys(B.pw).length; for (const k in B.st) n += B.st[k]; for (const k in B.sk) n += B.sk[k] / 2; return n; }
+function boonDraft() {
+  const B = boonsOn(); if (!B) return [];
+  const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null, st = G.st || computeStats(), out = [];
+  const sk = P.bar.filter(id => id && rank(id) > 0 && SKILLS[id] && SKILLS[id].active && (B.sk[id] || 0) < 4);
+  if (sk.length) out.push({ t: 'skill', id: pick(sk) });
+  if (Object.keys(B.pw).length < 4) { const ps = LEGENDS.filter(l => (!l.sch || l.sch === mine) && !st.pw[l.power] && !B.pw[l.power] && (!l.sk || rank(l.sk) > 0)); if (ps.length) out.push({ t: 'power', id: pick(ps).power }); }
+  const pool = Object.keys(BOONS).filter(id => (B.st[id] || 0) < BOONS[id].max), plain = pool.filter(id => !BOONS[id].pact), pacts = pool.filter(id => BOONS[id].pact);
+  const usePact = pacts.length && chance(0.3);
+  if (usePact) out.push({ t: 'stat', id: pick(pacts) }); else if (plain.length) out.push({ t: 'stat', id: pick(plain) });
+  while (out.length < 3 && plain.length > out.filter(o => o.t === 'stat').length) { const left = plain.filter(id => !out.some(o => o.t === 'stat' && o.id === id)); if (!left.length) break; out.push({ t: 'stat', id: pick(left) }); }
+  return out;
+}
+function boonInfo(o) {
+  if (o.t === 'skill') return { kind: 'Skill', name: SKILLS[o.id].name + ' +2', desc: 'Two more ranks of ' + SKILLS[o.id].name + ' for this descent.', col: SCHOOL_COL[SKILLS[o.id].school] || '#e0b23c' };
+  if (o.t === 'power') { const L = LEGEND_BY_POWER[o.id]; return { kind: L.ask ? 'Relic echo · changes how you fight' : 'Relic echo', name: 'Echo of ' + L.name, desc: L.desc, col: '#ff8b2b' }; }
+  const D = BOONS[o.id]; return { kind: D.pact ? 'Pact' : 'Ember', name: D.name, desc: D.desc, col: D.pact ? '#b46cff' : '#e2622b' };
+}
+// stop at the stairhead and choose, then carry on with whatever was about to happen
+function boonGate(next) {
+  if (!boonsOn() || G.tut || (navigator.webdriver && !window.__boons)) return next();
+  const opts = boonDraft(); if (opts.length < 2) return next();
+  UI.boon = { opts, next }; for (const o of opts) if (logS && logOn()) logN(logS.bo = logS.bo || {}, o.t + ':' + o.id);
+  openModal('boon'); sfx('rare');
+}
+function boonTake1(i) {
+  const U = UI.boon, B = boonsOn(); if (!U || !B || !U.opts[i]) return;
+  const o = U.opts[i]; if (o.t === 'skill') B.sk[o.id] = (B.sk[o.id] || 0) + 2; else if (o.t === 'power') B.pw[o.id] = 1; else B.st[o.id] = (B.st[o.id] || 0) + 1;
+  U.took = 1; logChoice('boon'); if (logS && logOn()) logN(logS.bt = logS.bt || {}, o.t + ':' + o.id);
+  const I = boonInfo(o); toast(I.name, I.col, 3500); sfx('legend'); closeModal();
+}
+function boonAfter() { const U = UI.boon; if (!U) return; UI.boon = null; U.next(); recalc(); if (G.pl) { G.pl.hp = Math.min(G.st.maxHp, Math.max(G.pl.hp, G.st.maxHp)); G.pl.flask = Math.max(0, Math.min(flaskMax(), G.pl.flask + (U.took ? 0 : 0))); fxPush({ k: 'pillar', x: G.pl.x, y: G.pl.y, col: '#e2622b', dur: 0.8, w: 0.7, follow: 1 }); } hudDirty(); }
+function boonListHTML() {
+  const B = boonsOn(); if (!B || !boonCount()) return '';
+  const rows = [];
+  for (const id in B.st) { const D = BOONS[id]; rows.push(`<b style="color:${D.pact ? '#b46cff' : '#e2622b'}">${D.name}${B.st[id] > 1 ? ' ×' + B.st[id] : ''}</b> ${D.desc}`); }
+  for (const id in B.sk) rows.push(`<b style="color:${SCHOOL_COL[SKILLS[id].school] || '#e0b23c'}">${SKILLS[id].name} +${B.sk[id]}</b>`);
+  for (const p in B.pw) { const L = LEGEND_BY_POWER[p]; rows.push(`<b style="color:#ff8b2b">Echo of ${L.name}</b> ${L.desc}`); }
+  return `<div class="slab"><b>Embers this descent</b><p class="hint">Kept until you return to camp or fall.</p>${rows.map(r => `<p class="boonrow">${r}</p>`).join('')}</div>`;
+}
+function boonModalHTML() {
+  const U = UI.boon; if (!U) return '';
+  return `<h4>Choose an ember</h4><p class="hint">One of these goes down with you. It lasts until this descent ends.</p>` + U.opts.map((o, i) => { const I = boonInfo(o); return `<button type="button" class="boon" data-act="boon" data-i="${i}" style="border-color:${I.col}"><small style="color:${I.col}">${I.kind}</small><b>${I.name}</b><span>${I.desc}</span></button>`; }).join('') + (boonCount() ? `<p class="sub" style="margin-top:10px">Carrying ${Math.round(boonCount())} already. See them on the Hero tab.</p>` : '') + `<button type="button" class="btn" data-act="mclose" style="margin-top:8px">Take none</button>`;
+}
+
 /* ============ RENDER ============ */
 let cv, ctx, VW = 0, VH = 0, DPR = 1, TS = 32, safeTop = 0;
 const sprCache = {}, tileCache = {};
@@ -4576,7 +4656,7 @@ const TABS = {
     const st = G.st, a = (k, nm, d) => `<div>${nm}<small>${d}</small></div><b>${st[k]}</b><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="1" ${P.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="5" ${P.pts < 5 ? 'disabled' : ''}>+5</button>`;
     const kv = rows => `<div class="kv two">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>`;
     const pc = v => Math.round(v) + '%';
-    return `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
+    return boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
     <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points</span></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
@@ -4895,7 +4975,8 @@ const ACT = {
   toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; logEv('run'); startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
+  boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
     P.gold -= c;
@@ -4978,7 +5059,7 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; }
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon'; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); }
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || ((k === 'keepUp' || k === 'log') && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
@@ -4994,6 +5075,8 @@ function renderModal() {
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
     h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+  } else if (M.kind === 'boon') {
+    h = boonModalHTML();
   } else if (M.kind === 'codex') {
     h = codexHTML();
   } else if (M.kind === 'playlog') {
@@ -5052,7 +5135,7 @@ function showTitle() {
 }
 function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }
-  const came = G.mode === 'dungeon' || G.mode === 'dead';
+  const came = G.mode === 'dungeon' || G.mode === 'dead'; if (G.run) G.run.boons = null; UI.boon = null;
   G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
@@ -5112,7 +5195,7 @@ function bindInput() {
   $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts ? 'skills' : 'hero'));
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Leave floor?'; portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
-  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); } });
+  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
   $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true; audioInit();

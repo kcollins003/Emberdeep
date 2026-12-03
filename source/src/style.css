@@ -343,3 +343,13 @@ body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
 /* ---- 2.5: painted art is shown smooth, pixel art stays crisp ---- */
 body.art #cv, body.art .cell img, body.art #bFlask img, body.art .gemrow img, body.art .origin img { image-rendering: auto; }
 body.art .cell img { width: 78%; height: 78%; }
+
+/* ---- 2.6: ember boons ---- */
+.boon { display: block; width: 100%; text-align: left; border: 2px solid var(--edge); background: #1a130f; padding: 12px; margin-top: 10px; min-height: 84px; animation: cardin .25s cubic-bezier(.2, 1.4, .4, 1) both; }
+.boon:nth-of-type(2) { animation-delay: .07s; } .boon:nth-of-type(3) { animation-delay: .14s; }
+.boon small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.boon b { display: block; font-size: 18px; margin: 3px 0 4px; color: #f1ead8; }
+.boon span { display: block; font-size: 14px; line-height: 1.35; color: #c9c2b4; }
+.boon:active { transform: scale(.98); background: #261a13; }
+.boonrow { margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
+@media (prefers-reduced-motion: reduce) { .boon { animation: none; } }

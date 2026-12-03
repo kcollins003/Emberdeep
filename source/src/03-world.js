@@ -560,7 +560,7 @@ function hurtPlayer(amount, el, src, o) {
   if (st.melee) dmg *= 0.85;
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
-  dmg = Math.max(1, dmg) + (o.raw || 0);
+  dmg = Math.max(1, dmg * boonTake()) + (o.raw || 0);
   if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
   if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
@@ -609,7 +609,7 @@ function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (id === 'le
 function dropTrap(x, y, r, R) { G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois }); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
 function castSkill(id, free) {
-  const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id);
+  const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id) ? rank(id) + boonRank(id) : 0;
   if (!sk || !r || pl.dead || pl.leap) return false;
   if (id === 'whirl' && st.pw.cyclone && pl.whirl > 0 && !free) { if (pl.whirlOn > G.time - 0.4) return false; pl.whirl = 0; return true; }
   const lifeCost = st.pw.bloodprice ? Math.ceil(skillCost(id) * 0.004 * st.maxHp) : 0;
