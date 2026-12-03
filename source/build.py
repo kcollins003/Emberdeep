@@ -10,6 +10,10 @@ import glob, os, hashlib, json, re
 here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)
 css = open('src/style.css').read()
 js = '\n'.join(open(f).read() for f in sorted(glob.glob('src/0*.js')))
+# painted sprite strips (art/*.webp, cut from the sheets in art/sheets by art/slice.py) are embedded in the script
+import base64
+art = {os.path.basename(f)[:-5]: 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode() for f in sorted(glob.glob('art/*.webp'))}
+js = 'const ART_SRC = ' + json.dumps(art) + ';\n' + js
 tpl = open('src/index.tpl.html').read().replace('/*__JS__*/', js)
 ver = re.search(r"const VERSION = '([^']+)'", js).group(1)
 

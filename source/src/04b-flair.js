@@ -9,13 +9,12 @@ function juicy() { return S.juice !== false; }
 
 /* ---- painted art, when there is some: a strip of four poses per creature (ready, stride, wind-up, strike) ---- */
 const ART = {};
-function artImg(key, pose, white) {
-  const A = ART[key]; if (!A || !A.ok) return null;
-  const f = A.f[pose] || A.f[0]; return white ? (f.w || f) : f;
-}
+// the colour each painted creature was painted in: another monster on the same body is tinted from this
+const ART_BASE = { rat: '#7a6a58', skel: '#d9d2bd', zombie: '#6f8a58', bat: '#5a4a6a', spider: '#4a3d34', goblin: '#7fa04a', ogre: '#a88a5a', slime: '#5fae6a', ghost: '#a8dcf0', hound: '#8a2a1f', imp: '#d8452f', demon: '#9a2a22', mage: '#6a1f2a', bloat: '#8a9a4a', boneking: '#e6dfc8', lantern: '#a89c94' };
+const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror' };
 function artLoad(src) {
   for (const key in src) {
-    const im = new Image(), A = ART[key] = { ok: false, f: [] };
+    const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
@@ -23,10 +22,61 @@ function artLoad(src) {
         const w = document.createElement('canvas'); w.width = w.height = s; w.art = 1; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
         c.w = w; A.f.push(c);
       }
+      try { const d = A.f[0].getContext('2d').getImageData(0, 0, s, s).data; let top = 0; scan: for (let y = 0; y < s; y++) for (let x = 0; x < s; x += 2) if (d[(y * s + x) * 4 + 3] > 60) { top = y; break scan; } A.top = top / s; } catch (e) { A.top = 0.1; }
       A.ok = true;
     };
     im.src = src[key];
   }
+}
+function artLum(hex) { const n = parseInt(hex.slice(1), 16); return (0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)) / 255; }
+// a recoloured copy of a strip: hue and saturation from the tint, light and shade from the painting
+function artTinted(A, tint) {
+  if (A.t[tint]) return A.t[tint];
+  const L = artLum(tint);
+  return A.t[tint] = A.f.map(c => {
+    const o = document.createElement('canvas'); o.width = o.height = c.width; o.art = 1; const x = o.getContext('2d');
+    x.drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.82; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height);
+    if (L > 0.7) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.75; x.fillStyle = '#ffffff'; x.fillRect(0, 0, o.width, o.height); }
+    else if (L < 0.25) { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.35; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height); }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); o.w = c.w; return o;
+  });
+}
+function artImg(key, pose, white, tint) {
+  const A = ART[key]; if (!A || !A.ok || S.pixel) return null;
+  const fr = tint ? artTinted(A, tint) : A.f, f = fr[pose] || fr[0]; return white ? (f.w || f) : f;
+}
+// which painting a creature uses, and whether it needs recolouring
+function artFor(d, pose, white) {
+  if (!d) return null;
+  if (d._ak === undefined) {
+    const own = d.art || ART_OWN[d.name]; let k = own && ART[own] ? own : d.spr, tint = null;
+    if (k === 'hero') { k = 'hero_warrior'; tint = d.pal ? d.pal.b || '#5f7fa0' : '#6f6a78'; }
+    else if (k === d.spr && d.pal) { const c = Object.values(d.pal)[0]; if (ART_BASE[k] && c !== ART_BASE[k]) tint = c; }
+    d._ak = ART[k] ? k : null; d._at = tint;
+  }
+  return d._ak ? artImg(d._ak, pose, white, d._at) : null;
+}
+function artURL(key) { const A = ART[key]; if (!A || !A.ok || S.pixel) return null; if (!A.url) { try { A.url = A.f[0].toDataURL(); } catch (e) { return null; } } return A.url; }
+// how far above its feet a painted creature's head is, in tiles at scale 1 (null when it is drawn in pixels)
+function artHead(d) { if (!artFor(d, 0)) return null; return (0.95 - ART[d._ak].top) * 1.7 - 0.39; }
+// the hero wears what is equipped: the helm tints the head, the chest the body, the boots the legs
+const heroArtCache = {};
+function heroArt(pose, white) {
+  const key = 'hero_' + ((P && P.origin) || 'warrior'), A = ART[key]; if (!A || !A.ok || S.pixel) return null;
+  if (white) return A.f[pose].w;
+  const he = gearCol(P.equip.helm), ch = gearCol(P.equip.chest), bo = gearCol(P.equip.boots), id = key + (he ? he[0] : '') + (ch ? ch[0] : '') + (bo ? bo[1] : '');
+  if (!he && !ch && !bo) return A.f[pose] || A.f[0];
+  let fr = heroArtCache[id];
+  if (!fr) {
+    fr = heroArtCache[id] = A.f.map(c => {
+      const o = document.createElement('canvas'), s = c.width; o.width = o.height = s; o.art = 1; const x = o.getContext('2d'); x.drawImage(c, 0, 0);
+      x.globalCompositeOperation = 'color'; x.globalAlpha = 0.5;
+      const band = (col, y0, y1) => { if (!col) return; const g = x.createLinearGradient(0, y0 * s, 0, y1 * s), fade = 0.12 / (y1 - y0); g.addColorStop(0, hexA(col, 0)); g.addColorStop(fade, col); g.addColorStop(1 - fade, col); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(0, y0 * s, s, (y1 - y0) * s); };
+      band(he && he[0], 0.04, 0.3); band(ch && ch[0], 0.26, 0.66); band(bo && bo[1], 0.62, 0.97);
+      x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); o.w = c.w; return o;
+    });
+  }
+  return fr[pose] || fr[0];
 }
 
 /* ---- particles ---- */
@@ -201,7 +251,7 @@ function flairUpdate(dt) {
 }
 
 /* ---- how bodies move: lean, squash and lift for anything with legs, wings or neither ---- */
-const POSE = { r: 0, sx: 1, sy: 1, lift: 0, pose: 0 };
+const POSE = { r: 0, sx: 1, sy: 1, lift: 0, pose: 0 }, POSE0 = { r: 0, sx: 1, sy: 1, lift: 0, pose: 0 };
 function poseReset() { POSE.r = 0; POSE.sx = 1; POSE.sy = 1; POSE.lift = 0; POSE.pose = 0; return POSE; }
 function posePlayer(pl, moving) {
   const P_ = poseReset(), t = G.time;
@@ -401,10 +451,10 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
       ctx.globalCompositeOperation = 'source-over';
     }
     else if (f.k === 'die') { // the body buckles, tips over and sinks out of sight
-      const img = k < 0.3 ? (artImg(f.key, 0, true) || hd(f.spr, f.pal, true)) : (artImg(f.key, 0) || hd(f.spr, f.pal)); POSE.r = (f.face < 0 ? 1 : -1) * 1.45 * Math.min(1, k * 1.5) * (GAIT[f.spr] === 'float' ? 0 : 1); POSE.sx = 1 + k * 0.25; POSE.sy = 1 - k * 0.45; POSE.lift = GAIT[f.spr] === 'float' ? k * 0.5 : 0; POSE.pose = 0;
+      const img = k < 0.3 ? (artFor(f.d, 0, true) || hd(f.spr, f.pal, true)) : (artFor(f.d, 0) || hd(f.spr, f.pal)); POSE.r = (f.face < 0 ? 1 : -1) * 1.45 * Math.min(1, k * 1.5) * (GAIT[f.spr] === 'float' ? 0 : 1); POSE.sx = 1 + k * 0.25; POSE.sy = 1 - k * 0.45; POSE.lift = GAIT[f.spr] === 'float' ? k * 0.5 : 0; POSE.pose = 0;
       ctx.globalAlpha = k < 0.5 ? 1 : (1 - k) * 2; drawSprX(img, f.x, f.y + 0.22 * f.sc, f.sc, f.face < 0, 0, POSE); ctx.globalAlpha = 1;
     }
-    else if (f.k === 'ghost') { ctx.globalAlpha = 0.45 * (1 - k); drawSpr(artImg('hero_' + P.origin, 1, true) || hd('hero', null, true), f.x, f.y + 0.22, 1, G.pl && G.pl.face < 0); ctx.globalAlpha = 1; }
+    else if (f.k === 'ghost') { ctx.globalAlpha = 0.45 * (1 - k); drawSpr(heroArt(1, true) || hd('hero', null, true), f.x, f.y + 0.22, 1, G.pl && G.pl.face < 0); ctx.globalAlpha = 1; }
     else if (f.k === 'impact') { const X = sx(f.x), Y = sy(f.y), R = f.r * TS; ctx.strokeStyle = hexA(f.col, 1 - k); ctx.lineWidth = Math.max(DPR, TS * 0.07 * (1 - k)); ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < f.n; i++) { const a = i / f.n * 6.283 + f.x * 3; ctx.moveTo(X + Math.cos(a) * R * (0.25 + k * 0.5), Y + Math.sin(a) * R * (0.25 + k * 0.5)); ctx.lineTo(X + Math.cos(a) * R * (0.55 + k * 0.45), Y + Math.sin(a) * R * (0.55 + k * 0.45)); } ctx.stroke(); if (k < 0.5) { ctx.fillStyle = hexA('#ffffff', 0.8 * (1 - k * 2)); ctx.beginPath(); ctx.arc(X, Y, R * 0.28, 0, 6.283); ctx.fill(); } }
     else if (f.k === 'shock') { const X = sx(f.x), Y = sy(f.y), R = f.r * TS * (k * (2 - k)); ctx.strokeStyle = hexA(f.col, 0.8 * (1 - k)); ctx.lineWidth = TS * 0.3 * (1 - k) + DPR; ctx.beginPath(); ctx.ellipse(X, Y, R, R * 0.62, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = hexA('#ffffff', 0.5 * (1 - k)); ctx.lineWidth = DPR; ctx.beginPath(); ctx.ellipse(X, Y, R * 0.7, R * 0.43, 0, 0, 6.283); ctx.stroke(); }
     else if (f.k === 'circle') { // a sigil on the floor that turns while it lasts

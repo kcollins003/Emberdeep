@@ -118,6 +118,7 @@ function render() {
   const seenAt = (x, y) => demo || m.seen[Math.floor(y) * m.w + Math.floor(x)];
   const lit = (x, y) => demo || visAt(x, y);
   const drawSpr = (img, x, y, sc, flip, lift) => {
+    if (img.art) return drawSprX(img, x, y, sc, flip, lift, POSE0);
     const s0 = TS * (sc || 1), big = img.width === 18, s = big ? Math.round(s0 * 1.125) : s0, px = Math.round(sx(x) - s / 2), py = Math.round(sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) - (lift || 0) * TS);
     if (flip) { ctx.save(); ctx.translate(px + s, py); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, s, s); ctx.restore(); }
     else ctx.drawImage(img, px, py, s, s);
@@ -126,8 +127,12 @@ function render() {
   const drawSprX = (img, x, y, sc, flip, lift, Q) => {
     lift = (lift || 0) + Q.lift;
     if (!Q.r && Q.sx === 1 && Q.sy === 1 && !img.art) return drawSpr(img, x, y, sc, flip, lift);
-    const s0 = TS * (sc || 1), big = img.width === 18, s = img.art ? s0 * 1.5 : big ? s0 * 1.125 : s0, top = sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) - (img.art ? s0 * 0.42 : 0), foot = top + s * 0.9;
-    ctx.save(); ctx.translate(Math.round(sx(x)), Math.round(foot - lift * TS)); ctx.rotate(Q.r); ctx.scale((flip ? -1 : 1) * Q.sx, Q.sy); ctx.drawImage(img, -s / 2, -s * 0.9, s, s); ctx.restore();
+    const s0 = TS * (sc || 1), big = img.width === 18;
+    // a painted figure stands a little taller than a pixel one and has its feet at 95% of its frame
+    const s = img.art ? s0 * 1.7 : big ? s0 * 1.125 : s0, fk = img.art ? 0.95 : 0.9, foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
+    ctx.save(); ctx.translate(Math.round(sx(x)), Math.round(foot - lift * TS)); ctx.rotate(Q.r); ctx.scale((flip ? -1 : 1) * Q.sx, Q.sy);
+    if (img.art) ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, -s / 2, -s * fk, s, s); ctx.restore(); if (img.art) ctx.imageSmoothingEnabled = false;
   };
   const shadow = (x, y, r) => { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(sx(x), sy(y) + TS * 0.08, r * TS, r * TS * 0.45, 0, 0, 6.283); ctx.fill(); };
   // wall torches
@@ -209,7 +214,7 @@ function render() {
       shadow(a.x, a.y, a.r);
       let ax = 0, ay = 0; if (a.lunge > 0) { const d = dist(a.x, a.y, a.lx, a.ly) || 1, k = Math.sin(a.lunge / 0.2 * 3.14) * 0.22; ax = (a.lx - a.x) / d * k; ay = (a.ly - a.y) / d * k; }
       if (a.inv) ctx.globalAlpha = a.life < 2 ? 0.4 + Math.sin(G.time * 14) * 0.2 : 0.75;
-      { const Q = poseAlly(a); drawSprX(artImg(a.kind, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
+      { const Q = poseAlly(a); drawSprX(artFor(D, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
       ctx.globalAlpha = 1;
       if (a.magma) { ctx.strokeStyle = hexA(ELCOL.fire, 0.3 + Math.sin(G.time * 8) * 0.1); ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), 1.7 * TS, 0, 6.283); ctx.stroke(); }
       if (!a.inv && a.hp < a.maxHp) { const bw = TS * 0.8, bx = sx(a.x) - bw / 2, ty = sy(a.y) - TS * D.scale * 0.72; ctx.fillStyle = '#000000aa'; ctx.fillRect(bx - 1, ty - DPR * 5, bw + 2, DPR * 4); ctx.fillStyle = '#5fd0b8'; ctx.fillRect(bx, ty - DPR * 4, bw * clamp(a.hp / a.maxHp, 0, 1), DPR * 2); }
@@ -233,11 +238,11 @@ function render() {
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
     const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const img = hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1);
-    { const Q = poseEnemy(e, still), wh = e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0; drawSprX(artImg(e.key, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
+    { const Q = poseEnemy(e, still), wh = e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0; drawSprX(artFor(e.d, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
     if (e.freezeT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.4)'; ctx.fillRect(sx(e.x) - TS * sc * 0.4, sy(e.y) - TS * sc * 0.7, TS * sc * 0.8, TS * sc * 0.9); }
     if (e.shieldT > 0) { ctx.strokeStyle = 'rgba(241,234,216,0.85)'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y) - TS * 0.2 * sc, (e.r + 0.3) * TS, 0, 6.283); ctx.stroke(); }
     // status pips + hp bar
-    const top = sy(e.y) - TS * sc * 0.72;
+    const ah = artHead(e.d), top = sy(e.y) - TS * sc * (ah === null ? 0.72 : ah + 0.14);
     if (!e.boss && (e.hp < e.maxHp || e.elite)) {
       const bw = TS * (e.elite ? 1.1 : 0.8), bx = sx(e.x) - bw / 2;
       ctx.fillStyle = '#000000aa'; ctx.fillRect(bx - 1, top - DPR * 5, bw + 2, DPR * 4);
@@ -308,7 +313,7 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   const moving = Math.hypot(input.mx, input.my) > 0.15;
   const lift = (pl.hop || 0) + (moving ? Math.abs(Math.sin(pl.step * 2.2)) * 0.05 : 0);
   let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
-  { const Q = posePlayer(pl, moving); drawSprX(artImg('hero_' + P.origin, Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
+  { const Q = posePlayer(pl, moving); drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
   const oh = P.equip.offhand;
   if (oh && !pl.whirl) { const os = Math.round(TS * 0.44), img = hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
   const sets = G.st && G.st.sets; if (sets) for (const k in sets) if (sets[k] >= 3) { ctx.strokeStyle = 'rgba(63,208,112,' + (0.35 + Math.sin(G.time * 3) * 0.15).toFixed(2) + ')'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.ellipse(sx(pl.x), sy(pl.y) + TS * 0.06, TS * 0.42, TS * 0.2, 0, 0, 6.283); ctx.stroke(); break; }

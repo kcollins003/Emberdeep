@@ -333,7 +333,7 @@ ORIGINS.conjurer = { name: 'Gravecaller', blurb: 'Lets the dead do the dying. Ev
 const ALLY = {
   skel: { spr: 'skel', pal: { w: '#9fe0d0' }, r: 0.3, spd: 4.3, aps: 1, scale: 1 },
   wolf: { spr: 'hound', pal: { h: '#8fd8f0' }, r: 0.28, spd: 5.6, aps: 1.7, scale: 0.95 },
-  golem: { spr: 'ogre', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
+  golem: { spr: 'ogre', art: 'golem', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
 };
 MON.priest = { name: 'Grave Priest', spr: 'mage', pal: { p: '#c9c2a0', s: '#e0b23c', y: '#8fdc4a' }, hp: 0.9, dmg: 0.7, spd: 2.3, ai: 'healer', el: 'phys', r: 0.32, pcol: '#c9f0a0', xp: 1.5 };
 MON.lurker = { name: 'Tunnel Lurker', spr: 'spider', pal: { b: '#7a2a2a' }, hp: 1.3, dmg: 1.5, spd: 3.6, ai: 'melee', lurk: 1, el: 'pois', r: 0.32, xp: 1.3 };
@@ -381,7 +381,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.3';
+const VERSION = '2.4';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],

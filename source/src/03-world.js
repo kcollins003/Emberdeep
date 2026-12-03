@@ -437,7 +437,7 @@ function killEnemy(e, o) {
   storyKill(e);
   P.kills++; if (st.tal.bloodlust && !pl.dead) pl.hp = Math.min(st.maxHp, pl.hp + st.maxHp * 0.03);
   parts(e.x, e.y, e.boss ? 60 : 10, e.elite ? RAR[e.elite].col : '#8a1f1a', e.boss ? 8 : 4);
-  G.fx.push({ k: 'die', x: e.x, y: e.y, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 1.1 : 0.5 }); flairDeath(e);
+  G.fx.push({ k: 'die', x: e.x, y: e.y, d: e.d, spr: e.d.spr, pal: e.d.pal, sc: e.scale, face: e.face, t: 0, dur: e.boss ? 1.1 : 0.5 }); flairDeath(e);
   if (e.boss) hitStop(0.3); else if (e.mini) hitStop(0.2); else if (e.elite) hitStop(0.09);
   sfx('kill');
   const LL = f + 3 * (G.dread || 0);

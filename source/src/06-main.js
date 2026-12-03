@@ -19,6 +19,7 @@ function boot(hot) {
   cv = $('cv'); ctx = cv.getContext('2d');
   resize(); window.addEventListener('resize', resize);
   loadSettings();
+  try { artLoad(ART_SRC); } catch (e) { /* the pixel sprites remain */ }
   if (logOn()) logStart();
   let d = loadLocal();
   if (hot && hot.save) { try { const h = JSON.parse(hot.save); if (!d || (h.t || 0) > (d.t || 0)) d = h; } catch (e) { /* ignore */ } }
