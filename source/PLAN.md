@@ -13,7 +13,8 @@ Read this first in any new Claude session. It replaces re-deriving context. Upda
 - 2026-12-03: 2.8.1 live (artifact and web). Plan approved. Kevin said "Go" for Stage 0 and Stage 1 and asked for the work to happen in a new chat.
 - Stage 0 (pilot): NOT STARTED. No pilot images generated yet.
 - Stage 1 (2.9 Frame): NOT STARTED.
-- Open with Kevin: (1) whether his warrior save survived re-adding the home-screen app (iOS wipes a removed web app's storage; web app saves are local only, the artifact version has cloud save; "Load a save" takes a save code). (2) Nightly image batches by scheduled task: he has not answered yes or no. Do not set one up without a yes.
+- Kevin confirmed his warrior save survived the re-install. Nothing to recover.
+- Nightly image batches: Kevin said YES (2026-12-03). Set up the scheduled task only after the pilot, once Kevin has picked path A, B or C and the generate-save-slice routine has worked end to end by hand. It must run silently, save every image to `/Users/kevin/Emberdeep Art`, stop at the daily image limit, and report what it made. Tell Kevin what approval setting the task got.
 
 ## Workspace setup (new session)
 
