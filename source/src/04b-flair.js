@@ -524,3 +524,31 @@ function flairTorch(X, Y, u, t) {
     ctx.fillStyle = L[0]; ctx.beginPath(); ctx.moveTo(X - w, Y); ctx.quadraticCurveTo(X - w * 1.3, Y - h * 0.45, X + tip, Y - h); ctx.quadraticCurveTo(X + w * 1.3, Y - h * 0.45, X + w, Y); ctx.closePath(); ctx.fill();
   }
 }
+
+/* ---- the hero as they stand right now: painted body tinted by helm, chest and boots, with the real weapon, off-hand and amulet ---- */
+const dollCache = {};
+function heroDollURL() {
+  if (!P) return null;
+  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + E[sl].ilvl : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + (ART['hero_' + P.origin] && ART['hero_' + P.origin].ok ? 1 : 0);
+  if (dollCache[sig]) return dollCache[sig];
+  const Z = 264, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d');
+  const best = Math.max(0, ...SLOTS.map(sl => E[sl] ? E[sl].rar : 0)), glow = best >= 3 ? RAR[best].col : '#e2622b';
+  let g = x.createRadialGradient(Z / 2, Z * 0.62, 0, Z / 2, Z * 0.62, Z * 0.6); g.addColorStop(0, hexA(glow, best >= 3 ? 0.42 : 0.2)); g.addColorStop(1, hexA(glow, 0)); x.fillStyle = g; x.fillRect(0, 0, Z, Z);
+  x.fillStyle = 'rgba(0,0,0,0.45)'; x.beginPath(); x.ellipse(Z / 2, Z * 0.93, Z * 0.26, Z * 0.045, 0, 0, 6.283); x.fill();
+  const body = heroArt(0), icon = it => { if (!it) return null; const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return pic('i_' + ic) || hd(ic, { g: RAR[it.rar].col }); };
+  const rim = (img, dx, dy, w, col) => { if (col) { x.shadowColor = col; x.shadowBlur = 14; } x.drawImage(img, dx, dy, w, w); x.shadowBlur = 0; };
+  if (body) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(body, Z * 0.06, Z * 0.06, Z * 0.88, Z * 0.88); }
+  else { x.imageSmoothingEnabled = false; x.drawImage(hd('hero', heroPal()), Z * 0.2, Z * 0.26, Z * 0.6, Z * 0.6); }
+  x.imageSmoothingEnabled = !!body;
+  const am = icon(E.amulet); if (am) rim(am, Z * 0.44, Z * 0.3, Z * 0.15, E.amulet.rar >= 2 ? RAR[E.amulet.rar].col : null);
+  const oh = icon(E.offhand); if (oh) rim(oh, Z * 0.14, Z * 0.44, Z * 0.36, E.offhand.rar >= 2 ? RAR[E.offhand.rar].col : null);
+  const w = icon(E.weapon); if (w) { const size = Z * 0.5; x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
+  for (const [sl, px, py] of [['ring1', 0.72, 0.6], ['ring2', 0.3, 0.62]]) if (E[sl]) { x.fillStyle = RAR[E[sl].rar].col; x.shadowColor = RAR[E[sl].rar].col; x.shadowBlur = 8; x.beginPath(); x.arc(Z * px, Z * py, Z * 0.014, 0, 6.283); x.fill(); x.shadowBlur = 0; }
+  const keys = Object.keys(dollCache); if (keys.length > 12) delete dollCache[keys[0]];
+  try { return dollCache[sig] = c.toDataURL(); } catch (e) { return null; }
+}
+function heroDollHTML(big) {
+  const u = heroDollURL(); if (!u) return '';
+  const E = P.equip, worn = SLOTS.filter(sl => E[sl]).length;
+  return `<div class="doll${big ? ' big' : ''}"><img src="${u}" alt="Your ${ORIGINS[P.origin].name} in the gear they are wearing"><div><b>${ORIGINS[P.origin].name}</b><small>Level ${P.level}</small><small>${worn} of ${SLOTS.length} slots filled</small></div></div>`;
+}

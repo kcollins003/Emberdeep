@@ -227,7 +227,7 @@ const TABS = {
     if (F === 'all') for (let i = P.inv.length; i < Math.max(20, Math.ceil(P.inv.length / 5) * 5); i++) cells.push('<div class="cell"></div>');
     const chip = (k, nm, c) => `<button type="button" data-act="bagf" data-k="${k}" class="${F === k ? 'on' : ''}">${nm}${c ? ' <b>' + c + '</b>' : ''}</button>`;
     const camp = G.mode === 'camp', lessGold = P.inv.reduce((a, it) => a + (isLesser(it, vs.get(it.id)) ? itemValue(it) : 0), 0);
-    return `<h3>Worn</h3><div class="grid">${SLOTS.map(s => cellHTML(P.equip[s], { ghost: SLOTNAME[s] })).join('')}</div>
+    return heroDollHTML(true) + `<h3>Worn</h3><div class="grid">${SLOTS.map(s => cellHTML(P.equip[s], { ghost: SLOTNAME[s] })).join('')}</div>
     ${powerHTML(G.st)}
     <div class="row sp"><h3>Bag <small>${P.inv.length}/${INV_MAX}</small></h3><button type="button" class="btn" data-act="sort">Sort: ${(SORTS.find(x => x[0] === (S.sort || 'best')) || SORTS[0])[1]}</button></div>
     <p class="bagsum"><span class="${n.up ? 'u' : ''}">▲ ${n.up} upgrade${n.up === 1 ? '' : 's'}</span><span class="${n.swap ? 's' : ''}">◆ ${n.swap} possible swap${n.swap === 1 ? '' : 's'}</span><span>${n.less} lesser</span></p>
@@ -246,7 +246,7 @@ const TABS = {
     const st = G.st, a = (k, nm, d) => `<div>${nm}<small>${d}</small></div><b>${st[k]}</b><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="1" ${P.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="5" ${P.pts < 5 ? 'disabled' : ''}>+5</button>`;
     const kv = rows => `<div class="kv two">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>`;
     const pc = v => Math.round(v) + '%';
-    return boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
+    return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
     <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points</span></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>

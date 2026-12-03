@@ -375,6 +375,14 @@ body.art .cell img { width: 78%; height: 78%; }
 .boonrow { margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { .boon { animation: none; } }
 
+/* ---- 2.7: the hero in what they are wearing ---- */
+.doll { display: flex; align-items: center; gap: 12px; margin: 2px 0 12px; padding: 8px; border: 1px solid var(--edge); background: radial-gradient(ellipse at 22% 60%, #2a1a12 0%, #17110e 70%); }
+.doll img { width: 104px; height: 104px; flex: none; image-rendering: auto; }
+.doll.big img { width: 148px; height: 148px; }
+.doll b { display: block; font-size: 18px; color: #f1ead8; }
+.doll small { display: block; color: var(--dim); font-size: 13px; margin-top: 3px; }
+body:not(.art) .doll img { image-rendering: pixelated; }
+
 </style>
 </head>
 <body>
@@ -816,7 +824,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.6';
+const VERSION = '2.7';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -4408,6 +4416,34 @@ function flairTorch(X, Y, u, t) {
   }
 }
 
+/* ---- the hero as they stand right now: painted body tinted by helm, chest and boots, with the real weapon, off-hand and amulet ---- */
+const dollCache = {};
+function heroDollURL() {
+  if (!P) return null;
+  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + E[sl].ilvl : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + (ART['hero_' + P.origin] && ART['hero_' + P.origin].ok ? 1 : 0);
+  if (dollCache[sig]) return dollCache[sig];
+  const Z = 264, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d');
+  const best = Math.max(0, ...SLOTS.map(sl => E[sl] ? E[sl].rar : 0)), glow = best >= 3 ? RAR[best].col : '#e2622b';
+  let g = x.createRadialGradient(Z / 2, Z * 0.62, 0, Z / 2, Z * 0.62, Z * 0.6); g.addColorStop(0, hexA(glow, best >= 3 ? 0.42 : 0.2)); g.addColorStop(1, hexA(glow, 0)); x.fillStyle = g; x.fillRect(0, 0, Z, Z);
+  x.fillStyle = 'rgba(0,0,0,0.45)'; x.beginPath(); x.ellipse(Z / 2, Z * 0.93, Z * 0.26, Z * 0.045, 0, 0, 6.283); x.fill();
+  const body = heroArt(0), icon = it => { if (!it) return null; const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return pic('i_' + ic) || hd(ic, { g: RAR[it.rar].col }); };
+  const rim = (img, dx, dy, w, col) => { if (col) { x.shadowColor = col; x.shadowBlur = 14; } x.drawImage(img, dx, dy, w, w); x.shadowBlur = 0; };
+  if (body) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(body, Z * 0.06, Z * 0.06, Z * 0.88, Z * 0.88); }
+  else { x.imageSmoothingEnabled = false; x.drawImage(hd('hero', heroPal()), Z * 0.2, Z * 0.26, Z * 0.6, Z * 0.6); }
+  x.imageSmoothingEnabled = !!body;
+  const am = icon(E.amulet); if (am) rim(am, Z * 0.44, Z * 0.3, Z * 0.15, E.amulet.rar >= 2 ? RAR[E.amulet.rar].col : null);
+  const oh = icon(E.offhand); if (oh) rim(oh, Z * 0.14, Z * 0.44, Z * 0.36, E.offhand.rar >= 2 ? RAR[E.offhand.rar].col : null);
+  const w = icon(E.weapon); if (w) { const size = Z * 0.5; x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
+  for (const [sl, px, py] of [['ring1', 0.72, 0.6], ['ring2', 0.3, 0.62]]) if (E[sl]) { x.fillStyle = RAR[E[sl].rar].col; x.shadowColor = RAR[E[sl].rar].col; x.shadowBlur = 8; x.beginPath(); x.arc(Z * px, Z * py, Z * 0.014, 0, 6.283); x.fill(); x.shadowBlur = 0; }
+  const keys = Object.keys(dollCache); if (keys.length > 12) delete dollCache[keys[0]];
+  try { return dollCache[sig] = c.toDataURL(); } catch (e) { return null; }
+}
+function heroDollHTML(big) {
+  const u = heroDollURL(); if (!u) return '';
+  const E = P.equip, worn = SLOTS.filter(sl => E[sl]).length;
+  return `<div class="doll${big ? ' big' : ''}"><img src="${u}" alt="Your ${ORIGINS[P.origin].name} in the gear they are wearing"><div><b>${ORIGINS[P.origin].name}</b><small>Level ${P.level}</small><small>${worn} of ${SLOTS.length} slots filled</small></div></div>`;
+}
+
 /* ============ UI ============ */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -4637,7 +4673,7 @@ const TABS = {
     if (F === 'all') for (let i = P.inv.length; i < Math.max(20, Math.ceil(P.inv.length / 5) * 5); i++) cells.push('<div class="cell"></div>');
     const chip = (k, nm, c) => `<button type="button" data-act="bagf" data-k="${k}" class="${F === k ? 'on' : ''}">${nm}${c ? ' <b>' + c + '</b>' : ''}</button>`;
     const camp = G.mode === 'camp', lessGold = P.inv.reduce((a, it) => a + (isLesser(it, vs.get(it.id)) ? itemValue(it) : 0), 0);
-    return `<h3>Worn</h3><div class="grid">${SLOTS.map(s => cellHTML(P.equip[s], { ghost: SLOTNAME[s] })).join('')}</div>
+    return heroDollHTML(true) + `<h3>Worn</h3><div class="grid">${SLOTS.map(s => cellHTML(P.equip[s], { ghost: SLOTNAME[s] })).join('')}</div>
     ${powerHTML(G.st)}
     <div class="row sp"><h3>Bag <small>${P.inv.length}/${INV_MAX}</small></h3><button type="button" class="btn" data-act="sort">Sort: ${(SORTS.find(x => x[0] === (S.sort || 'best')) || SORTS[0])[1]}</button></div>
     <p class="bagsum"><span class="${n.up ? 'u' : ''}">▲ ${n.up} upgrade${n.up === 1 ? '' : 's'}</span><span class="${n.swap ? 's' : ''}">◆ ${n.swap} possible swap${n.swap === 1 ? '' : 's'}</span><span>${n.less} lesser</span></p>
@@ -4656,7 +4692,7 @@ const TABS = {
     const st = G.st, a = (k, nm, d) => `<div>${nm}<small>${d}</small></div><b>${st[k]}</b><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="1" ${P.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="5" ${P.pts < 5 ? 'disabled' : ''}>+5</button>`;
     const kv = rows => `<div class="kv two">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>`;
     const pc = v => Math.round(v) + '%';
-    return boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
+    return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
     <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points</span></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
