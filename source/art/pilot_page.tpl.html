@@ -35,6 +35,7 @@ td.w { color: #ffb060; } td.b { color: #ff5a4a; font-weight: 700; }
   <button id="bMotion" type="button" class="on">Code motion: on</button>
   <button id="bSpeed" type="button">Speed: full</button>
   <button id="bStill" type="button">Walk across: on</button>
+  <button id="bBlend" type="button" class="on">Blend frames: on</button>
 </div>
 <div class="row" id="gearRow" hidden><button id="bGear" type="button"></button><button id="bCut" type="button"></button></div>
 <p id="note"></p>
@@ -52,7 +53,7 @@ td.w { color: #ffb060; } td.b { color: #ff5a4a; font-weight: 700; }
 /*__DATA__*/
 const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
 const TS = 84;                      // device pixels per floor tile: 42 CSS px at 2x, the 2.9 view on a phone
-let painted = true, cur = 0, act = '', motion = true, slow = 1, across = true, gear = 0, t0 = performance.now();
+let painted = true, blend = true, cur = 0, act = '', motion = true, slow = 1, across = true, gear = 0, t0 = performance.now();
 const GEARS = [['Standard everything', [1, 1, 1, 1]], ['Light everything', [0, 0, 0, 0]], ['Heavy everything', [2, 2, 2, 2]], ['Heavy helm, light body', [2, 0, 0, 0]], ['Heavy chest, light rest', [0, 2, 0, 0]], ['Heavy gloves and boots, standard body', [1, 1, 2, 2]], ['Light helm, heavy body', [0, 2, 2, 2]], ['Standard helm, heavy chest, light legs', [1, 2, 1, 0]]];
 function load(src) { return new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = src; }); }
 function cut(im, cell, cols, rows) { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const k = document.createElement('canvas'); k.width = k.height = cell; k.getContext('2d').drawImage(im, c * cell, r * cell, cell, cell, 0, 0, cell, cell); out.push(k); } return out; }
@@ -126,7 +127,7 @@ async function boot() {
   $('subs').innerHTML = SUB.map((S, i) => `<button type="button" data-i="${i}">${S.label}</button>`).join('');
   $('subs').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
   $('acts').onclick = e => { const b = e.target.closest('button'); if (b) { act = b.dataset.a; t0 = performance.now(); ui(); } };
-  $('bMotion').onclick = () => { motion = !motion; ui(); }; $('bSpeed').onclick = () => { slow = slow === 1 ? 0.5 : slow === 0.5 ? 0.25 : 1; ui(); }; $('bStill').onclick = () => { across = !across; ui(); };
+  $('bMotion').onclick = () => { motion = !motion; ui(); }; $('bSpeed').onclick = () => { slow = slow === 1 ? 0.5 : slow === 0.5 ? 0.25 : 1; ui(); }; $('bStill').onclick = () => { across = !across; ui(); }; $('bBlend').onclick = () => { blend = !blend; ui(); };
   $('bGear').onclick = () => { gear = (gear + 1) % GEARS.length; ui(); }; $('bCut').onclick = () => { painted = !painted; ui(); };
   pick(0); requestAnimationFrame(draw);
 }
@@ -137,7 +138,7 @@ function ui() {
   $('acts').innerHTML = Object.keys(S.acts).map(a => `<button type="button" data-a="${a}" class="${a === act ? 'on' : ''}">${a}</button>`).join('');
   $('bMotion').textContent = 'Code motion: ' + (motion ? 'on' : 'off'); $('bMotion').classList.toggle('on', motion);
   $('bSpeed').textContent = 'Speed: ' + (slow === 1 ? 'full' : slow === 0.5 ? 'half' : 'quarter');
-  $('bStill').textContent = 'Walk across: ' + (across ? 'on' : 'off'); $('bStill').classList.toggle('on', across);
+  $('bStill').textContent = 'Walk across: ' + (across ? 'on' : 'off'); $('bStill').classList.toggle('on', across); $('bBlend').textContent = 'Blend frames: ' + (blend ? 'on' : 'off'); $('bBlend').classList.toggle('on', blend);
   $('gearRow').hidden = !S.hero; $('bGear').textContent = 'Gear: ' + GEARS[gear][0] + ' (tap to change)'; $('bCut').textContent = 'Joins: ' + (painted ? 'new, cut from each frame' : 'old, fixed lines'); $('bCut').classList.toggle('on', painted);
   $('note').textContent = S.hero ? (S.lightF || S.heavyF ? 'Mixed gear is built by the game’s own region masks from three sheets painted in the same poses. Watch the joins at the neck, wrists and waist while he runs.' : 'Only the standard tier has been painted so far.') : S.id === 'goblin_strip' ? 'Same goblin, but the walk was painted as its own image of 4 frames. Compare its Walk with the Walk in the sheet of 16.' : '';
   const M = S.hero && GEARS[gear][1].some(v => v !== 1) ? null : S.sheet, cls = (v, a, b) => Math.abs(v) > b ? 'b' : Math.abs(v) > a ? 'w' : '';
@@ -161,7 +162,7 @@ function draw(now) {
   const A = S.acts[act], moving = /Walk|Run/.test(act), fy = H * (big ? 0.84 : 0.7), span = big ? TS * 0.35 : W / 4 - TS * 0.7;
   const spd = (S.hero ? 4.6 : big ? 2.3 : 3) * TS / 1000, period = span * 4 / spd, ph = (t % period) / period, tri = ph < 0.5 ? ph * 4 - 1 : 3 - ph * 4, dir = ph < 0.5 ? 1 : -1;
   const off = moving && across ? tri * span : 0, flip = moving && across ? dir < 0 : false;
-  const [fi, fk, loop] = frameAt(A[0], A[1], t), fidx = A[0][fi];
+  const [fi, fk, loop] = frameAt(A[0], A[1], t), fidx = A[0][fi], dms = Array.isArray(A[1]) ? A[1] : A[0].map(() => A[1]), mir = f => !!(A[2] && A[2].flip && A[2].flip.includes(f));
   // ---- left: today. Four poses (ready, stride, wind-up, strike) and the code that moves them
   { const Q = { sx: 1, sy: 1, r: 0, lift: 0, refcell: S.oldF[0].width, art: S.hero ? 1.98 : 1.7 }; let pose = 0, x = W / 4 + off, lx = 0;
     Q.sy = 1 + Math.sin(T * 2.6) * 0.03; Q.sx = 1 - Math.sin(T * 2.6) * 0.02;
@@ -175,14 +176,24 @@ function draw(now) {
     Q.refcell = S.oldF[0].width; Q.art = S.hero ? 1.98 : 1.7;
     if (motion) {
       if (act === 'Idle') { Q.sy = 1 + Math.sin(T * 2.6) * 0.018; Q.sx = 1 - Math.sin(T * 2.6) * 0.012; }
-      if (moving) { const n = A[0].length, k = (fi + fk) / n; Q.lift = Math.abs(Math.sin(k * 6.283)) * 0.035; Q.r = (flip ? -1 : 1) * 0.03; }
+      if (moving) { const n = A[0].length, k = (fi + fk) / n; Q.lift = Math.abs(Math.sin(k * 6.283)) * (big ? 0.02 : 0.035); Q.r = (flip ? -1 : 1) * (big ? 0.015 + Math.sin(k * 12.566) * 0.012 : 0.03); if (big) { Q.sy = 1 - Math.max(0, Math.cos(k * 12.566)) * 0.018; } }
       if (/Attack|Strike/.test(act)) { const n = A[0].length; if (fi >= n - 2) { lx = (fi === n - 2 ? fk : 1 - fk * 0.8) * 0.22 * TS; Q.sx = 1 + (fi === n - 2 ? 0.05 : 0); } else Q.r = -0.05 * (fi + fk); }
       if (act === 'Hit') { lx = -Math.sin(fk * 3.14) * 0.12 * TS; }
+      if (act === 'Death') { // knocked back, a short drop, then the body settles: the code carries it between the painted poses
+        const n = A[0].length, back = [0, 0.06, 0.16, 0.24, 0.24], e = fk * fk * (3 - 2 * fk), k0 = back[Math.min(fi, 4)], k1 = back[Math.min(fi + 1, 4)]; lx = -(k0 + (k1 - k0) * e) * TS * S.scale;
+        if (fi === n - 2) { Q.lift = Math.sin(fk * 3.14) * 0.05; Q.r = -0.1 * e; }
+        if (fi === n - 3) Q.r = -0.07 * e;
+        if (fi === n - 1) { const ms = fk * dms[fi]; if (ms < 220) { const b = Math.sin(ms / 220 * 3.14); Q.sy = 1 - 0.1 * b; Q.sx = 1 + 0.06 * b; } }
+      }
     }
     let fr = S.frames; if (S.hero) fr = dress(S, GEARS[gear][1]);
-    const dead = act === 'Death' && fi === A[0].length - 1; if (dead) Q.a = 1 - Math.max(0, fk - 0.6) / 0.4 * 0.6;
-    shadow(x, fy + TS * 0.02, 0.3 * S.scale * (dead ? 1.5 : 1)); figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy + (S.sheet.cell - S.sheet.foot) * 0, S.scale, flip, Q);
-    if (motion && act === 'Hit' && fk < 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy, S.scale, flip, Q); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    const dead = act === 'Death' && fi === A[0].length - 1, fade = dead ? 1 - Math.max(0, fk - 0.7) / 0.3 * 0.7 : 1;
+    // the next pose fades in over the last part of this one, so the eye is led across the change instead of jumped
+    const last = fi === A[0].length - 1, hasNext = blend && A[0].length > 1 && !(act === 'Death' && last), win = Math.min(95, dms[fi] * 0.55), kb = hasNext ? Math.max(0, (fk * dms[fi] - (dms[fi] - win)) / win) : 0, ks = kb * kb * (3 - 2 * kb), nidx = A[0][(fi + 1) % A[0].length];
+    shadow(x + lx, fy + TS * 0.02, 0.3 * S.scale * (act === 'Death' ? 1 + Math.min(1, (fi + fk) / 2.5) * 0.6 : 1));
+    Q.a = fade * (1 - ks * 0.55); figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy, S.scale, flip !== mir(fidx), Q);
+    if (ks > 0) { Q.a = ks; figure(fr[nidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy, S.scale, flip !== mir(nidx), Q); } Q.a = fade;
+    if (motion && act === 'Hit' && fk < 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy, S.scale, flip !== mir(fidx), Q); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   }
   ctx.font = '700 22px "PT Sans", sans-serif'; ctx.fillStyle = 'rgba(232,220,192,0.75)'; ctx.textAlign = 'right'; ctx.fillText(act + ' ' + (fi + 1) + '/' + A[0].length, W - 14, 30);
   requestAnimationFrame(draw);

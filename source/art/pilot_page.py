@@ -9,10 +9,10 @@ have = lambda n: os.path.exists(f'{P}/{n}.json')
 SUB = []
 # frame lists are indexes into the sheet, row by row; ms is how long each frame shows
 if have('goblin_sheet'): SUB.append({'id': 'goblin_sheet', 'label': 'Goblin · one sheet of 16', 'scale': 1, 'old': uri(f'{O}/goblin.webp'), 'sheet': meta('goblin_sheet'),
-    'acts': {'Idle': [[0, 1], 520], 'Walk': [[4, 5, 6, 7], 120], 'Attack': [[8, 9, 10, 11], [150, 70, 120, 170]], 'Shout': [[2, 3], 260], 'Hit': [[12], 260], 'Death': [[13, 14, 15], [170, 170, 1100]]}})
+    'acts': {'Idle': [[0, 1], 520], 'Walk': [[4, 5, 6, 7], 120], 'Attack': [[8, 9, 10, 11], [150, 70, 120, 170]], 'Shout': [[2, 3], 260], 'Hit': [[12], 260], 'Death': [[12, 13, 14, 15], [110, 150, 190, 1500], {'flip': [15]}]}})
 if have('goblin_strip'): SUB.append({'id': 'goblin_strip', 'label': 'Goblin · walk as its own strip of 4', 'scale': 1, 'old': uri(f'{O}/goblin.webp'), 'sheet': meta('goblin_strip'), 'acts': {'Walk': [[0, 1, 2, 3], 120]}})
 if have('boneking_a'): SUB.append({'id': 'boneking_a', 'label': 'Bone King · first 16 of 32', 'scale': 2.3, 'old': uri(f'{O}/boneking.webp'), 'sheet': meta('boneking_a'),
-    'acts': {'Idle': [[0, 1, 2, 3], 300], 'Walk': [[4, 5, 6, 7, 8, 9, 10, 11], 110], 'Attack': [[12, 13, 14, 15], [200, 170, 80, 320]]}})
+    'acts': {'Idle': [[0, 1, 2, 3], 300], 'Walk': [[4, 5, 6, 7, 8, 9, 10, 11], 130], 'Attack': [[12, 13, 14, 15], [200, 170, 80, 320]]}})
 if have('warrior_std'):
     w = {'id': 'warrior', 'label': 'Warrior · three armour tiers', 'scale': 1, 'hero': 1, 'old': uri(f'{O}/hero_warrior.webp'), 'sheet': meta('warrior_std'),
         'acts': {'Idle': [[0, 1, 2, 3], 300], 'Run': [[4, 5, 6, 7, 8, 9, 10, 11], 80], 'Strike': [[12, 13, 14, 15], [110, 80, 70, 170]]}}
