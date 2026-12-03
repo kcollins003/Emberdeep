@@ -281,9 +281,13 @@ function playerHit(e, coeff, o) {
   if (tl.retaliate && pl.retT > 0) m *= 1.2;
   if (st.pw.lg_hunt && (e.elite || e.boss)) m *= 1 + (15 + st.pw.lg_hunt * 1.5) / 100;
   if (e.sleep) m *= 2;
+  if (st.pw.bloodprice && o.school && !o.minion) m *= 1.25;
+  if (st.pw.overseer && !o.minion) m *= 0.5;
+  const sb = buffOn('souls'); if (sb) m *= 1 + sb.v;
+  const first = st.pw.assassin && !o.minion && !o.noProc && !o.dot && e.hp >= e.maxHp; if (first) m *= 2;
   if (G.omen && G.omen.id === 'chain') m *= 1 + 0.12 * G.omen.n;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
-  const crit = bs || chance(st.crit / 100); if (crit) m *= st.critMult;
+  const crit = bs || first || chance(st.crit / 100); if (crit) m *= st.critMult;
   for (const k in d) d[k] *= m;
   o.crit = crit;
   return damageEnemy(e, d, o);
@@ -298,6 +302,9 @@ function damageEnemy(e, d, o) {
   for (const k of ELEMS) { const v = (d[k] || 0) * (1 - (e.res[k] || 0)); if (v > tv) { tv = v; top = k; } tot += v; }
   if (e.shockT > 0) tot *= 1.25;
   if (e.freezeT > 0) tot *= 1.1;
+  if (st.pw.icebound && e.freezeT > 0 && !o.dot && !o.thorn && ((d.fire || 0) + (d.light || 0)) > 0) { tot *= 2.5; e.freezeT = 0; num(e.x, e.y - e.r - 0.4, 'Shatter', '#bfe8ff', true); ring(e.x, e.y, 1.2, ELCOL.cold, 0.3); burst('shard', e.x, e.y, 10, ['#bfe8ff', '#ffffff'], 5); sfx('ice'); }
+  if (st.pw.deathmark && !o.minion && !o.thorn && !o.dot) { if (pl.markArmed) { pl.markArmed = false; e.markT = G.time + 6; num(e.x, e.y - e.r - 0.4, 'Marked', '#ff5a4a'); } }
+  if (e.markT > G.time) tot *= 1.5;
   tot = Math.max(1, tot);
   e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
@@ -317,6 +324,7 @@ function damageEnemy(e, d, o) {
     if (st.loh) heal(st.loh);
     if (buffOn('tempest') && !o.noProc) { let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || t === e) continue; const d2 = dist(e.x, e.y, t.x, t.y); if (d2 < bd) { bd = d2; nb = t; } } if (nb) { G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [nb.x, nb.y]], t: 0, dur: 0.2, col: ELCOL.light }); playerHit(nb, 0.5, { school: 'finesse', conv: 'light', noProc: 1 }); } }
     pl.hits++;
+    if (st.pw.spellblade) for (const id in pl.cds) if (pl.cds[id] > 0) pl.cds[id] = Math.max(0, pl.cds[id] - 0.5);
     if (st.pw.ember && pl.hits % 4 === 0) { ring(e.x, e.y, 1.9, ELCOL.fire); sfx('boom'); aoe(e.x, e.y, 1.9, t => playerHit(t, 1.5, { conv: 'fire', noProc: 1 })); }
   }
   if (o.crit && st.pw.skull) e.stunT = Math.max(e.stunT, 1.5 * cc);
@@ -460,6 +468,11 @@ function killEnemy(e, o) {
   if (e.d.split && !e.minion) for (let i = 0; i < 2; i++) { const q = freeSpotNear(e.x, e.y, 0.3, 0.9), c = spawnEnemy(e.d.split, q[0], q[1], f, 0); c.aggro = true; c.maxHp *= 0.6; c.hp = c.maxHp; }
   if (o.minion && rank('reap')) { pl.mp = Math.min(st.maxMp, pl.mp + rank('reap') * 2); heal(st.maxHp * rank('reap') * 0.005); }
   if (st.pw.set_night) pl.cds.dash = 0;
+  if (st.pw.reaper && o.sk === 'cleave' && !pl.dead) pl.reap = 1;
+  if (st.pw.frenzy) for (const b of ['flurry', 'rush', 'tempest']) { const B = buffOn(b); if (B) { B.t = Math.min(15, B.t + 1); B.max = Math.max(B.max, B.t); } }
+  if (e.markT > G.time && st.pw.deathmark) { let nb = null, bd = 6; for (const t of G.ens) { if (t.dead || t === e) continue; const d2 = dist(e.x, e.y, t.x, t.y); if (d2 < bd) { bd = d2; nb = t; } } if (nb) { nb.markT = G.time + 6; G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [nb.x, nb.y]], t: 0, dur: 0.2, col: '#ff5a4a' }); } }
+  if (st.pw.legion && !e.minion && !e.boss && !e.fixed && chance(0.25) && dist(pl.x, pl.y, e.x, e.y) < 9 && G.allies.filter(a => !a.dead && a.risen).length < 4) { const x = e.x, y = e.y; later(0.35, () => { if (G.mode === 'dungeon' && !G.pl.dead && freeAt(x, y, 0.3) && G.allies.filter(a => !a.dead && a.risen).length < 4) summonAlly('skel', x, y, { coeff: 0.45 + Math.max(1, rank('raise')) * 0.07, hpM: 0.5, life: 15, risen: 1 }); }); }
+  if (st.pw.souls && o.minion && !pl.dead) { pl.souls = Math.min(10, (pl.souls || 0) + 1); fp('zip', e.x, e.y, { col: '#a878e8', dur: 0.3, s: 1.2 }); }
   if (e.freezeT > 0 && rn('nova') === 'shatter') { const x = e.x, y = e.y; later(0.08, () => { ring(x, y, 1.9, ELCOL.cold); sfx('ice'); aoe(x, y, 1.9, t => playerHit(t, 1, { school: 'sorcery', conv: 'cold', noProc: 1 })); }); }
   if (rank('blood')) heal(st.maxHp * rank('blood') / 100);
   if (st.pw.leechking) heal(st.maxHp * 0.02);
@@ -512,7 +525,7 @@ function tryPickup(dt) {
     } else if (d < 0.75 && g.t > 0.4) {
       const it = g.item, scrap = it.rar <= 2 && it.rar <= S.salv && !G.tut;
       const v = scrap && S.keepUp === false ? { k: 'less' } : (g.vd || verdict(it));
-      if (scrap && v.k === 'less') { logEv('scrap'); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
+      if (scrap && v.k === 'less') { logEv('scrap'); codexLearn(it); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
       else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; }
       else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true; if (v.k === 'up' || v.k === 'swap') logChoice('gear worth a look'); if (it.rar >= 3) logEv('leg');
         if (v.k === 'up') { toast('▲ Upgrade: ' + itemName(it), '#8fdc4a', 6500); G.bagUp = (G.bagUp || 0) + 1; }
@@ -548,6 +561,8 @@ function hurtPlayer(amount, el, src, o) {
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg) + (o.raw || 0);
+  if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
+  if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
@@ -591,21 +606,25 @@ function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (
 function rn(id) { const r = P.runes ? P.runes[id] : null; return r !== undefined && r !== null && RUNES[id] && rank(id) >= 3 ? RUNES[id][r][0] : null; }
 function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1) * (G.st.tal.flow ? 0.85 : 1)); }
 function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (id === 'leap' && rn('leap') === 'bound' ? 0.6 : 1); }
+function dropTrap(x, y, r, R) { G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois }); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
 function castSkill(id, free) {
   const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id);
   if (!sk || !r || pl.dead || pl.leap) return false;
+  if (id === 'whirl' && st.pw.cyclone && pl.whirl > 0 && !free) { if (pl.whirlOn > G.time - 0.4) return false; pl.whirl = 0; return true; }
+  const lifeCost = st.pw.bloodprice ? Math.ceil(skillCost(id) * 0.004 * st.maxHp) : 0;
   if (!free) {
     if ((pl.cds[id] || 0) > 0) return false;
-    if (pl.mp < skillCost(id)) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No mana', '#6f9bff'); } return false; }
+    if (lifeCost) { if (pl.hp <= lifeCost + 1) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'Too weak', '#ff5a4a'); } return false; } }
+    else if (pl.mp < skillCost(id)) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No mana', '#6f9bff'); } return false; }
   }
   const S_ = sk.school, R = rn(id), moving = Math.hypot(input.mx, input.my) > 0.3;
-  let ok = true;
+  let ok = true; pl.reap = 0;
   switch (id) {
     case 'cleave': {
       aimDir(3); const rg = Math.max(st.proj ? 1.6 : st.range, 1.6) + 0.5;
       G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.dir, arc: 3.6, r: rg, t: 0, dur: 0.22, col: '#ffd9a0' });
-      meleeArc(rg, 3.6, e => { const d = playerHit(e, 1.8 + r * 0.25, { school: S_, kb: 0.35 }); if (R === 'rend' && !e.dead) { e.bleedD = Math.max(e.bleedD, d * 0.25); e.bleedT = 4; } });
+      meleeArc(rg, 3.6, e => { const d = playerHit(e, 1.8 + r * 0.25, { school: S_, kb: 0.35, sk: 'cleave' }); if (R === 'rend' && !e.dead) { e.bleedD = Math.max(e.bleedD, d * 0.25); e.bleedT = 4; } });
       if (R === 'wave') G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(pl.dir) * 9, vy: Math.sin(pl.dir) * 9, r: 0.45, life: 0.6, own: 'p', col: '#ffd9a0', big: 1, pierce: 1, hit: e => playerHit(e, 1.2, { school: S_ }) });
       sfx('swing'); break;
     }
@@ -626,7 +645,7 @@ function castSkill(id, free) {
         const a = Math.atan2(e.y - pl.y, e.x - pl.x); for (let i = 0; i < 6; i++) moveEnt(e, Math.cos(a) * 0.25, Math.sin(a) * 0.25); e.stunT = Math.max(e.stunT, 0.5);
       }
       break;
-    case 'whirl': pl.whirl = 3; pl.whirlT = 0; pl.whirlR = r; break;
+    case 'whirl': pl.whirl = 3; pl.whirlT = 0; pl.whirlR = r; pl.whirlOn = G.time; break;
     case 'dash': {
       const a = moving ? Math.atan2(input.my, input.mx) : (aimDir(5), pl.dir), hit = new Set(), sx = pl.x, sy = pl.y;
       for (let i = 0; i < 18; i++) {
@@ -636,23 +655,25 @@ function castSkill(id, free) {
       }
       hit.forEach(e => playerHit(e, 1.2 + r * 0.25, { school: S_ })); breakProps((sx + pl.x) / 2, (sy + pl.y) / 2, 2);
       if (R === 'backstab') setBuff('backstab', 3);
+      if (st.pw.recall && !free) { const ex = pl.x, ey = pl.y, cf = 1.2 + r * 0.25, mp = G.map; later(0.9, () => { const q = G.pl; if (!q || q.dead || G.mode !== 'dungeon' || G.map !== mp || q.leap || !freeAt(sx, sy, q.r * 0.8)) return; const fx0 = q.x, fy0 = q.y, L = dist(fx0, fy0, sx, sy), n = Math.max(1, Math.ceil(L / 0.3)), seen = new Set(); for (let i = 0; i <= n; i++) { const x = fx0 + (sx - fx0) * i / n, y = fy0 + (sy - fy0) * i / n; if (i % 3 === 0) G.fx.push({ k: 'ghost', x, y, t: 0, dur: 0.3 }); for (const e of G.ens) if (!e.dead && !seen.has(e) && dist(x, y, e.x, e.y) < 0.9 + e.r) seen.add(e); } q.x = sx; q.y = sy; q.inv = Math.max(q.inv, 0.3); seen.forEach(e => playerHit(e, cf, { school: 'finesse' })); ring(sx, sy, 1, '#cfe8c0', 0.25); sfx('dash'); updateVis(); }); }
       pl.inv = Math.max(pl.inv, 0.35); pl.dir = a; if (Math.cos(a)) pl.face = Math.cos(a) < 0 ? -1 : 1; sfx('dash'); updateVis(); break;
     }
     case 'knives': {
+      if (st.pw.orbit) { setBuff('orbit', 5, 0.6 + r * 0.12); ring(pl.x, pl.y, 1.9, '#cfe8c0', 0.3); sfx('swing'); break; }
       if (R === 'cone') aimDir(8);
       for (let i = 0; i < 12; i++) { const a = R === 'cone' ? pl.dir + (i - 5.5) * 0.07 : i / 12 * 6.283, v = R === 'cone' ? 10 + (i % 3) : 10; G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.16, life: R === 'cone' ? 0.8 : 0.65, own: 'p', col: '#cfe8c0', pierce: R === 'pierce' ? 1 : 0, hit: e => playerHit(e, 0.6 + r * 0.12, { school: S_, addPois: 0.3 }) }); }
       sfx('swing'); break;
     }
     case 'flurry': setBuff('flurry', 5, 0.5 + r * 0.1); if (R === 'rush') setBuff('rush', 5); if (R === 'tempest') setBuff('tempest', 5); ring(pl.x, pl.y, 1.5, '#8fdc4a'); sfx('cry'); break;
     case 'trap': {
-      const mk = (x, y) => G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois });
+      const mk = (x, y) => dropTrap(x, y, r, R);
       mk(pl.x, pl.y);
       if (R === 'cluster') for (let i = 0; i < 2; i++) { const q = freeSpotNear(pl.x, pl.y, 1.6, 2.6); mk(q[0], q[1]); }
       sfx('pick'); break;
     }
     case 'fireball': {
       aimDir(6.5); const k = R === 'volley' ? 0.6 : 1;
-      const boom = (x, y) => { ring(x, y, 1.7, ELCOL.fire); parts(x, y, 12, ELCOL.fire, 5); sfx('boom'); aoe(x, y, 1.7, e => playerHit(e, (2 + r * 0.35) * k, { school: S_, conv: 'fire' })); if (R === 'napalm') pzone(x, y, 1.5, 4, 0.35, S_, 'fire', ELCOL.fire); };
+      const boom = (x, y) => { ring(x, y, 1.7, ELCOL.fire); parts(x, y, 12, ELCOL.fire, 5); sfx('boom'); aoe(x, y, 1.7, e => playerHit(e, (2 + r * 0.35) * k, { school: S_, conv: 'fire' })); if (R === 'napalm') pzone(x, y, 1.5, 4, 0.35, S_, 'fire', ELCOL.fire); if (st.pw.split) { const a0 = rnd(6.28); for (let i = 0; i < 3; i++) { const qx = x + Math.cos(a0 + i * 2.094) * 1.7, qy = y + Math.sin(a0 + i * 2.094) * 1.7; later(0.12 + i * 0.07, () => { if (G.mode !== 'dungeon') return; ring(qx, qy, 1.3, ELCOL.fire, 0.25); burst('ember', qx, qy, 8, ['#ff7a2f', '#ffd23a'], 4); aoe(qx, qy, 1.3, e => playerHit(e, (2 + r * 0.35) * k * 0.5, { school: S_, conv: 'fire', noProc: 1 })); }); } } };
       for (const off of (R === 'volley' ? [-0.22, 0, 0.22] : [0])) { const a = pl.dir + off; G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.24, life: 1.1, own: 'p', col: ELCOL.fire, big: 1, hit: e => boom(e.x, e.y), wall: boom, end: boom }); }
       sfx('cast'); break;
     }
@@ -665,10 +686,12 @@ function castSkill(id, free) {
       let e = nearestEnemy(7, true); if (!e) { ok = false; break; }
       const hit = new Set(), pts = [[pl.x, pl.y]]; let n = 3 + r, j = 0;
       while (e && n-- > 0) {
-        hit.add(e); pts.push([e.x, e.y]); const cx = e.x, cy = e.y;
-        playerHit(e, (1.2 + r * 0.22) * (R === 'overload' ? Math.pow(1.15, j) : 1), { school: S_, conv: 'light' }); j++;
+        const again = hit.has(e); hit.add(e); pts.push([e.x + (again ? rnd(-0.3, 0.3) : 0), e.y + (again ? rnd(-0.3, 0.3) : 0)]); const cx = e.x, cy = e.y, cur = e;
+        playerHit(e, (1.2 + r * 0.22) * (R === 'overload' ? Math.pow(1.15, j) : 1) * (again ? 0.6 : 1), { school: S_, conv: 'light', noProc: again ? 1 : 0 }); j++;
         if (R === 'conduit') pl.mp = Math.min(st.maxMp, pl.mp + 4);
-        let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(cx, cy, t.x, t.y); if (d < bd && los(cx, cy, t.x, t.y)) { bd = d; nb = t; } } e = nb;
+        let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(cx, cy, t.x, t.y); if (d < bd && los(cx, cy, t.x, t.y)) { bd = d; nb = t; } }
+        if (!nb && st.pw.arcloop) { let b2 = 4.5; for (const t of hit) { if (t.dead || t === cur) continue; const d = dist(cx, cy, t.x, t.y); if (d < b2) { b2 = d; nb = t; } } if (!nb && !cur.dead) nb = cur; }
+        e = nb;
       }
       G.fx.push({ k: 'bolt', pts, t: 0, dur: 0.25, col: ELCOL.light }); sfx('zap'); break;
     }
@@ -683,23 +706,30 @@ function castSkill(id, free) {
       if (mine.length >= max) { mine.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp); mine[0].dead = true; parts(mine[0].x, mine[0].y, 6, '#9fe0d0'); }
       const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('skel', q[0], q[1], { coeff: 0.45 + r * 0.07, hpM: 0.5, ranged: R === 'archer', burst: R === 'burst' }); sfx('cast'); break;
     }
-    case 'wolf': for (let i = 0; i < (R === 'pack' ? 3 : 2); i++) { const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('wolf', q[0], q[1], { coeff: 0.4 + r * 0.07, life: 12, inv: true, conv: R === 'frost' ? 'cold' : null }); } sfx('growl'); break;
+    case 'wolf': if (st.pw.alpha) for (const a of G.allies) if (a.kind === 'wolf' && !a.dead) { a.dead = true; parts(a.x, a.y, 6, '#8fd8f0'); }
+      for (let i = 0; i < (R === 'pack' ? 3 : 2); i++) { const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('wolf', q[0], q[1], st.pw.alpha ? { coeff: 0.4 + r * 0.07, hpM: 0.7, conv: R === 'frost' ? 'cold' : null } : { coeff: 0.4 + r * 0.07, life: 12, inv: true, conv: R === 'frost' ? 'cold' : null }); } sfx('growl'); break;
     case 'golem': {
       for (const a of G.allies) if (a.kind === 'golem') a.dead = true;
       const q = freeSpotNear(pl.x, pl.y, 0.9, 1.6); summonAlly('golem', q[0], q[1], { coeff: 1.1 + r * 0.2, hpM: 1.3 + r * 0.2, taunt: true, slam: true, magma: R === 'magma', bulwark: R === 'bulwark' }); G.shake = 0.15; sfx('boom'); break;
     }
     case 'pact': {
       const live = G.allies.filter(a => !a.dead); if (!live.length) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No minions', '#a878e8'); } ok = false; break; }
-      setBuff('pact', 6, 0.4 + r * 0.1); if (R === 'feast') setBuff('feast', 6); sfx('cry');
-      for (const a of live) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.5); ring(a.x, a.y, 0.9, '#a878e8'); if (R === 'nova') { ring(a.x, a.y, 1.8, '#a878e8'); aoe(a.x, a.y, 1.8, e => playerHit(e, allyM(), { school: S_, noProc: 1, minion: 1 })); } }
+      const pd = st.pw.sacrifice ? 12 : 6;
+      setBuff('pact', pd, 0.4 + r * 0.1); if (R === 'feast') setBuff('feast', pd); sfx('cry');
+      if (st.pw.sacrifice) { const v = live.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0], x = v.x, y = v.y; v.burst = false; killAlly(v); ring(x, y, 2.6, '#a878e8', 0.4); fxPush({ k: 'pillar', x, y, col: '#a878e8', dur: 0.6, w: 0.8 }); sfx('boom'); G.shake = Math.max(G.shake, 0.2); aoe(x, y, 2.6, e => playerHit(e, 5 * allyM(), { school: S_, noProc: 1, minion: 1 })); }
+      for (const a of live) { if (a.dead) continue; a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.5); ring(a.x, a.y, 0.9, '#a878e8'); if (R === 'nova') { ring(a.x, a.y, 1.8, '#a878e8'); aoe(a.x, a.y, 1.8, e => playerHit(e, allyM(), { school: S_, noProc: 1, minion: 1 })); } }
       break;
     }
     default: ok = false;
   }
   if (!ok) return false;
   if (!free) {
-    if (!(st.pw.set_archon && chance(0.2))) pl.mp -= skillCost(id);
+    if (!(st.pw.set_archon && chance(0.2))) { if (lifeCost) { pl.hp -= lifeCost; num(pl.x, pl.y - 0.2, '-' + lifeCost, '#c8352f'); } else pl.mp -= skillCost(id); }
+    if (pl.souls > 0) { setBuff('souls', 5, pl.souls * 0.12); num(pl.x, pl.y - 0.7, pl.souls + ' souls', '#a878e8', true); ring(pl.x, pl.y, 1.6, '#a878e8', 0.4); pl.souls = 0; }
+    pl.castN = (pl.castN || 0) + 1;
+    if (st.pw.starfall && pl.castN % 5 === 0) { const t = nearestEnemy(8, true); if (t) { G.zones.push({ k: 'meteor', x: t.x, y: t.y, r: 2.5, t: 0, delay: 1, coeff: 4.5 + Math.max(1, rank('meteor')) * 0.8, conv: 'fire', col: ELCOL.fire }); num(pl.x, pl.y - 0.7, 'Starfall', '#ff7a2f', true); } else pl.castN--; }
     pl.cds[id] = skillCd(id);
+    if (id === 'cleave' && pl.reap) { pl.cds.cleave = 0.15; if (lifeCost) pl.hp = Math.min(st.maxHp, pl.hp + lifeCost); else pl.mp = Math.min(st.maxMp, pl.mp + skillCost(id)); num(pl.x, pl.y - 0.6, 'Reap', '#ffd9a0'); }
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
   pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id); logCast(id);
@@ -722,7 +752,9 @@ function evade() {
   if (ml > 0.2) { dx /= ml; dy /= ml; }
   else { const e = nearestEnemy(4, true); if (e) { const d = dist(pl.x, pl.y, e.x, e.y) || 1; dx = (pl.x - e.x) / d; dy = (pl.y - e.y) / d; } else { dx = Math.cos(pl.dir); dy = Math.sin(pl.dir); } }
   if (G.tut) G.tut.rolled = true;
-  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
+  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = (G.st.tal.quickstep ? 0.77 : 1.1) * (G.st.pw.juggernaut ? 0.7 : 1);
+  if (G.st.pw.deathmark) pl.markArmed = true;
+  if (G.st.pw.caltrops && !(pl.calCd > G.time)) { pl.calCd = G.time + 3; dropTrap(pl.x, pl.y, Math.max(1, rank('trap')), rn('trap')); } if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
 function tip(key, txt) { if (G.tut) return; if (!P.tips) P.tips = {}; if (P.tips[key]) return; P.tips[key] = 1; toast(txt, '#f3c98a', 6500); }
@@ -751,9 +783,11 @@ function updatePlayer(dt) {
   if (pl.momT > 0) pl.momT -= dt; if (pl.retT > 0) pl.retT -= dt;
   if (G.st.tal.crowd) { pl.crowdT = (pl.crowdT || 0) - dt; if (pl.crowdT <= 0) { pl.crowdT = 0.25; let n = 0; for (const e of G.ens) if (!e.dead && dist(pl.x, pl.y, e.x, e.y) < 3.2) n++; pl.crowdN = n; } }
   if (S.aflask && pl.hp < st.maxHp * 0.3 && pl.flask > 0) useFlask();
+  { const ob = buffOn('orbit'); if (ob) { pl.orbT = (pl.orbT || 0) - dt; if (pl.orbT <= 0) { pl.orbT = 0.3; for (const e of G.ens.slice()) if (!e.dead && dist(pl.x, pl.y, e.x, e.y) < 1.9 + e.r) playerHit(e, ob.v * 0.45, { school: 'finesse', addPois: 0.3, noProc: 1 }); } } }
   if (pl.roll) {
     const R = pl.roll; R.t += dt;
     if (!moveEnt(pl, R.dx * 10.5 * dt, R.dy * 10.5 * dt)) R.t = R.dur;
+    if (G.st.pw.juggernaut) { R.hit = R.hit || new Set(); for (const e of G.ens) if (!e.dead && !R.hit.has(e) && dist(pl.x, pl.y, e.x, e.y) < 0.75 + e.r) { R.hit.add(e); playerHit(e, 1, { stun: 0.7, kb: 0.45, noProc: 1 }); } }
     if (Math.floor(R.t * 30) % 2 === 0) G.fx.push({ k: 'ghost', x: pl.x, y: pl.y, t: 0, dur: 0.18 });
     if (R.t >= R.dur) pl.roll = null;
     pl.step += dt * 12; updateVis(); return;
@@ -762,14 +796,14 @@ function updatePlayer(dt) {
   if (pl.leap) {
     const L = pl.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
     pl.x = L.sx + (L.tx - L.sx) * k; pl.y = L.sy + (L.ty - L.sy) * k; pl.hop = Math.sin(k * Math.PI) * 1.2;
-    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); flairSlam(pl.x, pl.y, 2.1); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
+    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; if (G.st.pw.gravity) { for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > 1.2 && d < 5 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; const n = Math.ceil((d - 1) / 0.2); for (let i = 0; i < n; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } fxPush({ k: 'shock', x: pl.x, y: pl.y, r: 5, col: '#b46cff', dur: 0.35 }); } ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); flairSlam(pl.x, pl.y, 2.1); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
     updateVis(); return;
   }
   // move
   let mx = input.mx, my = input.my; const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   let sp = 4.3 * (1 + st.move / 100);
-  if (pl.chillT > 0) sp *= 0.7; if (buffOn('haste')) sp *= 1.3; if (pl.swing) sp *= 0.8; if (pl.whirl > 0) sp *= 0.85;
+  if (pl.chillT > 0) sp *= 0.7; if (buffOn('haste')) sp *= 1.3; if (pl.swing) sp *= 0.8; if (pl.whirl > 0 && !st.pw.cyclone) sp *= 0.85;
   if (ml > 0.15) {
     moveEnt(pl, mx * sp * dt, my * sp * dt);
     if (!pl.swing) { pl.dir = Math.atan2(my, mx); if (Math.abs(mx) > 0.2) pl.face = mx < 0 ? -1 : 1; }
@@ -780,6 +814,7 @@ function updatePlayer(dt) {
   // whirlwind
   if (pl.whirl > 0) {
     pl.whirl -= dt; pl.whirlT -= dt; pl.spin = (pl.spin || 0) + dt * 22;
+    if (st.pw.cyclone && pl.whirl <= 0.25 && pl.whirl > 0) { const c = st.pw.bloodprice ? 0 : 4; if (pl.mp >= c && !(st.pw.bloodprice && pl.hp < st.maxHp * 0.12)) { pl.mp -= c; if (st.pw.bloodprice) pl.hp -= st.maxHp * 0.015; pl.whirl += 0.5; } }
     if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
     return;
   }
@@ -787,7 +822,7 @@ function updatePlayer(dt) {
   let aspd = st.aps; const fl = buffOn('flurry'); if (fl) aspd *= 1 + fl.v; if (buffOn('haste')) aspd *= 1.3; if (buffOn('wind')) aspd *= 1.4; if (st.pw.set_blood && pl.hp < st.maxHp * 0.5) aspd *= 1.2;
   if (pl.swing) {
     const sw = pl.swing; sw.t += dt;
-    if (!sw.hit && sw.t >= sw.dur * 0.38) { sw.hit = true; basicHit(); }
+    if (!sw.hit && sw.t >= sw.dur * 0.38) { sw.hit = true; basicHit(); if (st.pw.banner && buffOn('warcry')) G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(pl.dir) * 10, vy: Math.sin(pl.dir) * 10, r: 0.4, life: 0.55, own: 'p', col: '#ff8b2b', big: 1, pierce: 1, hit: e => playerHit(e, 0.8, { school: 'might', noProc: 1 }) }); }
     if (sw.t >= sw.dur) pl.swing = null;
   } else {
     const reach = st.proj ? st.range : st.range + 0.15;
@@ -879,7 +914,7 @@ function pickTarget(e) {
   return best;
 }
 /* ---- minions ---- */
-function allyM() { const p = buffOn('pact'), lg = G.st.pw.lg_grave; return (1 + rank('gravemight') * 0.1) * (p ? 1 + p.v : 1) * (lg ? 1 + (15 + lg * 2) / 100 : 1); }
+function allyM() { const p = buffOn('pact'), lg = G.st.pw.lg_grave; return (1 + rank('gravemight') * 0.1) * (p ? 1 + p.v : 1) * (lg ? 1 + (15 + lg * 2) / 100 : 1) * (G.st.pw.overseer ? 1.8 : 1); }
 function summonAlly(kind, x, y, o) {
   const D = ALLY[kind];
   const a = Object.assign({ kind, x, y, r: D.r, spd: D.spd, aps: D.aps, cd: 0.4, flash: 0, bob: rnd(6.28), face: 1, dead: false, stuck: 0, tt: 0 }, o);
@@ -889,7 +924,7 @@ function summonAlly(kind, x, y, o) {
 }
 function hurtAlly(a, dmg, src) {
   if (a.dead || a.inv) return;
-  dmg *= (a.bulwark ? 0.5 : 1); a.hp -= dmg; a.flash = 0.12;
+  dmg *= (a.bulwark ? 0.5 : 1) * (G.st.pw.overseer ? 0.5 : 1); a.hp -= dmg; a.flash = 0.12;
   if (a.hp <= 0) killAlly(a);
 }
 function killAlly(a) {

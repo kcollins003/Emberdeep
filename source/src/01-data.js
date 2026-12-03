@@ -108,6 +108,31 @@ const LEGENDS = [
   { name: "Leech King's Band", base: 'ring', power: 'leechking', desc: '+3% life steal. Kills heal 2% of your life.' },
   { name: 'Tome of Echoes', base: 'tome', power: 'echo', desc: '25% chance for a skill to cast a second time for free.' },
   { name: 'Band of Avarice', base: 'ring', power: 'avarice', desc: '+50% gold find. Gold flies to you from afar and heals 1% life.' },
+  // ---- relics: each one changes how a skill or a habit works. sk = the skill it bends, sch = whose school it favours
+  { name: "Reaper's Due", base: 'axe', power: 'reaper', sch: 'might', sk: 'cleave', desc: 'When Cleave kills, it is ready again at once and its mana is returned.' },
+  { name: 'Lodestone Greaves', base: 'boots', power: 'gravity', sch: 'might', sk: 'leap', desc: 'Leap Slam drags every enemy nearby into the place you land.' },
+  { name: 'Horn of the Last Stand', base: 'amulet', power: 'banner', sch: 'might', sk: 'warcry', desc: 'While War Cry lasts, each strike hurls a shockwave for 80% weapon damage.' },
+  { name: 'Stormspindle', base: 'sword', power: 'cyclone', ask: 1, sch: 'might', sk: 'whirl', desc: 'Whirlwind does not stop: it spins at full speed until your mana runs dry. Use it again to stop.' },
+  { name: 'Juggernaut Plate', base: 'chest', power: 'juggernaut', sch: 'might', desc: 'Your roll is a ram: enemies in the way take 100% weapon damage and are stunned. Roll recovers 30% faster.' },
+  { name: 'Bloodprice Signet', base: 'ring', power: 'bloodprice', ask: 1, desc: 'Skills are paid for in life, not mana, and deal 25% more damage.' },
+  { name: 'Boots of the Returning Shade', base: 'boots', power: 'recall', ask: 1, sch: 'finesse', sk: 'dash', desc: 'A moment after Shadow Dash you snap back to where you began, cutting everything on the way again.' },
+  { name: 'Halo of Razors', base: 'ring', power: 'orbit', ask: 1, sch: 'finesse', sk: 'knives', desc: 'Fan of Knives no longer flies out: the blades circle you for 5s, cutting whatever comes near.' },
+  { name: 'Mirrorsteel', base: 'dagger', power: 'frenzy', sch: 'finesse', sk: 'flurry', desc: 'Each kill during Blade Flurry makes it last 1s longer.' },
+  { name: 'Tripwire Wraps', base: 'gloves', power: 'caltrops', sch: 'finesse', sk: 'trap', desc: 'Rolling leaves a Venom Trap behind you, free (3s cooldown).' },
+  { name: 'First Blood', base: 'spear', power: 'assassin', sch: 'finesse', desc: 'Your first hit on an unhurt enemy always crits, for double damage.' },
+  { name: 'Deathmark Pendant', base: 'amulet', power: 'deathmark', sch: 'finesse', desc: 'After a roll, the next enemy you hit is marked for 6s and takes 50% more damage. If it dies, the mark jumps to another.' },
+  { name: 'Cinderwake', base: 'staff', power: 'split', sch: 'sorcery', sk: 'fireball', desc: 'Where a Fireball bursts, three smaller blasts follow around it.' },
+  { name: 'Shatterglass Cowl', base: 'helm', power: 'icebound', sch: 'sorcery', sk: 'nova', desc: 'Fire or lightning shatters a frozen enemy: the hit lands for 2.5 times the damage and ends the freeze.' },
+  { name: 'Thunderloom', base: 'tome', power: 'arcloop', sch: 'sorcery', sk: 'chain', desc: 'Chain Lightning with nowhere new to go leaps back to enemies it has already struck, for 60% damage.' },
+  { name: 'Starfall Vestment', base: 'chest', power: 'starfall', sch: 'sorcery', sk: 'meteor', desc: 'Every fifth skill you cast calls a free Meteor down on your target.' },
+  { name: 'Spellblade Loop', base: 'ring', power: 'spellblade', sch: 'sorcery', desc: 'Each strike that lands takes half a second off all your skill cooldowns.' },
+  { name: 'Aegis of Thought', base: 'amulet', power: 'manashield', desc: 'While you have mana, 40% of every blow is taken from it and not from your life.' },
+  { name: "Gravecaller's Bell", base: 'tome', power: 'legion', sch: 'conjure', sk: 'raise', desc: 'One enemy in four that dies near you rises as a skeleton for 15s (up to 4).' },
+  { name: "Alpha's Fang", base: 'amulet', power: 'alpha', ask: 1, sch: 'conjure', sk: 'wolf', desc: 'Spirit Wolves take flesh: they can be hurt, but they stay with you until they are slain.' },
+  { name: 'Heart of the Mountain', base: 'chest', power: 'soulbond', sch: 'conjure', sk: 'golem', desc: 'While your golem stands, it takes 40% of every blow meant for you.' },
+  { name: 'Knife of the Last Rite', base: 'dagger', power: 'sacrifice', ask: 1, sch: 'conjure', sk: 'pact', desc: 'Dark Pact spends your weakest minion: it bursts for 500% damage and the pact lasts twice as long.' },
+  { name: "Overseer's Mask", base: 'helm', power: 'overseer', ask: 1, sch: 'conjure', desc: 'You deal half damage. Your minions deal 80% more and take half.' },
+  { name: 'Soulharvest Loop', base: 'ring', power: 'souls', sch: 'conjure', desc: 'Each minion kill gives you a soul (up to 10). Your next skill spends them: +12% damage each, for you and your minions, for 5s.' },
 ];
 const LEGEND_BY_POWER = {}; LEGENDS.forEach(l => LEGEND_BY_POWER[l.power] = l);
 
@@ -356,7 +381,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.2';
+const VERSION = '2.3';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -485,3 +510,7 @@ const TIPS = {
   'feats': ['Feats', 'One-time achievements. They are for bragging rights only.'],
   'monsters slain': ['Records', 'A running tally for this hero.'],
 };
+
+/* ---- the Codex: powers taken out of legendary items and kept for good. Three slots, one for each kind of item. ---- */
+const CODEX_SLOTS = [['W', 'Weapon', 'from weapons, shields and tomes'], ['A', 'Armor', 'from helms, chests, gloves and boots'], ['J', 'Jewel', 'from amulets and rings']];
+function relicClass(power) { const L = LEGEND_BY_POWER[power]; if (!L) return null; const g = BASES[L.base].g; return g === 'A' || g === 'J' ? g : 'W'; }

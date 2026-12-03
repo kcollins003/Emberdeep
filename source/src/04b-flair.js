@@ -369,6 +369,13 @@ function flairProjs(sx, sy, lit) {
 }
 function flairFx(sx, sy, drawSpr, drawSprX) {
   const t = G.time;
+  if (G.pl && G.mode === 'dungeon') {
+    const pl = G.pl, ob = buffOn('orbit');
+    if (ob) for (let i = 0; i < 6; i++) { const a = t * 7 + i * 1.047, X = sx(pl.x + Math.cos(a) * 1.7), Y = sy(pl.y + Math.sin(a) * 1.7 * 0.8) - TS * 0.25, r = TS * 0.1 * Math.min(1, ob.t * 2); ctx.save(); ctx.translate(X, Y); ctx.rotate(a + 1.57 + t * 20); ctx.fillStyle = '#f1ead8'; ctx.beginPath(); ctx.moveTo(r * 2.4, 0); ctx.lineTo(-r * 1.2, -r * 0.7); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r * 1.2, r * 0.7); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a5a30'; ctx.lineWidth = DPR; ctx.stroke(); ctx.restore(); }
+    for (const e of G.ens) if (!e.dead && e.markT > t && visAt(e.x, e.y)) { const X = sx(e.x), Y = sy(e.y) - TS * (0.95 * e.scale + 0.25) + Math.sin(t * 6) * TS * 0.04, r = TS * 0.16; ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r, Y); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X - r * 1.6, Y); ctx.lineTo(X + r * 1.6, Y); ctx.moveTo(X, Y - r * 1.6); ctx.lineTo(X, Y + r * 1.6); ctx.stroke(); }
+    if (pl.souls > 0) for (let i = 0; i < pl.souls; i++) { const a = t * 2.2 + i * 6.283 / pl.souls; ctx.fillStyle = 'rgba(168,120,232,0.9)'; ctx.beginPath(); ctx.arc(sx(pl.x + Math.cos(a) * 0.6), sy(pl.y + Math.sin(a) * 0.3) - TS * 0.9, TS * 0.05, 0, 6.283); ctx.fill(); }
+    if (pl.markArmed && G.st.pw.deathmark) { ctx.strokeStyle = 'rgba(255,58,42,0.8)'; ctx.lineWidth = DPR * 1.5; ctx.beginPath(); ctx.arc(sx(pl.x), sy(pl.y) - TS * 0.2, TS * 0.5, t * 5, t * 5 + 2); ctx.stroke(); }
+  }
   for (const f of G.fx) {
     const k = f.t / f.dur, fx_ = f.follow && G.pl ? G.pl.x : f.x, fy_ = f.follow && G.pl ? G.pl.y : f.y;
     if (f.k === 'arc') { // a blade's wake: a crescent of light that thins as it sweeps

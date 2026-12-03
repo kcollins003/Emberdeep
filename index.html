@@ -348,6 +348,19 @@ body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
 @keyframes descpulse { 50% { box-shadow: 0 0 22px rgba(226, 98, 43, .85); } }
 @media (prefers-reduced-motion: reduce) { .pb, .btn, .big { transition: none; } .sk.rdy, #panel:not([hidden]), #mcard, #card, #title h1, #title .tbox > *, #death .tbox, #bDescend:not([hidden]) { animation: none; } }
 
+/* ---- 2.3: the Codex ---- */
+.cxslots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.cxs { border: 1px solid var(--edge); background: #17110e; padding: 8px 4px; text-align: center; min-height: 58px; color: var(--dim); }
+.cxs small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.cxs b { display: block; font-size: 13px; line-height: 1.2; margin-top: 3px; color: var(--dim); font-weight: normal; }
+.cxs.full b { color: #ff8b2b; }
+.cxs.on { border-color: var(--ember, #e2622b); background: #241812; }
+.cxp { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--edge); padding: 8px; margin-top: 6px; background: #17110e; }
+.cxp.on { border-color: #ff8b2b; }
+.cxp b { color: #ff8b2b; } .cxp small { color: var(--dim); } .cxp p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; }
+.cxp .mini { flex: none; width: auto; min-width: 64px; padding: 0 10px; white-space: nowrap; }
+.cxp > div { min-width: 0; }
+
 </style>
 </head>
 <body>
@@ -515,6 +528,31 @@ const LEGENDS = [
   { name: "Leech King's Band", base: 'ring', power: 'leechking', desc: '+3% life steal. Kills heal 2% of your life.' },
   { name: 'Tome of Echoes', base: 'tome', power: 'echo', desc: '25% chance for a skill to cast a second time for free.' },
   { name: 'Band of Avarice', base: 'ring', power: 'avarice', desc: '+50% gold find. Gold flies to you from afar and heals 1% life.' },
+  // ---- relics: each one changes how a skill or a habit works. sk = the skill it bends, sch = whose school it favours
+  { name: "Reaper's Due", base: 'axe', power: 'reaper', sch: 'might', sk: 'cleave', desc: 'When Cleave kills, it is ready again at once and its mana is returned.' },
+  { name: 'Lodestone Greaves', base: 'boots', power: 'gravity', sch: 'might', sk: 'leap', desc: 'Leap Slam drags every enemy nearby into the place you land.' },
+  { name: 'Horn of the Last Stand', base: 'amulet', power: 'banner', sch: 'might', sk: 'warcry', desc: 'While War Cry lasts, each strike hurls a shockwave for 80% weapon damage.' },
+  { name: 'Stormspindle', base: 'sword', power: 'cyclone', ask: 1, sch: 'might', sk: 'whirl', desc: 'Whirlwind does not stop: it spins at full speed until your mana runs dry. Use it again to stop.' },
+  { name: 'Juggernaut Plate', base: 'chest', power: 'juggernaut', sch: 'might', desc: 'Your roll is a ram: enemies in the way take 100% weapon damage and are stunned. Roll recovers 30% faster.' },
+  { name: 'Bloodprice Signet', base: 'ring', power: 'bloodprice', ask: 1, desc: 'Skills are paid for in life, not mana, and deal 25% more damage.' },
+  { name: 'Boots of the Returning Shade', base: 'boots', power: 'recall', ask: 1, sch: 'finesse', sk: 'dash', desc: 'A moment after Shadow Dash you snap back to where you began, cutting everything on the way again.' },
+  { name: 'Halo of Razors', base: 'ring', power: 'orbit', ask: 1, sch: 'finesse', sk: 'knives', desc: 'Fan of Knives no longer flies out: the blades circle you for 5s, cutting whatever comes near.' },
+  { name: 'Mirrorsteel', base: 'dagger', power: 'frenzy', sch: 'finesse', sk: 'flurry', desc: 'Each kill during Blade Flurry makes it last 1s longer.' },
+  { name: 'Tripwire Wraps', base: 'gloves', power: 'caltrops', sch: 'finesse', sk: 'trap', desc: 'Rolling leaves a Venom Trap behind you, free (3s cooldown).' },
+  { name: 'First Blood', base: 'spear', power: 'assassin', sch: 'finesse', desc: 'Your first hit on an unhurt enemy always crits, for double damage.' },
+  { name: 'Deathmark Pendant', base: 'amulet', power: 'deathmark', sch: 'finesse', desc: 'After a roll, the next enemy you hit is marked for 6s and takes 50% more damage. If it dies, the mark jumps to another.' },
+  { name: 'Cinderwake', base: 'staff', power: 'split', sch: 'sorcery', sk: 'fireball', desc: 'Where a Fireball bursts, three smaller blasts follow around it.' },
+  { name: 'Shatterglass Cowl', base: 'helm', power: 'icebound', sch: 'sorcery', sk: 'nova', desc: 'Fire or lightning shatters a frozen enemy: the hit lands for 2.5 times the damage and ends the freeze.' },
+  { name: 'Thunderloom', base: 'tome', power: 'arcloop', sch: 'sorcery', sk: 'chain', desc: 'Chain Lightning with nowhere new to go leaps back to enemies it has already struck, for 60% damage.' },
+  { name: 'Starfall Vestment', base: 'chest', power: 'starfall', sch: 'sorcery', sk: 'meteor', desc: 'Every fifth skill you cast calls a free Meteor down on your target.' },
+  { name: 'Spellblade Loop', base: 'ring', power: 'spellblade', sch: 'sorcery', desc: 'Each strike that lands takes half a second off all your skill cooldowns.' },
+  { name: 'Aegis of Thought', base: 'amulet', power: 'manashield', desc: 'While you have mana, 40% of every blow is taken from it and not from your life.' },
+  { name: "Gravecaller's Bell", base: 'tome', power: 'legion', sch: 'conjure', sk: 'raise', desc: 'One enemy in four that dies near you rises as a skeleton for 15s (up to 4).' },
+  { name: "Alpha's Fang", base: 'amulet', power: 'alpha', ask: 1, sch: 'conjure', sk: 'wolf', desc: 'Spirit Wolves take flesh: they can be hurt, but they stay with you until they are slain.' },
+  { name: 'Heart of the Mountain', base: 'chest', power: 'soulbond', sch: 'conjure', sk: 'golem', desc: 'While your golem stands, it takes 40% of every blow meant for you.' },
+  { name: 'Knife of the Last Rite', base: 'dagger', power: 'sacrifice', ask: 1, sch: 'conjure', sk: 'pact', desc: 'Dark Pact spends your weakest minion: it bursts for 500% damage and the pact lasts twice as long.' },
+  { name: "Overseer's Mask", base: 'helm', power: 'overseer', ask: 1, sch: 'conjure', desc: 'You deal half damage. Your minions deal 80% more and take half.' },
+  { name: 'Soulharvest Loop', base: 'ring', power: 'souls', sch: 'conjure', desc: 'Each minion kill gives you a soul (up to 10). Your next skill spends them: +12% damage each, for you and your minions, for 5s.' },
 ];
 const LEGEND_BY_POWER = {}; LEGENDS.forEach(l => LEGEND_BY_POWER[l.power] = l);
 
@@ -763,7 +801,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '2.2';
+const VERSION = '2.3';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -892,6 +930,10 @@ const TIPS = {
   'feats': ['Feats', 'One-time achievements. They are for bragging rights only.'],
   'monsters slain': ['Records', 'A running tally for this hero.'],
 };
+
+/* ---- the Codex: powers taken out of legendary items and kept for good. Three slots, one for each kind of item. ---- */
+const CODEX_SLOTS = [['W', 'Weapon', 'from weapons, shields and tomes'], ['A', 'Armor', 'from helms, chests, gloves and boots'], ['J', 'Jewel', 'from amulets and rings']];
+function relicClass(power) { const L = LEGEND_BY_POWER[power]; if (!L) return null; const g = BASES[L.base].g; return g === 'A' || g === 'J' ? g : 'W'; }
 
 /* ============ STORY: the descent, its echoes, its omens and its endings ============ */
 const LAST_FLOOR = 25, SPARK_MAX = 15;
@@ -1093,7 +1135,10 @@ function makeItem(ilvl, o) {
   }
   if (rar === 3) {
     const opts = LEGENDS.filter(l => !o.base || l.base === o.base);
-    leg = pick(opts.length ? opts : LEGENDS); base = leg.base;
+    // lean toward powers for the school you play, without shutting the others out
+    const pool = opts.length ? opts : LEGENDS, mine = P && SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null, w = {};
+    pool.forEach((l, i) => { w[i] = !l.sch ? 2 : l.sch === mine ? 3.5 : 0.8; });
+    leg = pool[+wpick(w)]; base = leg.base;
   }
   const b = BASES[base];
   const it = { id: uid(), base, ilvl, rar, plus: 0, aff: [], sock: [] };
@@ -1127,7 +1172,7 @@ function affText(a) { return STAT_FMT[AFFIXES[a.a].stat](a.v); }
 function gemStat(g, base) { const G = GEMS[g.k], pr = BASES[base].g === 'W' ? G.w : G.a; return [pr[0], pr[1][g.t]]; }
 function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS[g.k].name; }
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
-function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
+function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
 function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
@@ -1155,6 +1200,15 @@ function costText(c) { return Object.keys(c).map(k => k === 'gold' ? fmt(c[k]) +
 
 /* ---- stats ---- */
 const STAT_KEYS = ['str', 'dex', 'int', 'vit', 'life', 'mana', 'armor', 'armorPct', 'dmgPct', 'skillDmg', 'addPhys', 'addFire', 'addCold', 'addLight', 'addPois', 'aspd', 'crit', 'critDmg', 'resFire', 'resCold', 'resLight', 'resPois', 'resAll', 'loh', 'leech', 'mf', 'gf', 'move', 'hpRegen', 'mpRegen', 'thorns', 'cdr', 'dodge', 'block', 'xp', 'stun'];
+// taking a legendary apart keeps its power
+function codexLearn(it) {
+  if (!it || !it.power || !LEGEND_BY_POWER[it.power] || !P.codex) return false;
+  if (P.codex[it.power]) return false;
+  P.codex[it.power] = 1; const L = LEGEND_BY_POWER[it.power];
+  toast('Codex: ' + L.name + ' learned', '#ff8b2b', 6500); sfx('legend'); logChoice('codex power');
+  return true;
+}
+function codexCount() { return P.codex ? Object.keys(P.codex).filter(k => LEGEND_BY_POWER[k]).length : 0; }
 function rank(id) { return P.skills[id] || 0; }
 function computeStats(swap) {
   const s = {}; STAT_KEYS.forEach(k => s[k] = 0);
@@ -1173,6 +1227,7 @@ function computeStats(swap) {
     if (it.power) pw[it.power] = 1;
     if (it.set && SETS[it.set]) (sc[it.set] = sc[it.set] || {})[it.base] = 1;
   }
+  if (P.relics) for (const k of P.relics) if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k]) pw[k] = 1;
   s.sets = {};
   for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) for (const b in SETS[k].b2) s[b] += SETS[k].b2[b]; if (n >= 3) pw['set_' + k] = 1; }
   if (pw.set_fool) s.move += 12;
@@ -1255,11 +1310,14 @@ function verdict(it, cur) {
     for (const u in a) if (a[u] > (b[u] || 0) + 0.001) loses.push(UTIL[u]);
     if (old.rar >= 3 && !(it.rar >= 3 && it.power === old.power && it.set === old.set)) loses.push(old.set ? 'a set piece' : 'a legendary power');
   }
+  // a power that changes how you fight is never put on for you: it is a choice
+  const bend = !!(it.power && LEGEND_BY_POWER[it.power] && LEGEND_BY_POWER[it.power].ask);
   let k;
-  if (!style && !loses.length && lo > -0.01 && tough > -0.01 && (!old || net >= 0.04)) k = 'up';
+  if (!style && !loses.length && !bend && lo > -0.01 && tough > -0.01 && (!old || net >= 0.04)) k = 'up';
   else if (net >= (style ? 0.15 : 0.05) && Math.max(off, tough) >= 0.05) k = 'swap';
   else k = it.rar >= 3 ? 'keep' : 'less';
-  return { k, score: net, off, dps, skill, tough, slot: sl, gems, empty: !old, style, loses };
+  if (bend && k === 'up') k = 'swap';
+  return { k, score: net, off, dps, skill, tough, slot: sl, gems, empty: !old, style, loses, bend };
 }
 // Stats the damage and toughness figures do not capture. A piece that loses any of them is never called a plain upgrade.
 const UTIL = { mf: 'Magic Find', gf: 'Gold Find', xp: 'Experience', move: 'Movement Speed', cdr: 'Cooldown Reduction', mana: 'Mana', mpRegen: 'Mana Regen' };
@@ -1740,9 +1798,13 @@ function playerHit(e, coeff, o) {
   if (tl.retaliate && pl.retT > 0) m *= 1.2;
   if (st.pw.lg_hunt && (e.elite || e.boss)) m *= 1 + (15 + st.pw.lg_hunt * 1.5) / 100;
   if (e.sleep) m *= 2;
+  if (st.pw.bloodprice && o.school && !o.minion) m *= 1.25;
+  if (st.pw.overseer && !o.minion) m *= 0.5;
+  const sb = buffOn('souls'); if (sb) m *= 1 + sb.v;
+  const first = st.pw.assassin && !o.minion && !o.noProc && !o.dot && e.hp >= e.maxHp; if (first) m *= 2;
   if (G.omen && G.omen.id === 'chain') m *= 1 + 0.12 * G.omen.n;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
-  const crit = bs || chance(st.crit / 100); if (crit) m *= st.critMult;
+  const crit = bs || first || chance(st.crit / 100); if (crit) m *= st.critMult;
   for (const k in d) d[k] *= m;
   o.crit = crit;
   return damageEnemy(e, d, o);
@@ -1757,6 +1819,9 @@ function damageEnemy(e, d, o) {
   for (const k of ELEMS) { const v = (d[k] || 0) * (1 - (e.res[k] || 0)); if (v > tv) { tv = v; top = k; } tot += v; }
   if (e.shockT > 0) tot *= 1.25;
   if (e.freezeT > 0) tot *= 1.1;
+  if (st.pw.icebound && e.freezeT > 0 && !o.dot && !o.thorn && ((d.fire || 0) + (d.light || 0)) > 0) { tot *= 2.5; e.freezeT = 0; num(e.x, e.y - e.r - 0.4, 'Shatter', '#bfe8ff', true); ring(e.x, e.y, 1.2, ELCOL.cold, 0.3); burst('shard', e.x, e.y, 10, ['#bfe8ff', '#ffffff'], 5); sfx('ice'); }
+  if (st.pw.deathmark && !o.minion && !o.thorn && !o.dot) { if (pl.markArmed) { pl.markArmed = false; e.markT = G.time + 6; num(e.x, e.y - e.r - 0.4, 'Marked', '#ff5a4a'); } }
+  if (e.markT > G.time) tot *= 1.5;
   tot = Math.max(1, tot);
   e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
@@ -1776,6 +1841,7 @@ function damageEnemy(e, d, o) {
     if (st.loh) heal(st.loh);
     if (buffOn('tempest') && !o.noProc) { let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || t === e) continue; const d2 = dist(e.x, e.y, t.x, t.y); if (d2 < bd) { bd = d2; nb = t; } } if (nb) { G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [nb.x, nb.y]], t: 0, dur: 0.2, col: ELCOL.light }); playerHit(nb, 0.5, { school: 'finesse', conv: 'light', noProc: 1 }); } }
     pl.hits++;
+    if (st.pw.spellblade) for (const id in pl.cds) if (pl.cds[id] > 0) pl.cds[id] = Math.max(0, pl.cds[id] - 0.5);
     if (st.pw.ember && pl.hits % 4 === 0) { ring(e.x, e.y, 1.9, ELCOL.fire); sfx('boom'); aoe(e.x, e.y, 1.9, t => playerHit(t, 1.5, { conv: 'fire', noProc: 1 })); }
   }
   if (o.crit && st.pw.skull) e.stunT = Math.max(e.stunT, 1.5 * cc);
@@ -1919,6 +1985,11 @@ function killEnemy(e, o) {
   if (e.d.split && !e.minion) for (let i = 0; i < 2; i++) { const q = freeSpotNear(e.x, e.y, 0.3, 0.9), c = spawnEnemy(e.d.split, q[0], q[1], f, 0); c.aggro = true; c.maxHp *= 0.6; c.hp = c.maxHp; }
   if (o.minion && rank('reap')) { pl.mp = Math.min(st.maxMp, pl.mp + rank('reap') * 2); heal(st.maxHp * rank('reap') * 0.005); }
   if (st.pw.set_night) pl.cds.dash = 0;
+  if (st.pw.reaper && o.sk === 'cleave' && !pl.dead) pl.reap = 1;
+  if (st.pw.frenzy) for (const b of ['flurry', 'rush', 'tempest']) { const B = buffOn(b); if (B) { B.t = Math.min(15, B.t + 1); B.max = Math.max(B.max, B.t); } }
+  if (e.markT > G.time && st.pw.deathmark) { let nb = null, bd = 6; for (const t of G.ens) { if (t.dead || t === e) continue; const d2 = dist(e.x, e.y, t.x, t.y); if (d2 < bd) { bd = d2; nb = t; } } if (nb) { nb.markT = G.time + 6; G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [nb.x, nb.y]], t: 0, dur: 0.2, col: '#ff5a4a' }); } }
+  if (st.pw.legion && !e.minion && !e.boss && !e.fixed && chance(0.25) && dist(pl.x, pl.y, e.x, e.y) < 9 && G.allies.filter(a => !a.dead && a.risen).length < 4) { const x = e.x, y = e.y; later(0.35, () => { if (G.mode === 'dungeon' && !G.pl.dead && freeAt(x, y, 0.3) && G.allies.filter(a => !a.dead && a.risen).length < 4) summonAlly('skel', x, y, { coeff: 0.45 + Math.max(1, rank('raise')) * 0.07, hpM: 0.5, life: 15, risen: 1 }); }); }
+  if (st.pw.souls && o.minion && !pl.dead) { pl.souls = Math.min(10, (pl.souls || 0) + 1); fp('zip', e.x, e.y, { col: '#a878e8', dur: 0.3, s: 1.2 }); }
   if (e.freezeT > 0 && rn('nova') === 'shatter') { const x = e.x, y = e.y; later(0.08, () => { ring(x, y, 1.9, ELCOL.cold); sfx('ice'); aoe(x, y, 1.9, t => playerHit(t, 1, { school: 'sorcery', conv: 'cold', noProc: 1 })); }); }
   if (rank('blood')) heal(st.maxHp * rank('blood') / 100);
   if (st.pw.leechking) heal(st.maxHp * 0.02);
@@ -1971,7 +2042,7 @@ function tryPickup(dt) {
     } else if (d < 0.75 && g.t > 0.4) {
       const it = g.item, scrap = it.rar <= 2 && it.rar <= S.salv && !G.tut;
       const v = scrap && S.keepUp === false ? { k: 'less' } : (g.vd || verdict(it));
-      if (scrap && v.k === 'less') { logEv('scrap'); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
+      if (scrap && v.k === 'less') { logEv('scrap'); codexLearn(it); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Scrapped', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
       else if (S.autoEq && !G.tut && v.k === 'up' && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; }
       else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true; if (v.k === 'up' || v.k === 'swap') logChoice('gear worth a look'); if (it.rar >= 3) logEv('leg');
         if (v.k === 'up') { toast('▲ Upgrade: ' + itemName(it), '#8fdc4a', 6500); G.bagUp = (G.bagUp || 0) + 1; }
@@ -2007,6 +2078,8 @@ function hurtPlayer(amount, el, src, o) {
   if (buffOn('rime')) dmg *= 0.6;
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg) + (o.raw || 0);
+  if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
+  if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
@@ -2050,21 +2123,25 @@ function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (
 function rn(id) { const r = P.runes ? P.runes[id] : null; return r !== undefined && r !== null && RUNES[id] && rank(id) >= 3 ? RUNES[id][r][0] : null; }
 function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1) * (G.st.tal.flow ? 0.85 : 1)); }
 function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (id === 'leap' && rn('leap') === 'bound' ? 0.6 : 1); }
+function dropTrap(x, y, r, R) { G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois }); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
 function castSkill(id, free) {
   const pl = G.pl, st = G.st, sk = SKILLS[id], r = rank(id);
   if (!sk || !r || pl.dead || pl.leap) return false;
+  if (id === 'whirl' && st.pw.cyclone && pl.whirl > 0 && !free) { if (pl.whirlOn > G.time - 0.4) return false; pl.whirl = 0; return true; }
+  const lifeCost = st.pw.bloodprice ? Math.ceil(skillCost(id) * 0.004 * st.maxHp) : 0;
   if (!free) {
     if ((pl.cds[id] || 0) > 0) return false;
-    if (pl.mp < skillCost(id)) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No mana', '#6f9bff'); } return false; }
+    if (lifeCost) { if (pl.hp <= lifeCost + 1) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'Too weak', '#ff5a4a'); } return false; } }
+    else if (pl.mp < skillCost(id)) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No mana', '#6f9bff'); } return false; }
   }
   const S_ = sk.school, R = rn(id), moving = Math.hypot(input.mx, input.my) > 0.3;
-  let ok = true;
+  let ok = true; pl.reap = 0;
   switch (id) {
     case 'cleave': {
       aimDir(3); const rg = Math.max(st.proj ? 1.6 : st.range, 1.6) + 0.5;
       G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.dir, arc: 3.6, r: rg, t: 0, dur: 0.22, col: '#ffd9a0' });
-      meleeArc(rg, 3.6, e => { const d = playerHit(e, 1.8 + r * 0.25, { school: S_, kb: 0.35 }); if (R === 'rend' && !e.dead) { e.bleedD = Math.max(e.bleedD, d * 0.25); e.bleedT = 4; } });
+      meleeArc(rg, 3.6, e => { const d = playerHit(e, 1.8 + r * 0.25, { school: S_, kb: 0.35, sk: 'cleave' }); if (R === 'rend' && !e.dead) { e.bleedD = Math.max(e.bleedD, d * 0.25); e.bleedT = 4; } });
       if (R === 'wave') G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(pl.dir) * 9, vy: Math.sin(pl.dir) * 9, r: 0.45, life: 0.6, own: 'p', col: '#ffd9a0', big: 1, pierce: 1, hit: e => playerHit(e, 1.2, { school: S_ }) });
       sfx('swing'); break;
     }
@@ -2085,7 +2162,7 @@ function castSkill(id, free) {
         const a = Math.atan2(e.y - pl.y, e.x - pl.x); for (let i = 0; i < 6; i++) moveEnt(e, Math.cos(a) * 0.25, Math.sin(a) * 0.25); e.stunT = Math.max(e.stunT, 0.5);
       }
       break;
-    case 'whirl': pl.whirl = 3; pl.whirlT = 0; pl.whirlR = r; break;
+    case 'whirl': pl.whirl = 3; pl.whirlT = 0; pl.whirlR = r; pl.whirlOn = G.time; break;
     case 'dash': {
       const a = moving ? Math.atan2(input.my, input.mx) : (aimDir(5), pl.dir), hit = new Set(), sx = pl.x, sy = pl.y;
       for (let i = 0; i < 18; i++) {
@@ -2095,23 +2172,25 @@ function castSkill(id, free) {
       }
       hit.forEach(e => playerHit(e, 1.2 + r * 0.25, { school: S_ })); breakProps((sx + pl.x) / 2, (sy + pl.y) / 2, 2);
       if (R === 'backstab') setBuff('backstab', 3);
+      if (st.pw.recall && !free) { const ex = pl.x, ey = pl.y, cf = 1.2 + r * 0.25, mp = G.map; later(0.9, () => { const q = G.pl; if (!q || q.dead || G.mode !== 'dungeon' || G.map !== mp || q.leap || !freeAt(sx, sy, q.r * 0.8)) return; const fx0 = q.x, fy0 = q.y, L = dist(fx0, fy0, sx, sy), n = Math.max(1, Math.ceil(L / 0.3)), seen = new Set(); for (let i = 0; i <= n; i++) { const x = fx0 + (sx - fx0) * i / n, y = fy0 + (sy - fy0) * i / n; if (i % 3 === 0) G.fx.push({ k: 'ghost', x, y, t: 0, dur: 0.3 }); for (const e of G.ens) if (!e.dead && !seen.has(e) && dist(x, y, e.x, e.y) < 0.9 + e.r) seen.add(e); } q.x = sx; q.y = sy; q.inv = Math.max(q.inv, 0.3); seen.forEach(e => playerHit(e, cf, { school: 'finesse' })); ring(sx, sy, 1, '#cfe8c0', 0.25); sfx('dash'); updateVis(); }); }
       pl.inv = Math.max(pl.inv, 0.35); pl.dir = a; if (Math.cos(a)) pl.face = Math.cos(a) < 0 ? -1 : 1; sfx('dash'); updateVis(); break;
     }
     case 'knives': {
+      if (st.pw.orbit) { setBuff('orbit', 5, 0.6 + r * 0.12); ring(pl.x, pl.y, 1.9, '#cfe8c0', 0.3); sfx('swing'); break; }
       if (R === 'cone') aimDir(8);
       for (let i = 0; i < 12; i++) { const a = R === 'cone' ? pl.dir + (i - 5.5) * 0.07 : i / 12 * 6.283, v = R === 'cone' ? 10 + (i % 3) : 10; G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 0.16, life: R === 'cone' ? 0.8 : 0.65, own: 'p', col: '#cfe8c0', pierce: R === 'pierce' ? 1 : 0, hit: e => playerHit(e, 0.6 + r * 0.12, { school: S_, addPois: 0.3 }) }); }
       sfx('swing'); break;
     }
     case 'flurry': setBuff('flurry', 5, 0.5 + r * 0.1); if (R === 'rush') setBuff('rush', 5); if (R === 'tempest') setBuff('tempest', 5); ring(pl.x, pl.y, 1.5, '#8fdc4a'); sfx('cry'); break;
     case 'trap': {
-      const mk = (x, y) => G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: 0.5 + r * 0.12, conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois });
+      const mk = (x, y) => dropTrap(x, y, r, R);
       mk(pl.x, pl.y);
       if (R === 'cluster') for (let i = 0; i < 2; i++) { const q = freeSpotNear(pl.x, pl.y, 1.6, 2.6); mk(q[0], q[1]); }
       sfx('pick'); break;
     }
     case 'fireball': {
       aimDir(6.5); const k = R === 'volley' ? 0.6 : 1;
-      const boom = (x, y) => { ring(x, y, 1.7, ELCOL.fire); parts(x, y, 12, ELCOL.fire, 5); sfx('boom'); aoe(x, y, 1.7, e => playerHit(e, (2 + r * 0.35) * k, { school: S_, conv: 'fire' })); if (R === 'napalm') pzone(x, y, 1.5, 4, 0.35, S_, 'fire', ELCOL.fire); };
+      const boom = (x, y) => { ring(x, y, 1.7, ELCOL.fire); parts(x, y, 12, ELCOL.fire, 5); sfx('boom'); aoe(x, y, 1.7, e => playerHit(e, (2 + r * 0.35) * k, { school: S_, conv: 'fire' })); if (R === 'napalm') pzone(x, y, 1.5, 4, 0.35, S_, 'fire', ELCOL.fire); if (st.pw.split) { const a0 = rnd(6.28); for (let i = 0; i < 3; i++) { const qx = x + Math.cos(a0 + i * 2.094) * 1.7, qy = y + Math.sin(a0 + i * 2.094) * 1.7; later(0.12 + i * 0.07, () => { if (G.mode !== 'dungeon') return; ring(qx, qy, 1.3, ELCOL.fire, 0.25); burst('ember', qx, qy, 8, ['#ff7a2f', '#ffd23a'], 4); aoe(qx, qy, 1.3, e => playerHit(e, (2 + r * 0.35) * k * 0.5, { school: S_, conv: 'fire', noProc: 1 })); }); } } };
       for (const off of (R === 'volley' ? [-0.22, 0, 0.22] : [0])) { const a = pl.dir + off; G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, r: 0.24, life: 1.1, own: 'p', col: ELCOL.fire, big: 1, hit: e => boom(e.x, e.y), wall: boom, end: boom }); }
       sfx('cast'); break;
     }
@@ -2124,10 +2203,12 @@ function castSkill(id, free) {
       let e = nearestEnemy(7, true); if (!e) { ok = false; break; }
       const hit = new Set(), pts = [[pl.x, pl.y]]; let n = 3 + r, j = 0;
       while (e && n-- > 0) {
-        hit.add(e); pts.push([e.x, e.y]); const cx = e.x, cy = e.y;
-        playerHit(e, (1.2 + r * 0.22) * (R === 'overload' ? Math.pow(1.15, j) : 1), { school: S_, conv: 'light' }); j++;
+        const again = hit.has(e); hit.add(e); pts.push([e.x + (again ? rnd(-0.3, 0.3) : 0), e.y + (again ? rnd(-0.3, 0.3) : 0)]); const cx = e.x, cy = e.y, cur = e;
+        playerHit(e, (1.2 + r * 0.22) * (R === 'overload' ? Math.pow(1.15, j) : 1) * (again ? 0.6 : 1), { school: S_, conv: 'light', noProc: again ? 1 : 0 }); j++;
         if (R === 'conduit') pl.mp = Math.min(st.maxMp, pl.mp + 4);
-        let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(cx, cy, t.x, t.y); if (d < bd && los(cx, cy, t.x, t.y)) { bd = d; nb = t; } } e = nb;
+        let nb = null, bd = 4.5; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(cx, cy, t.x, t.y); if (d < bd && los(cx, cy, t.x, t.y)) { bd = d; nb = t; } }
+        if (!nb && st.pw.arcloop) { let b2 = 4.5; for (const t of hit) { if (t.dead || t === cur) continue; const d = dist(cx, cy, t.x, t.y); if (d < b2) { b2 = d; nb = t; } } if (!nb && !cur.dead) nb = cur; }
+        e = nb;
       }
       G.fx.push({ k: 'bolt', pts, t: 0, dur: 0.25, col: ELCOL.light }); sfx('zap'); break;
     }
@@ -2142,23 +2223,30 @@ function castSkill(id, free) {
       if (mine.length >= max) { mine.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp); mine[0].dead = true; parts(mine[0].x, mine[0].y, 6, '#9fe0d0'); }
       const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('skel', q[0], q[1], { coeff: 0.45 + r * 0.07, hpM: 0.5, ranged: R === 'archer', burst: R === 'burst' }); sfx('cast'); break;
     }
-    case 'wolf': for (let i = 0; i < (R === 'pack' ? 3 : 2); i++) { const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('wolf', q[0], q[1], { coeff: 0.4 + r * 0.07, life: 12, inv: true, conv: R === 'frost' ? 'cold' : null }); } sfx('growl'); break;
+    case 'wolf': if (st.pw.alpha) for (const a of G.allies) if (a.kind === 'wolf' && !a.dead) { a.dead = true; parts(a.x, a.y, 6, '#8fd8f0'); }
+      for (let i = 0; i < (R === 'pack' ? 3 : 2); i++) { const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); summonAlly('wolf', q[0], q[1], st.pw.alpha ? { coeff: 0.4 + r * 0.07, hpM: 0.7, conv: R === 'frost' ? 'cold' : null } : { coeff: 0.4 + r * 0.07, life: 12, inv: true, conv: R === 'frost' ? 'cold' : null }); } sfx('growl'); break;
     case 'golem': {
       for (const a of G.allies) if (a.kind === 'golem') a.dead = true;
       const q = freeSpotNear(pl.x, pl.y, 0.9, 1.6); summonAlly('golem', q[0], q[1], { coeff: 1.1 + r * 0.2, hpM: 1.3 + r * 0.2, taunt: true, slam: true, magma: R === 'magma', bulwark: R === 'bulwark' }); G.shake = 0.15; sfx('boom'); break;
     }
     case 'pact': {
       const live = G.allies.filter(a => !a.dead); if (!live.length) { if (!(pl.oomT > G.time)) { pl.oomT = G.time + 0.8; num(pl.x, pl.y, 'No minions', '#a878e8'); } ok = false; break; }
-      setBuff('pact', 6, 0.4 + r * 0.1); if (R === 'feast') setBuff('feast', 6); sfx('cry');
-      for (const a of live) { a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.5); ring(a.x, a.y, 0.9, '#a878e8'); if (R === 'nova') { ring(a.x, a.y, 1.8, '#a878e8'); aoe(a.x, a.y, 1.8, e => playerHit(e, allyM(), { school: S_, noProc: 1, minion: 1 })); } }
+      const pd = st.pw.sacrifice ? 12 : 6;
+      setBuff('pact', pd, 0.4 + r * 0.1); if (R === 'feast') setBuff('feast', pd); sfx('cry');
+      if (st.pw.sacrifice) { const v = live.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0], x = v.x, y = v.y; v.burst = false; killAlly(v); ring(x, y, 2.6, '#a878e8', 0.4); fxPush({ k: 'pillar', x, y, col: '#a878e8', dur: 0.6, w: 0.8 }); sfx('boom'); G.shake = Math.max(G.shake, 0.2); aoe(x, y, 2.6, e => playerHit(e, 5 * allyM(), { school: S_, noProc: 1, minion: 1 })); }
+      for (const a of live) { if (a.dead) continue; a.hp = Math.min(a.maxHp, a.hp + a.maxHp * 0.5); ring(a.x, a.y, 0.9, '#a878e8'); if (R === 'nova') { ring(a.x, a.y, 1.8, '#a878e8'); aoe(a.x, a.y, 1.8, e => playerHit(e, allyM(), { school: S_, noProc: 1, minion: 1 })); } }
       break;
     }
     default: ok = false;
   }
   if (!ok) return false;
   if (!free) {
-    if (!(st.pw.set_archon && chance(0.2))) pl.mp -= skillCost(id);
+    if (!(st.pw.set_archon && chance(0.2))) { if (lifeCost) { pl.hp -= lifeCost; num(pl.x, pl.y - 0.2, '-' + lifeCost, '#c8352f'); } else pl.mp -= skillCost(id); }
+    if (pl.souls > 0) { setBuff('souls', 5, pl.souls * 0.12); num(pl.x, pl.y - 0.7, pl.souls + ' souls', '#a878e8', true); ring(pl.x, pl.y, 1.6, '#a878e8', 0.4); pl.souls = 0; }
+    pl.castN = (pl.castN || 0) + 1;
+    if (st.pw.starfall && pl.castN % 5 === 0) { const t = nearestEnemy(8, true); if (t) { G.zones.push({ k: 'meteor', x: t.x, y: t.y, r: 2.5, t: 0, delay: 1, coeff: 4.5 + Math.max(1, rank('meteor')) * 0.8, conv: 'fire', col: ELCOL.fire }); num(pl.x, pl.y - 0.7, 'Starfall', '#ff7a2f', true); } else pl.castN--; }
     pl.cds[id] = skillCd(id);
+    if (id === 'cleave' && pl.reap) { pl.cds.cleave = 0.15; if (lifeCost) pl.hp = Math.min(st.maxHp, pl.hp + lifeCost); else pl.mp = Math.min(st.maxMp, pl.mp + skillCost(id)); num(pl.x, pl.y - 0.6, 'Reap', '#ffd9a0'); }
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
   pl.actT = 0.5; if (G.tut) G.tut.cast = true; flairCast(id); logCast(id);
@@ -2181,7 +2269,9 @@ function evade() {
   if (ml > 0.2) { dx /= ml; dy /= ml; }
   else { const e = nearestEnemy(4, true); if (e) { const d = dist(pl.x, pl.y, e.x, e.y) || 1; dx = (pl.x - e.x) / d; dy = (pl.y - e.y) / d; } else { dx = Math.cos(pl.dir); dy = Math.sin(pl.dir); } }
   if (G.tut) G.tut.rolled = true;
-  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = G.st.tal.quickstep ? 0.77 : 1.1; if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
+  logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = (G.st.tal.quickstep ? 0.77 : 1.1) * (G.st.pw.juggernaut ? 0.7 : 1);
+  if (G.st.pw.deathmark) pl.markArmed = true;
+  if (G.st.pw.caltrops && !(pl.calCd > G.time)) { pl.calCd = G.time + 3; dropTrap(pl.x, pl.y, Math.max(1, rank('trap')), rn('trap')); } if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
 function tip(key, txt) { if (G.tut) return; if (!P.tips) P.tips = {}; if (P.tips[key]) return; P.tips[key] = 1; toast(txt, '#f3c98a', 6500); }
@@ -2210,9 +2300,11 @@ function updatePlayer(dt) {
   if (pl.momT > 0) pl.momT -= dt; if (pl.retT > 0) pl.retT -= dt;
   if (G.st.tal.crowd) { pl.crowdT = (pl.crowdT || 0) - dt; if (pl.crowdT <= 0) { pl.crowdT = 0.25; let n = 0; for (const e of G.ens) if (!e.dead && dist(pl.x, pl.y, e.x, e.y) < 3.2) n++; pl.crowdN = n; } }
   if (S.aflask && pl.hp < st.maxHp * 0.3 && pl.flask > 0) useFlask();
+  { const ob = buffOn('orbit'); if (ob) { pl.orbT = (pl.orbT || 0) - dt; if (pl.orbT <= 0) { pl.orbT = 0.3; for (const e of G.ens.slice()) if (!e.dead && dist(pl.x, pl.y, e.x, e.y) < 1.9 + e.r) playerHit(e, ob.v * 0.45, { school: 'finesse', addPois: 0.3, noProc: 1 }); } } }
   if (pl.roll) {
     const R = pl.roll; R.t += dt;
     if (!moveEnt(pl, R.dx * 10.5 * dt, R.dy * 10.5 * dt)) R.t = R.dur;
+    if (G.st.pw.juggernaut) { R.hit = R.hit || new Set(); for (const e of G.ens) if (!e.dead && !R.hit.has(e) && dist(pl.x, pl.y, e.x, e.y) < 0.75 + e.r) { R.hit.add(e); playerHit(e, 1, { stun: 0.7, kb: 0.45, noProc: 1 }); } }
     if (Math.floor(R.t * 30) % 2 === 0) G.fx.push({ k: 'ghost', x: pl.x, y: pl.y, t: 0, dur: 0.18 });
     if (R.t >= R.dur) pl.roll = null;
     pl.step += dt * 12; updateVis(); return;
@@ -2221,14 +2313,14 @@ function updatePlayer(dt) {
   if (pl.leap) {
     const L = pl.leap; L.t += dt; const k = Math.min(1, L.t / L.dur);
     pl.x = L.sx + (L.tx - L.sx) * k; pl.y = L.sy + (L.ty - L.sy) * k; pl.hop = Math.sin(k * Math.PI) * 1.2;
-    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); flairSlam(pl.x, pl.y, 2.1); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
+    if (k >= 1) { pl.leap = null; pl.hop = 0; G.shake = 0.25; if (G.st.pw.gravity) { for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > 1.2 && d < 5 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; const n = Math.ceil((d - 1) / 0.2); for (let i = 0; i < n; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } fxPush({ k: 'shock', x: pl.x, y: pl.y, r: 5, col: '#b46cff', dur: 0.35 }); } ring(pl.x, pl.y, 2.1, '#ffd9a0'); parts(pl.x, pl.y, 14, '#b9b3a5', 5); flairSlam(pl.x, pl.y, 2.1); sfx('boom'); aoe(pl.x, pl.y, 2.1, e => playerHit(e, 1.5 + L.r * 0.3, { school: 'might', stun: 1, kb: 0.5 })); if (L.R === 'quake') pzone(pl.x, pl.y, 2.1, 3, 0.6, 'might', null, '#c9a070'); }
     updateVis(); return;
   }
   // move
   let mx = input.mx, my = input.my; const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   let sp = 4.3 * (1 + st.move / 100);
-  if (pl.chillT > 0) sp *= 0.7; if (buffOn('haste')) sp *= 1.3; if (pl.swing) sp *= 0.8; if (pl.whirl > 0) sp *= 0.85;
+  if (pl.chillT > 0) sp *= 0.7; if (buffOn('haste')) sp *= 1.3; if (pl.swing) sp *= 0.8; if (pl.whirl > 0 && !st.pw.cyclone) sp *= 0.85;
   if (ml > 0.15) {
     moveEnt(pl, mx * sp * dt, my * sp * dt);
     if (!pl.swing) { pl.dir = Math.atan2(my, mx); if (Math.abs(mx) > 0.2) pl.face = mx < 0 ? -1 : 1; }
@@ -2239,6 +2331,7 @@ function updatePlayer(dt) {
   // whirlwind
   if (pl.whirl > 0) {
     pl.whirl -= dt; pl.whirlT -= dt; pl.spin = (pl.spin || 0) + dt * 22;
+    if (st.pw.cyclone && pl.whirl <= 0.25 && pl.whirl > 0) { const c = st.pw.bloodprice ? 0 : 4; if (pl.mp >= c && !(st.pw.bloodprice && pl.hp < st.maxHp * 0.12)) { pl.mp -= c; if (st.pw.bloodprice) pl.hp -= st.maxHp * 0.015; pl.whirl += 0.5; } }
     if (pl.whirlT <= 0) { pl.whirlT = 0.25; const rg = (st.proj ? 1.6 : st.range) + 0.5; G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.spin, arc: 6.28, r: rg, t: 0, dur: 0.2, col: '#e8dcc0', follow: 1 }); const WR = rn('whirl'); if (WR === 'vortex') for (const e of G.ens) { if (e.dead || e.boss || e.fixed || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y); if (d > rg && d < rg + 3 && los(pl.x, pl.y, e.x, e.y)) { e.aggro = true; for (let i = 0; i < 3; i++) moveEnt(e, (pl.x - e.x) / d * 0.2, (pl.y - e.y) / d * 0.2); } } aoe(pl.x, pl.y, rg, e => playerHit(e, 0.55 + pl.whirlR * 0.1, { school: 'might', conv: WR === 'pyre' ? 'fire' : undefined })); sfx('swing'); }
     return;
   }
@@ -2246,7 +2339,7 @@ function updatePlayer(dt) {
   let aspd = st.aps; const fl = buffOn('flurry'); if (fl) aspd *= 1 + fl.v; if (buffOn('haste')) aspd *= 1.3; if (buffOn('wind')) aspd *= 1.4; if (st.pw.set_blood && pl.hp < st.maxHp * 0.5) aspd *= 1.2;
   if (pl.swing) {
     const sw = pl.swing; sw.t += dt;
-    if (!sw.hit && sw.t >= sw.dur * 0.38) { sw.hit = true; basicHit(); }
+    if (!sw.hit && sw.t >= sw.dur * 0.38) { sw.hit = true; basicHit(); if (st.pw.banner && buffOn('warcry')) G.projs.push({ x: pl.x, y: pl.y, vx: Math.cos(pl.dir) * 10, vy: Math.sin(pl.dir) * 10, r: 0.4, life: 0.55, own: 'p', col: '#ff8b2b', big: 1, pierce: 1, hit: e => playerHit(e, 0.8, { school: 'might', noProc: 1 }) }); }
     if (sw.t >= sw.dur) pl.swing = null;
   } else {
     const reach = st.proj ? st.range : st.range + 0.15;
@@ -2338,7 +2431,7 @@ function pickTarget(e) {
   return best;
 }
 /* ---- minions ---- */
-function allyM() { const p = buffOn('pact'), lg = G.st.pw.lg_grave; return (1 + rank('gravemight') * 0.1) * (p ? 1 + p.v : 1) * (lg ? 1 + (15 + lg * 2) / 100 : 1); }
+function allyM() { const p = buffOn('pact'), lg = G.st.pw.lg_grave; return (1 + rank('gravemight') * 0.1) * (p ? 1 + p.v : 1) * (lg ? 1 + (15 + lg * 2) / 100 : 1) * (G.st.pw.overseer ? 1.8 : 1); }
 function summonAlly(kind, x, y, o) {
   const D = ALLY[kind];
   const a = Object.assign({ kind, x, y, r: D.r, spd: D.spd, aps: D.aps, cd: 0.4, flash: 0, bob: rnd(6.28), face: 1, dead: false, stuck: 0, tt: 0 }, o);
@@ -2348,7 +2441,7 @@ function summonAlly(kind, x, y, o) {
 }
 function hurtAlly(a, dmg, src) {
   if (a.dead || a.inv) return;
-  dmg *= (a.bulwark ? 0.5 : 1); a.hp -= dmg; a.flash = 0.12;
+  dmg *= (a.bulwark ? 0.5 : 1) * (G.st.pw.overseer ? 0.5 : 1); a.hp -= dmg; a.flash = 0.12;
   if (a.hp <= 0) killAlly(a);
 }
 function killAlly(a) {
@@ -4055,6 +4148,13 @@ function flairProjs(sx, sy, lit) {
 }
 function flairFx(sx, sy, drawSpr, drawSprX) {
   const t = G.time;
+  if (G.pl && G.mode === 'dungeon') {
+    const pl = G.pl, ob = buffOn('orbit');
+    if (ob) for (let i = 0; i < 6; i++) { const a = t * 7 + i * 1.047, X = sx(pl.x + Math.cos(a) * 1.7), Y = sy(pl.y + Math.sin(a) * 1.7 * 0.8) - TS * 0.25, r = TS * 0.1 * Math.min(1, ob.t * 2); ctx.save(); ctx.translate(X, Y); ctx.rotate(a + 1.57 + t * 20); ctx.fillStyle = '#f1ead8'; ctx.beginPath(); ctx.moveTo(r * 2.4, 0); ctx.lineTo(-r * 1.2, -r * 0.7); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(-r * 1.2, r * 0.7); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a5a30'; ctx.lineWidth = DPR; ctx.stroke(); ctx.restore(); }
+    for (const e of G.ens) if (!e.dead && e.markT > t && visAt(e.x, e.y)) { const X = sx(e.x), Y = sy(e.y) - TS * (0.95 * e.scale + 0.25) + Math.sin(t * 6) * TS * 0.04, r = TS * 0.16; ctx.strokeStyle = '#ff3a2a'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.moveTo(X, Y - r); ctx.lineTo(X + r, Y); ctx.lineTo(X, Y + r); ctx.lineTo(X - r, Y); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X - r * 1.6, Y); ctx.lineTo(X + r * 1.6, Y); ctx.moveTo(X, Y - r * 1.6); ctx.lineTo(X, Y + r * 1.6); ctx.stroke(); }
+    if (pl.souls > 0) for (let i = 0; i < pl.souls; i++) { const a = t * 2.2 + i * 6.283 / pl.souls; ctx.fillStyle = 'rgba(168,120,232,0.9)'; ctx.beginPath(); ctx.arc(sx(pl.x + Math.cos(a) * 0.6), sy(pl.y + Math.sin(a) * 0.3) - TS * 0.9, TS * 0.05, 0, 6.283); ctx.fill(); }
+    if (pl.markArmed && G.st.pw.deathmark) { ctx.strokeStyle = 'rgba(255,58,42,0.8)'; ctx.lineWidth = DPR * 1.5; ctx.beginPath(); ctx.arc(sx(pl.x), sy(pl.y) - TS * 0.2, TS * 0.5, t * 5, t * 5 + 2); ctx.stroke(); }
+  }
   for (const f of G.fx) {
     const k = f.t / f.dur, fx_ = f.follow && G.pl ? G.pl.x : f.x, fy_ = f.follow && G.pl ? G.pl.y : f.y;
     if (f.k === 'arc') { // a blade's wake: a crescent of light that thins as it sweeps
@@ -4327,6 +4427,22 @@ function renderPanel() {
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (UI.sheet) renderSheet();
 }
+/* ---- the Codex ---- */
+function codexSlab() {
+  const n = codexCount(), set = P.relics.filter(k => k && P.codex[k]).length, open = Math.min(3, n) - set;
+  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' of ' + LEGENDS.length + ' powers known · ' + set + ' of 3 bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
+}
+function codexHTML() {
+  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }[L.sch] : 'Any hero';
+  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} of ${LEGENDS.length} known.${camp ? '' : ' Powers can be changed at camp.'}</p>`;
+  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null; return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
+  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power]);
+  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.</p>`;
+  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on ? '<span class="sub">Bound</span>' : ''}</div>`; }
+  if (!known.length) h += '<p class="hint">None of these found yet.</p>';
+  if (unk.length) h += `<p class="sub" style="margin-top:10px">Still out there: ${unk.map(L => { const k = BASES[L.base].kind.toLowerCase(), a = /^[aeiou]/.test(k) ? 'an ' : 'a '; return a + k + (L.sk ? ' that bends ' + SKILLS[L.sk].name : L.sch ? ' for ' + tag(L) : ''); }).join(' · ')}</p>`;
+  return h + '<button type="button" class="btn" data-act="mclose">Close</button>';
+}
 function powerHTML(st) { return `<div class="kv two"><span>Attack damage/s</span><b>${fmt(st.dps)}</b><span>Skill power</span><b>${fmt(st.skillPow)}</b><span>Toughness</span><b>${fmt(st.tough)}</b><span>Life</span><b>${st.maxHp}</b></div>`; }
 const TABS = {
   camp() {
@@ -4342,6 +4458,7 @@ const TABS = {
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
       <button type="button" class="btn go" data-act="descend">Descend</button>
+      ${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>
     ${endgameHTML()}
@@ -4522,12 +4639,12 @@ function renderSheet() {
   it.sock.forEach(g => { if (g && g.L) { const lg = P.lgems[g.L]; s += `<li class="gem"><span style="color:${LGEMS[g.L].col}">◆ ${LGEMS[g.L].name}${lg ? ' · rank ' + lg.r : ''}: ${LGEMS[g.L].desc(lg ? lg.r : 1)}</span></li>`; } else if (g) { const gs = gemStat(g, it.base); s += `<li class="gem"><span>◆ ${gemName(g)}: ${STAT_FMT[gs[0]](gs[1])}</span></li>`; } else s += `<li class="empty">◇ Empty socket</li>`; });
   s += '</ul>';
   if (canEnch) s += `<p class="sub">Reroll one affix: ${costText(enchCost(it))}.${it.ench !== undefined ? ' This item is bound to that one affix.' : ' The first affix you reroll is the only one you can reroll again.'}</p>`;
-  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p>`;
+  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p><p class="hint" style="margin-top:-4px">${P.codex && P.codex[it.power] ? 'This power is already in your Codex.' : 'Salvage it to keep this power in your Codex for good.'}</p>`;
   if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
   if (f.where !== 'equip') {
     const v = verdict(it), sl = v.slot, c = v, cur = P.equip[sl];
     const gain = [['Attack', v.dps], ['Skills', v.skill], ['Toughness', v.tough]], ups = gain.filter(g => g[1] > 0.005).map(g => g[0]), dns = gain.filter(g => g[1] < -0.005).map(g => g[0]);
-    s += v.k === 'up' ? `<p class="vd up">▲ Upgrade${v.empty ? ': that slot is empty.' : ': better, and nothing given up.'}</p>` : v.k === 'swap' ? `<p class="vd swap">◆ Trade-off: more ${ups.join(' and ')}${dns.length ? ', less ' + dns.join(' and ') : ''}.${v.loses.length ? ' Gives up ' + v.loses.join(', ') + '.' : ''}${v.style ? (BASES[it.base].proj ? ' It also moves you to ranged.' : ' It also moves you into melee.') : ''} Your call.</p>` : v.k === 'keep' ? `<p class="vd">No stronger on paper, but its power may suit another build.</p>` : `<p class="vd less">Lesser: ${ups.length ? 'not enough gained for what it costs' : 'weaker than what you wear'}${v.loses.length ? ', and it gives up ' + v.loses.join(', ') : ''}${it.lk ? '. Locked' : ''}.</p>`;
+    s += v.k === 'up' ? `<p class="vd up">▲ Upgrade${v.empty ? ': that slot is empty.' : ': better, and nothing given up.'}</p>` : v.k === 'swap' ? `<p class="vd swap">◆ Trade-off: more ${ups.join(' and ')}${dns.length ? ', less ' + dns.join(' and ') : ''}.${v.loses.length ? ' Gives up ' + v.loses.join(', ') + '.' : ''}${v.bend ? ' Its power changes how you fight: read it before you put it on.' : ''}${v.style ? (BASES[it.base].proj ? ' It also moves you to ranged.' : ' It also moves you into melee.') : ''} Your call.</p>` : v.k === 'keep' ? `<p class="vd">No stronger on paper, but its power may suit another build.</p>` : `<p class="vd less">Lesser: ${ups.length ? 'not enough gained for what it costs' : 'weaker than what you wear'}${v.loses.length ? ', and it gives up ' + v.loses.join(', ') : ''}${it.lk ? '. Locked' : ''}.</p>`;
     const d = (nm, v) => `<span class="${v > 0.005 ? 'upc' : v < -0.005 ? 'dnc' : 'eqc'}">${nm} ${v > 0.005 ? '▲' : v < -0.005 ? '▼' : '='} ${Math.abs(v) > 9.99 ? '999+' : Math.round(Math.abs(v) * 100)}%</span>`;
     s += `<div class="cmp"><span class="eqc">${cur ? 'Replacing ' + esc(itemName(cur)) + ':' : 'Empty slot:'}</span>${d('Attack', c.dps)}${d('Skills', c.skill)}${d('Toughness', c.tough)}${v.gems ? '<span class="eqc">counting your gems moved across</span>' : ''}</div>`;
   }
@@ -4549,7 +4666,7 @@ function renderSheet() {
     if (it.sock.some(g => !g)) s += `<button type="button" class="btn wide" data-act="gempick" ${gemCount() ? '' : 'disabled'}>Socket a gem${gemCount() ? '' : '<small>no gems in pouch</small>'}</button>`;
     if (f.where === 'inv') {
       const y = salvageYield(it);
-      s += `<button type="button" class="btn" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}<small>${it.rar >= 2 ? 'rare materials' : Object.keys(y).map(k => MATS[k].name).join(', ')}</small></button>`;
+      s += `<button type="button" class="btn" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}<small>${it.power && !(P.codex && P.codex[it.power]) ? 'learn its power' : it.rar >= 2 ? 'rare materials' : Object.keys(y).map(k => MATS[k].name).join(', ')}</small></button>`;
       s += camp ? `<button type="button" class="btn" data-act="sell" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'sell' ? 'Tap again' : 'Sell'}<small>${fmt(itemValue(it))} gold</small></button>` : `<button type="button" class="btn" disabled>Sell<small>at camp</small></button>`;
       s += `<button type="button" class="btn wide" data-act="lock">${it.lk ? 'Unlock' : 'Lock'}<small>${it.lk ? 'allow salvage and sale again' : 'never scrapped, salvaged or sold'}</small></button>`;
       if (camp) s += `<button type="button" class="btn wide" data-act="stash" ${P.stash.length >= STASH_MAX ? 'disabled' : ''}>Move to stash</button>`;
@@ -4587,7 +4704,7 @@ const ACT = {
     const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv') return;
     if (f.it.lk) return;
     if (f.it.rar >= 2 && !confirmTap('salvage')) return;
-    returnGems(f.it); addMats(salvageYield(f.it)); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
+    returnGems(f.it); codexLearn(f.it); addMats(salvageYield(f.it)); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
   },
   sell() {
     const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv') return;
@@ -4640,7 +4757,7 @@ const ACT = {
     for (const it of P.inv) delete it.skipEq;
     if (n) { sfx('level'); toast(n + ' upgrade' + (n > 1 ? 's' : '') + ' equipped', '#8fdc4a'); } else toast('The pieces they would replace are locked', '#b9b3a5');
   },
-  salvless() { const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('salvless')) return; for (const it of L) { returnGems(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); if (UI.bagF === 'less') UI.bagF = 'all'; },
+  salvless() { const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('salvless')) return; for (const it of L) { returnGems(it); codexLearn(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); if (UI.bagF === 'less') UI.bagF = 'all'; },
   sellless() { if (G.mode !== 'camp') return; const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('sellless')) return; let g = 0; for (const it of L) { returnGems(it); g += itemValue(it); } P.gold += g; P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' sold for ' + fmt(g) + ' gold', '#e0b23c'); if (UI.bagF === 'less') UI.bagF = 'all'; },
   sellall(d) { const r = +d.r; if (!P.inv.some(it => it.rar === r)) return; if (!confirmTap('sellall' + r)) return; P.inv = P.inv.filter(it => { if (it.rar !== r) return true; returnGems(it); P.gold += itemValue(it); return false; }); sfx('coin'); },
   pg(d) { const n = Math.min(+d.n, P.pg.pts); if (n <= 0 || !PARAGON[d.k]) return; P.pg[d.k] += n; P.pg.pts -= n; },
@@ -4653,6 +4770,8 @@ const ACT = {
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
   clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
+  cxclass(d) { UI.cx = d.k; },
+  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
   copylog() {
     const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -4795,6 +4914,8 @@ function renderModal() {
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
     h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+  } else if (M.kind === 'codex') {
+    h = codexHTML();
   } else if (M.kind === 'playlog') {
     logSave(); h = `<h4>Play log</h4>${logHTML()}<p class="hint">To share it, copy the text below and paste it into your chat with Claude.</p><textarea id="logTxt" readonly rows="4" style="width:100%;font:12px monospace;background:#120d0b;color:#b9b3a5;border:1px solid var(--edge);padding:6px">${logExport().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea><div class="row"><button type="button" class="btn go" data-act="copylog">Copy the log</button><button type="button" class="btn" data-act="mclose">Close</button></div>`;
   } else if (M.kind === 'savecode') {

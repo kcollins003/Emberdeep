@@ -65,7 +65,10 @@ function makeItem(ilvl, o) {
   }
   if (rar === 3) {
     const opts = LEGENDS.filter(l => !o.base || l.base === o.base);
-    leg = pick(opts.length ? opts : LEGENDS); base = leg.base;
+    // lean toward powers for the school you play, without shutting the others out
+    const pool = opts.length ? opts : LEGENDS, mine = P && SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null, w = {};
+    pool.forEach((l, i) => { w[i] = !l.sch ? 2 : l.sch === mine ? 3.5 : 0.8; });
+    leg = pool[+wpick(w)]; base = leg.base;
   }
   const b = BASES[base];
   const it = { id: uid(), base, ilvl, rar, plus: 0, aff: [], sock: [] };
@@ -99,7 +102,7 @@ function affText(a) { return STAT_FMT[AFFIXES[a.a].stat](a.v); }
 function gemStat(g, base) { const G = GEMS[g.k], pr = BASES[base].g === 'W' ? G.w : G.a; return [pr[0], pr[1][g.t]]; }
 function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS[g.k].name; }
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
-function endgameDefaults() { P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
+function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
 function flaskMax() { return P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
@@ -127,6 +130,15 @@ function costText(c) { return Object.keys(c).map(k => k === 'gold' ? fmt(c[k]) +
 
 /* ---- stats ---- */
 const STAT_KEYS = ['str', 'dex', 'int', 'vit', 'life', 'mana', 'armor', 'armorPct', 'dmgPct', 'skillDmg', 'addPhys', 'addFire', 'addCold', 'addLight', 'addPois', 'aspd', 'crit', 'critDmg', 'resFire', 'resCold', 'resLight', 'resPois', 'resAll', 'loh', 'leech', 'mf', 'gf', 'move', 'hpRegen', 'mpRegen', 'thorns', 'cdr', 'dodge', 'block', 'xp', 'stun'];
+// taking a legendary apart keeps its power
+function codexLearn(it) {
+  if (!it || !it.power || !LEGEND_BY_POWER[it.power] || !P.codex) return false;
+  if (P.codex[it.power]) return false;
+  P.codex[it.power] = 1; const L = LEGEND_BY_POWER[it.power];
+  toast('Codex: ' + L.name + ' learned', '#ff8b2b', 6500); sfx('legend'); logChoice('codex power');
+  return true;
+}
+function codexCount() { return P.codex ? Object.keys(P.codex).filter(k => LEGEND_BY_POWER[k]).length : 0; }
 function rank(id) { return P.skills[id] || 0; }
 function computeStats(swap) {
   const s = {}; STAT_KEYS.forEach(k => s[k] = 0);
@@ -145,6 +157,7 @@ function computeStats(swap) {
     if (it.power) pw[it.power] = 1;
     if (it.set && SETS[it.set]) (sc[it.set] = sc[it.set] || {})[it.base] = 1;
   }
+  if (P.relics) for (const k of P.relics) if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k]) pw[k] = 1;
   s.sets = {};
   for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) for (const b in SETS[k].b2) s[b] += SETS[k].b2[b]; if (n >= 3) pw['set_' + k] = 1; }
   if (pw.set_fool) s.move += 12;
@@ -227,11 +240,14 @@ function verdict(it, cur) {
     for (const u in a) if (a[u] > (b[u] || 0) + 0.001) loses.push(UTIL[u]);
     if (old.rar >= 3 && !(it.rar >= 3 && it.power === old.power && it.set === old.set)) loses.push(old.set ? 'a set piece' : 'a legendary power');
   }
+  // a power that changes how you fight is never put on for you: it is a choice
+  const bend = !!(it.power && LEGEND_BY_POWER[it.power] && LEGEND_BY_POWER[it.power].ask);
   let k;
-  if (!style && !loses.length && lo > -0.01 && tough > -0.01 && (!old || net >= 0.04)) k = 'up';
+  if (!style && !loses.length && !bend && lo > -0.01 && tough > -0.01 && (!old || net >= 0.04)) k = 'up';
   else if (net >= (style ? 0.15 : 0.05) && Math.max(off, tough) >= 0.05) k = 'swap';
   else k = it.rar >= 3 ? 'keep' : 'less';
-  return { k, score: net, off, dps, skill, tough, slot: sl, gems, empty: !old, style, loses };
+  if (bend && k === 'up') k = 'swap';
+  return { k, score: net, off, dps, skill, tough, slot: sl, gems, empty: !old, style, loses, bend };
 }
 // Stats the damage and toughness figures do not capture. A piece that loses any of them is never called a plain upgrade.
 const UTIL = { mf: 'Magic Find', gf: 'Gold Find', xp: 'Experience', move: 'Movement Speed', cdr: 'Cooldown Reduction', mana: 'Mana', mpRegen: 'Mana Regen' };

@@ -326,3 +326,16 @@ body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
 #bDescend:not([hidden]) { animation: descpulse 1.2s ease-in-out infinite; }
 @keyframes descpulse { 50% { box-shadow: 0 0 22px rgba(226, 98, 43, .85); } }
 @media (prefers-reduced-motion: reduce) { .pb, .btn, .big { transition: none; } .sk.rdy, #panel:not([hidden]), #mcard, #card, #title h1, #title .tbox > *, #death .tbox, #bDescend:not([hidden]) { animation: none; } }
+
+/* ---- 2.3: the Codex ---- */
+.cxslots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.cxs { border: 1px solid var(--edge); background: #17110e; padding: 8px 4px; text-align: center; min-height: 58px; color: var(--dim); }
+.cxs small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.cxs b { display: block; font-size: 13px; line-height: 1.2; margin-top: 3px; color: var(--dim); font-weight: normal; }
+.cxs.full b { color: #ff8b2b; }
+.cxs.on { border-color: var(--ember, #e2622b); background: #241812; }
+.cxp { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--edge); padding: 8px; margin-top: 6px; background: #17110e; }
+.cxp.on { border-color: #ff8b2b; }
+.cxp b { color: #ff8b2b; } .cxp small { color: var(--dim); } .cxp p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; }
+.cxp .mini { flex: none; width: auto; min-width: 64px; padding: 0 10px; white-space: nowrap; }
+.cxp > div { min-width: 0; }

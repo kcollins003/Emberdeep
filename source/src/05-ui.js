@@ -177,6 +177,22 @@ function renderPanel() {
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (UI.sheet) renderSheet();
 }
+/* ---- the Codex ---- */
+function codexSlab() {
+  const n = codexCount(), set = P.relics.filter(k => k && P.codex[k]).length, open = Math.min(3, n) - set;
+  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' of ' + LEGENDS.length + ' powers known · ' + set + ' of 3 bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
+}
+function codexHTML() {
+  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }[L.sch] : 'Any hero';
+  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} of ${LEGENDS.length} known.${camp ? '' : ' Powers can be changed at camp.'}</p>`;
+  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null; return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
+  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power]);
+  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.</p>`;
+  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on ? '<span class="sub">Bound</span>' : ''}</div>`; }
+  if (!known.length) h += '<p class="hint">None of these found yet.</p>';
+  if (unk.length) h += `<p class="sub" style="margin-top:10px">Still out there: ${unk.map(L => { const k = BASES[L.base].kind.toLowerCase(), a = /^[aeiou]/.test(k) ? 'an ' : 'a '; return a + k + (L.sk ? ' that bends ' + SKILLS[L.sk].name : L.sch ? ' for ' + tag(L) : ''); }).join(' · ')}</p>`;
+  return h + '<button type="button" class="btn" data-act="mclose">Close</button>';
+}
 function powerHTML(st) { return `<div class="kv two"><span>Attack damage/s</span><b>${fmt(st.dps)}</b><span>Skill power</span><b>${fmt(st.skillPow)}</b><span>Toughness</span><b>${fmt(st.tough)}</b><span>Life</span><b>${st.maxHp}</b></div>`; }
 const TABS = {
   camp() {
@@ -192,6 +208,7 @@ const TABS = {
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
       <button type="button" class="btn go" data-act="descend">Descend</button>
+      ${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>
     ${endgameHTML()}
@@ -372,12 +389,12 @@ function renderSheet() {
   it.sock.forEach(g => { if (g && g.L) { const lg = P.lgems[g.L]; s += `<li class="gem"><span style="color:${LGEMS[g.L].col}">◆ ${LGEMS[g.L].name}${lg ? ' · rank ' + lg.r : ''}: ${LGEMS[g.L].desc(lg ? lg.r : 1)}</span></li>`; } else if (g) { const gs = gemStat(g, it.base); s += `<li class="gem"><span>◆ ${gemName(g)}: ${STAT_FMT[gs[0]](gs[1])}</span></li>`; } else s += `<li class="empty">◇ Empty socket</li>`; });
   s += '</ul>';
   if (canEnch) s += `<p class="sub">Reroll one affix: ${costText(enchCost(it))}.${it.ench !== undefined ? ' This item is bound to that one affix.' : ' The first affix you reroll is the only one you can reroll again.'}</p>`;
-  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p>`;
+  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p><p class="hint" style="margin-top:-4px">${P.codex && P.codex[it.power] ? 'This power is already in your Codex.' : 'Salvage it to keep this power in your Codex for good.'}</p>`;
   if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
   if (f.where !== 'equip') {
     const v = verdict(it), sl = v.slot, c = v, cur = P.equip[sl];
     const gain = [['Attack', v.dps], ['Skills', v.skill], ['Toughness', v.tough]], ups = gain.filter(g => g[1] > 0.005).map(g => g[0]), dns = gain.filter(g => g[1] < -0.005).map(g => g[0]);
-    s += v.k === 'up' ? `<p class="vd up">▲ Upgrade${v.empty ? ': that slot is empty.' : ': better, and nothing given up.'}</p>` : v.k === 'swap' ? `<p class="vd swap">◆ Trade-off: more ${ups.join(' and ')}${dns.length ? ', less ' + dns.join(' and ') : ''}.${v.loses.length ? ' Gives up ' + v.loses.join(', ') + '.' : ''}${v.style ? (BASES[it.base].proj ? ' It also moves you to ranged.' : ' It also moves you into melee.') : ''} Your call.</p>` : v.k === 'keep' ? `<p class="vd">No stronger on paper, but its power may suit another build.</p>` : `<p class="vd less">Lesser: ${ups.length ? 'not enough gained for what it costs' : 'weaker than what you wear'}${v.loses.length ? ', and it gives up ' + v.loses.join(', ') : ''}${it.lk ? '. Locked' : ''}.</p>`;
+    s += v.k === 'up' ? `<p class="vd up">▲ Upgrade${v.empty ? ': that slot is empty.' : ': better, and nothing given up.'}</p>` : v.k === 'swap' ? `<p class="vd swap">◆ Trade-off: more ${ups.join(' and ')}${dns.length ? ', less ' + dns.join(' and ') : ''}.${v.loses.length ? ' Gives up ' + v.loses.join(', ') + '.' : ''}${v.bend ? ' Its power changes how you fight: read it before you put it on.' : ''}${v.style ? (BASES[it.base].proj ? ' It also moves you to ranged.' : ' It also moves you into melee.') : ''} Your call.</p>` : v.k === 'keep' ? `<p class="vd">No stronger on paper, but its power may suit another build.</p>` : `<p class="vd less">Lesser: ${ups.length ? 'not enough gained for what it costs' : 'weaker than what you wear'}${v.loses.length ? ', and it gives up ' + v.loses.join(', ') : ''}${it.lk ? '. Locked' : ''}.</p>`;
     const d = (nm, v) => `<span class="${v > 0.005 ? 'upc' : v < -0.005 ? 'dnc' : 'eqc'}">${nm} ${v > 0.005 ? '▲' : v < -0.005 ? '▼' : '='} ${Math.abs(v) > 9.99 ? '999+' : Math.round(Math.abs(v) * 100)}%</span>`;
     s += `<div class="cmp"><span class="eqc">${cur ? 'Replacing ' + esc(itemName(cur)) + ':' : 'Empty slot:'}</span>${d('Attack', c.dps)}${d('Skills', c.skill)}${d('Toughness', c.tough)}${v.gems ? '<span class="eqc">counting your gems moved across</span>' : ''}</div>`;
   }
@@ -399,7 +416,7 @@ function renderSheet() {
     if (it.sock.some(g => !g)) s += `<button type="button" class="btn wide" data-act="gempick" ${gemCount() ? '' : 'disabled'}>Socket a gem${gemCount() ? '' : '<small>no gems in pouch</small>'}</button>`;
     if (f.where === 'inv') {
       const y = salvageYield(it);
-      s += `<button type="button" class="btn" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}<small>${it.rar >= 2 ? 'rare materials' : Object.keys(y).map(k => MATS[k].name).join(', ')}</small></button>`;
+      s += `<button type="button" class="btn" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}<small>${it.power && !(P.codex && P.codex[it.power]) ? 'learn its power' : it.rar >= 2 ? 'rare materials' : Object.keys(y).map(k => MATS[k].name).join(', ')}</small></button>`;
       s += camp ? `<button type="button" class="btn" data-act="sell" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'sell' ? 'Tap again' : 'Sell'}<small>${fmt(itemValue(it))} gold</small></button>` : `<button type="button" class="btn" disabled>Sell<small>at camp</small></button>`;
       s += `<button type="button" class="btn wide" data-act="lock">${it.lk ? 'Unlock' : 'Lock'}<small>${it.lk ? 'allow salvage and sale again' : 'never scrapped, salvaged or sold'}</small></button>`;
       if (camp) s += `<button type="button" class="btn wide" data-act="stash" ${P.stash.length >= STASH_MAX ? 'disabled' : ''}>Move to stash</button>`;
@@ -437,7 +454,7 @@ const ACT = {
     const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv') return;
     if (f.it.lk) return;
     if (f.it.rar >= 2 && !confirmTap('salvage')) return;
-    returnGems(f.it); addMats(salvageYield(f.it)); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
+    returnGems(f.it); codexLearn(f.it); addMats(salvageYield(f.it)); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
   },
   sell() {
     const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv') return;
@@ -490,7 +507,7 @@ const ACT = {
     for (const it of P.inv) delete it.skipEq;
     if (n) { sfx('level'); toast(n + ' upgrade' + (n > 1 ? 's' : '') + ' equipped', '#8fdc4a'); } else toast('The pieces they would replace are locked', '#b9b3a5');
   },
-  salvless() { const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('salvless')) return; for (const it of L) { returnGems(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); if (UI.bagF === 'less') UI.bagF = 'all'; },
+  salvless() { const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('salvless')) return; for (const it of L) { returnGems(it); codexLearn(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); if (UI.bagF === 'less') UI.bagF = 'all'; },
   sellless() { if (G.mode !== 'camp') return; const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('sellless')) return; let g = 0; for (const it of L) { returnGems(it); g += itemValue(it); } P.gold += g; P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' sold for ' + fmt(g) + ' gold', '#e0b23c'); if (UI.bagF === 'less') UI.bagF = 'all'; },
   sellall(d) { const r = +d.r; if (!P.inv.some(it => it.rar === r)) return; if (!confirmTap('sellall' + r)) return; P.inv = P.inv.filter(it => { if (it.rar !== r) return true; returnGems(it); P.gold += itemValue(it); return false; }); sfx('coin'); },
   pg(d) { const n = Math.min(+d.n, P.pg.pts); if (n <= 0 || !PARAGON[d.k]) return; P.pg[d.k] += n; P.pg.pts -= n; },
@@ -503,6 +520,8 @@ const ACT = {
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
   clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
+  cxclass(d) { UI.cx = d.k; },
+  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
   copylog() {
     const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -645,6 +664,8 @@ function renderModal() {
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
     h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+  } else if (M.kind === 'codex') {
+    h = codexHTML();
   } else if (M.kind === 'playlog') {
     logSave(); h = `<h4>Play log</h4>${logHTML()}<p class="hint">To share it, copy the text below and paste it into your chat with Claude.</p><textarea id="logTxt" readonly rows="4" style="width:100%;font:12px monospace;background:#120d0b;color:#b9b3a5;border:1px solid var(--edge);padding:6px">${logExport().replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea><div class="row"><button type="button" class="btn go" data-act="copylog">Copy the log</button><button type="button" class="btn" data-act="mclose">Close</button></div>`;
   } else if (M.kind === 'savecode') {
