@@ -252,7 +252,10 @@ function updateVis(force) {
 function visAt(x, y) { const m = G.map; return m.vis[Math.floor(y) * m.w + Math.floor(x)] === 1; }
 
 /* ---- fx helpers ---- */
-function num(x, y, txt, col, big) { if (!S.nums && typeof txt === 'number') return; G.nums.push({ x: x + rnd(-0.2, 0.2), y: y - 0.4, txt: typeof txt === 'number' ? fmt(Math.max(1, txt)) : txt, col, t: 0, big }); if (G.nums.length > 60) G.nums.shift(); }
+function num(x, y, txt, col, big) { if (!S.nums && typeof txt === 'number') return;
+  if (typeof txt === 'number') { const v = Math.max(1, txt); for (let i = G.nums.length - 1; i >= 0 && i >= G.nums.length - 12; i--) { const n = G.nums[i]; if (n.v && n.t < 0.22 && n.col === col && !n.big === !big && Math.abs(n.ox - x) < 0.35 && Math.abs(n.oy - y) < 0.35) { n.v += v; n.txt = fmt(n.v); n.t = Math.min(n.t, 0.05); return; } }
+    G.numSide = -(G.numSide || 1); G.nums.push({ x: x + rnd(-0.12, 0.12), y: y - 0.4, ox: x, oy: y, v, txt: fmt(v), col, t: 0, big, dx: G.numSide * rnd(0.25, 0.6) }); }
+  else G.nums.push({ x: x + rnd(-0.2, 0.2), y: y - 0.4, txt, col, t: 0, big }); if (G.nums.length > 60) G.nums.shift(); }
 function ring(x, y, r, col, dur) { G.fx.push({ k: 'ring', x, y, r, col, t: 0, dur: dur || 0.35 }); }
 function parts(x, y, n, col, sp) { for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(1, sp || 4); G.fx.push({ k: 'part', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col, t: 0, dur: rnd(0.25, 0.55) }); } if (G.fx.length > 400) G.fx.splice(0, G.fx.length - 400); }
 function later(t, fn) { G.later.push({ t, fn }); }
@@ -428,7 +431,7 @@ function riftComplete(e) {
 }
 function scatter(x, y, r) { const nx = x + rnd(-r, r), ny = y + rnd(-r, r); return freeAt(nx, ny, 0.2) ? [nx, ny] : [x, y]; }
 function dropGold(x, y, amt) { amt = Math.max(1, Math.round(amt * (1 + G.st.gf / 100) * (buffOn('fortune') ? 2 : 1) * (1 + 0.3 * (G.dread || 0)))); const [nx, ny] = scatter(x, y, 0.35); G.items.push({ k: 'gold', x: nx, y: ny, amt, t: 0 }); }
-function dropItem(x, y, it) { const [nx, ny] = scatter(x, y, 0.6); G.items.push({ k: 'item', x: nx, y: ny, item: it, t: 0 }); if (it.rar >= 2) sfx(it.rar === 3 ? 'legend' : 'rare'); }
+function dropItem(x, y, it) { const [nx, ny] = scatter(x, y, 0.6); G.items.push({ k: 'item', x: nx, y: ny, item: it, t: 0 }); flairDrop(it, nx, ny); if (it.rar >= 2) sfx(it.rar === 3 ? 'legend' : 'rare'); }
 function dropGem(x, y, f) { const t = clamp(Math.floor(f / 7) + (chance(0.15) ? 1 : 0) - (chance(0.4) ? 1 : 0), 0, 4); const [nx, ny] = scatter(x, y, 0.45); G.items.push({ k: 'gem', x: nx, y: ny, gem: { k: pick(GEM_KEYS), t }, t: 0 }); }
 function mfNow() { return G.st.mf + (buffOn('fortune') ? 100 : 0) + 20 * (G.dread || 0) + ((G.omen && G.omen.mf) || 0); }
 function killEnemy(e, o) {

@@ -457,7 +457,7 @@ function drawStoryChip(top, bb) {
   const c = G.rift ? null : storyChip(); if (!c) return;
   const maxW = VW - 124 * DPR, cx = (10 * DPR + VW - 104 * DPR) / 2; let size = 16, w;
   ctx.textAlign = 'center';
-  do { size--; ctx.font = `${Math.round(size * DPR)}px "Jersey 15", monospace`; w = ctx.measureText(c[0]).width + 16 * DPR; } while (w > maxW && size > 10);
+  do { size--; ctx.font = `${Math.round(size * DPR)}px ${FB}`; w = ctx.measureText(c[0]).width + 16 * DPR; } while (w > maxW && size > 10);
   w = Math.min(w, maxW); const y = Math.max(top + (bb ? 112 : 102) * DPR, ((UI.loreB || 0) + (bb ? 46 : 6)) * DPR);
   ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(cx - w / 2, y, w, 22 * DPR);
   ctx.fillStyle = c[2]; ctx.fillRect(cx - w / 2, y + 20 * DPR, w * clamp(c[1], 0, 1), 2 * DPR); ctx.fillText(c[0], cx, y + 15 * DPR);
@@ -535,7 +535,7 @@ function storyGlow(sx, sy) {
 function storyEnemyMark(e, sx, sy, sc, top) {
   const X = sx(e.x);
   if (e.ice) { ctx.fillStyle = 'rgba(127,212,255,' + (e.thawT > 0 ? 0.22 : 0.42) + ')'; ctx.fillRect(X - TS * sc * 0.42, sy(e.y) - TS * sc * 0.72, TS * sc * 0.84, TS * sc * 0.94); }
-  else if (e.sleep) { const k = (G.time * 0.6 + e.x * 0.37) % 1; ctx.font = Math.round(TS * 0.42) + 'px "Jersey 15", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(210,210,230,' + (0.9 - k * 0.6).toFixed(2) + ')'; ctx.fillText('z', X + TS * (0.18 + k * 0.12), top - DPR * 4 - k * TS * 0.3); }
+  else if (e.sleep) { const k = (G.time * 0.6 + e.x * 0.37) % 1; ctx.font = Math.round(TS * 0.42) + 'px ' + FB; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(210,210,230,' + (0.9 - k * 0.6).toFixed(2) + ')'; ctx.fillText('z', X + TS * (0.18 + k * 0.12), top - DPR * 4 - k * TS * 0.3); }
   else if (e.anchor) label('Chain anchor', X, top - DPR * 12, '#ff9a3a', 10);
   else if (e.egg && e.hatchT > 0) { const w = TS * 0.8; ctx.fillStyle = '#000000aa'; ctx.fillRect(X - w / 2 - 1, top - DPR * 11, w + 2, DPR * 4); ctx.fillStyle = '#ff5a4a'; ctx.fillRect(X - w / 2, top - DPR * 10, w * Math.min(1, e.hatchT), DPR * 2); }
 }

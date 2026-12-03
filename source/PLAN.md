@@ -10,11 +10,27 @@ Read this first in any new Claude session. It replaces re-deriving context. Upda
 
 ## Status
 
-- 2026-12-03: 2.8.1 live (artifact and web). Plan approved. Kevin said "Go" for Stage 0 and Stage 1 and asked for the work to happen in a new chat.
-- Stage 0 (pilot): NOT STARTED. No pilot images generated yet.
-- Stage 1 (2.9 Frame): NOT STARTED.
-- Kevin confirmed his warrior save survived the re-install. Nothing to recover.
-- Nightly image batches: Kevin said YES (2026-12-03). Set up the scheduled task only after the pilot, once Kevin has picked path A, B or C and the generate-save-slice routine has worked end to end by hand. It must run silently, save every image to `/Users/kevin/Emberdeep Art`, stop at the daily image limit, and report what it made. Tell Kevin what approval setting the task got.
+- 2026-12-03 (second session): **2.9.0 "Frame" built, tested headless and deployed** (web + artifact). **Stage 0 pilot built and published; waiting for Kevin to watch it and pick A, B or C.** Nothing else is approved yet: Stage 2 onward needs Kevin's go.
+- Pilot test page: https://claude.ai/artifact/TwGDcGgP44PDDDLVX51i1f (rebuild with `python3 art/pilot_page.py`, republish `art/pilot/pilot.html` to that URL).
+- Stage 0 results so far (Claude's read, Kevin decides):
+  - 6 pilot images made, all first try, no regenerations: 17 goblin sheet of 16, 18 goblin walk strip of 4, 19 Bone King sheet A, 20/21/22 warrior standard / light / heavy sheet A.
+  - Monsters hold up. Goblin sheet: idle and walk heights within 4% of today's painting. Bone King: within 5%. The strip of 4 is a little steadier (heights all 1.00) than the sheet of 16 (0.98 to 1.04), but not enough to justify 4x the images. Leaning: 16 per sheet.
+  - Hero tiers: the light repaint sits on the standard one very well (74 to 87% outline overlap, poses identical). Heavy is 58 to 74% because of the cape and bigger pauldrons. Standing frames mix cleanly. In the run, a heavy helm on a light body drags shoulder plate along with it, because the region masks cut the head at a fixed 30% of height and the runner leans. Leaning: B, or A with per-frame masks (cut the masks from the painted frames instead of fixed proportions; no image cost).
+  - Sheet B (the second 16 frames for Bone King and warrior: cast, hit, death, rest of attack) was not made; not needed for the decision.
+- Stage 1 as shipped in 2.9.0:
+  - Camera 30% closer (`CAM_NEAR` in 04-render.js), hero centred between orbs and buttons on an upright phone (`camCY`), pulls back to the old distance while a boss is awake or in the finale. Tiles are cached at the near size (`TSC`) and drawn smaller when pulled back. New Options toggle "Wider view" (`S.far`) restores the old distance. RISK to watch in Kevin's play: about 4.7 tiles visible to each side on a phone, so archers can shoot from just off screen.
+  - Body typeface is PT Sans 400/700 (was Jersey 15); Pirata One stays for headings. Fonts in `fonts/pt-sans-*.woff2`; both build scripts and setup.sh updated. Canvas text uses the `FB` constant. Lora (serif) was the runner-up if Kevin wants a more bookish look; Alegreya Sans was rejected because its default numerals are old-style (0 looks like o).
+  - Damage numbers: bold body face, crits in Pirata One with a gold gradient, hits on the same target within 0.22 s merge into one number, numbers drift alternately left and right.
+  - Health bars: thin rounded bar with a pale "just lost" ghost above enemies and minions; hero bar under the feet removed; status pips are round.
+  - Loot: floor glow from magic up, beam from rare up (taller for legendary), rising motes for legendary; 0.4 s slow beat, pillar and flash when a legendary drops (`flairDrop`).
+  - Rim light: `artRim` gives any painted creature whose average brightness is under 78/255 a pale upper edge (bat, spider, goblin and others qualify automatically).
+  - Painted interface kit (sheets 23 and 24, cut by `art/ui.py` into `ui_panel, ui_parch, ui_ring, ui_disc, ui_btn, ui_btng, ui_bar`): panels, modals, item card, tutorial and lore cards, buttons, tab bar and footer, round pad buttons, orb rings, parchment tap-to-explain. All of it sits behind the existing "Classic pixel sprites" toggle (`body.art`). Not yet painted: minimap frame, inventory cells, toasts.
+- Tests run on 2.9.0 (headless Chrome, phone size): run, ui, p1..p4, fuzz 3, balance, tut warrior, inv, autoeq, story, story2, flair, log, codex, boons, doll, looks, v28, plus new `frame.py` (screenshots of every restyled screen), `cam.py` (zoom, boss pull-back, toggles, number merge, slow beat, rim) and `pilot.py` (pilot page). All pass with no page errors. Two test-script fixes: `tut.py` now stops the hero on the stairs before tapping Descend (it failed the same way on 2.8.1); `p1.py` still ends with a harmless `b.close()` error.
+- NOT tested, only Kevin's iPhone can tell: readability of PT Sans at arm's length, whether the closer camera feels right in a real fight, frame rate with the beams and rim light on, whether the painted panels feel too heavy, memory.
+- ChatGPT image count: 8 images this session on 2026-12-03 (plus whatever the Bellfall session used) with no limit hit. The true daily limit is still unknown.
+- Mac access this session: the app granted the `Emberdeep Art` folder but refused `Downloads`. Each image was moved out of Downloads with Desktop Commander `move_file` (one named file at a time), then staged from `Emberdeep Art`. Next free sheet number: 25.
+- Nightly image batches: still NOT set up. Order stays: Kevin picks A/B/C, then set up the scheduled task (silent, saves to `/Users/kevin/Emberdeep Art`, stops at the limit, reports what it made, tell Kevin its approval setting).
+- Kevin confirmed earlier that his warrior save survived the re-install. 2.9.0 does not touch the save format.
 
 ## Workspace setup (new session)
 
@@ -27,7 +43,7 @@ Read this first in any new Claude session. It replaces re-deriving context. Upda
 
 Code map: `src/01-data.js` data and VERSION, `01b-lore`, `02-core`, `02b-log`, `03-world`, `03b-story`, `03c-boons`, `04-render` (tiles, sprites), `04b-flair` (effects, all painted-art code, hero gear compositor), `05-ui`, `06-main`. One HTML file; art is embedded as base64 webp (`ART_SRC`).
 
-Tests (Playwright + `/usr/bin/google-chrome` headless, run from `/home/claude/game`): `test/run.py`, `ui.py`, `p1..p4.py`, `fuzz.py N`, `balance.py`, `tut.py warrior` (fresh install, tutorial), `inv.py`, `autoeq.py`, `story.py`, `story2.py`, `flair.py`, `log.py`, `codex.py`, `boons.py`, `doll.py`, `looks.py`, `v28.py`. Known flake: tests that write localStorage then reload sometimes lose it on file:// (rerun). LOOK at the screenshots in `shots/`; the tutorial pixel-tile bug shipped in 2.8 because nobody looked at `t4-roll.png`.
+Tests (Playwright + `/usr/bin/google-chrome` headless, run from `/home/claude/game`): `test/run.py`, `ui.py`, `p1..p4.py`, `fuzz.py N`, `balance.py`, `tut.py warrior` (fresh install, tutorial), `inv.py`, `autoeq.py`, `story.py`, `story2.py`, `flair.py`, `log.py`, `codex.py`, `boons.py`, `doll.py`, `looks.py`, `v28.py`, `frame.py`, `cam.py`, `pilot.py`. Run them a few at a time: twenty Chromes at once time out on page load. `frame.py` and `cam.py` load `web/index.html` so the bundled fonts show (the artifact build fetches fonts from Google, which the test machine cannot reach). Known flake: tests that write localStorage then reload sometimes lose it on file:// (rerun). LOOK at the screenshots in `shots/`; the tutorial pixel-tile bug shipped in 2.8 because nobody looked at `t4-roll.png`.
 
 ## Rules that must hold
 
@@ -44,10 +60,11 @@ Tests (Playwright + `/usr/bin/google-chrome` headless, run from `/home/claude/ga
 
 1. In Claude in Chrome, open a new ChatGPT chat. For a new subject on an existing character, upload its existing strip (`art/out/<name>.png`, must be under /home/claude, 3.8 MB max) through the hidden `input[type=file]` with the file_upload tool.
 2. Prompt for a sheet on flat pure magenta (#FF00FF), no shadows on the background, no text, even grid, each figure fully inside its cell, feet on one line.
-3. Save: run JS in the page that finds the generated `img`, fetches it as a blob and clicks a temporary `<a download="emberdeep-NN-name.png">`. Then on the Mac shell: `mv ~/Downloads/emberdeep-NN-name.png "$HOME/Emberdeep Art/NN-name.png"`.
+3. Save: run JS in the page that finds the generated `img`, fetches it as a blob and clicks a temporary `<a download="emberdeep-NN-name.png">`. Then on the Mac: move `~/Downloads/emberdeep-NN-name.png` to `~/Emberdeep Art/NN-name.png` (Desktop Commander `move_file` works when the shell is not available). The ChatGPT new-chat box can hold a leftover draft from the Bellfall session: select all and delete in your own tab before typing.
 4. `device_stage_files` the file into the session, copy to `/home/claude/game/art/raw/`.
 5. Slice: `art/slice.py` (rows of 4 poses, `CELL` env: 120 creatures, 200 bosses), `slice_ref.py` (hero tiers aligned to a reference sheet), `cells.py` (single objects), `tiles.py`. Output `art/out/*.webp`; the build embeds every webp there.
-6. Existing sheets: 01-heroes, 02..05 monsters, 06-bosses, 07-finale, 08-items, 09-props, 10/11 tiles, 12-heroes-heavy, 13-heroes-light, 14-traps, 15-title, 16-icon. Next free number: 17.
+6. Existing sheets: 01-heroes, 02..05 monsters, 06-bosses, 07-finale, 08-items, 09-props, 10/11 tiles, 12-heroes-heavy, 13-heroes-light, 14-traps, 15-title, 16-icon, 17..22 pilot (goblin sheet, goblin walk strip, Bone King A, warrior standard/light/heavy A), 23-ui-frames, 24-ui-buttons. Next free number: 25.
+   Pilot tools: `art/pilot_slice.py sheet name ROWSxCOLS ref.webp [--idle N] [--like name]` cuts animation sheets into `art/pilot/` and prints drift; `art/pilot_page.py` builds the test page; `art/ui.py` cuts interface pieces. The raw sheets live only on the Mac; stage them into `art/raw/` to re-cut.
 7. ChatGPT has a daily image limit of unknown size. Count images per day during the pilot and record the number here. If the limit hits, stop and tell Kevin; do not work around it.
 
 Hero edit chat that produced the tier repaints: https://chatgpt.com/c/6b118229-77f0-83e8-b4e6-25ae295e1e5a

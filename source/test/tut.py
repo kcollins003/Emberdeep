@@ -14,7 +14,7 @@ window.__tutRun = function(secs){
     if(e){ tx=e.x; ty=e.y; const reach=G.st.proj?5:G.st.range*0.8; if(bd-e.r<reach && los(pl.x,pl.y,e.x,e.y)){ tx=null; input.attack=true; } if(bd<4 && s0.h==='Use your skill') castSkill(P.bar[0]); }
     else if(it){ tx=it.x; ty=it.y; }
     else if(s0.h==='Loot' && !T.item){ tx=39.5; ty=6.5; }
-    else if(s0.h==='Descend'){ tx=G.map.stairs.x; ty=G.map.stairs.y; if(onStairs()) return {step:T.step,h:s0.h,stairs:1,errs}; }
+    else if(s0.h==='Descend'){ tx=G.map.stairs.x; ty=G.map.stairs.y; if(onStairs()){ input.mx=input.my=0; return {step:T.step,h:s0.h,stairs:1,errs}; } }
     else if(T.at){ tx=T.at[0]; ty=T.at[1]; }
     else return {step:T.step, h:s0.h, wait:1, errs};
     if(tx!==null){ const v=__bfsStep(tx,ty), l=Math.hypot(v[0],v[1])||1; input.mx=v[0]/l; input.my=v[1]/l; } else { input.mx=input.my=0; }

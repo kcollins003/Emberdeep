@@ -8,7 +8,7 @@ const GAIT = { bat: 'fly', imp: 'fly', ghost: 'float', wisp: 'float', lantern: '
 function juicy() { return S.juice !== false; }
 
 /* ---- painted art, when there is some: a strip of four poses per creature (ready, stride, wind-up, strike) ---- */
-const ART = {};
+const ART = {}; let UI_RING = null;
 // the colour each painted creature was painted in: another monster on the same body is tinted from this
 const ART_BASE = { rat: '#7a6a58', skel: '#d9d2bd', zombie: '#6f8a58', bat: '#5a4a6a', spider: '#4a3d34', goblin: '#7fa04a', ogre: '#a88a5a', slime: '#5fae6a', ghost: '#a8dcf0', hound: '#8a2a1f', imp: '#d8452f', demon: '#9a2a22', mage: '#6a1f2a', bloat: '#8a9a4a', boneking: '#e6dfc8', lantern: '#a89c94' };
 const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror', 'Egg Clutch': 'p_eggs', 'Chain Anchor': 'p_anchor' };
@@ -16,11 +16,13 @@ function artLoad(src) {
   if (src.bg_title) { const t = $('title'); if (t) { t.style.setProperty('--bg', 'url(' + src.bg_title + ')'); t.classList.add('painted'); } }
   for (const key in src) {
     if (key.slice(0, 3) === 'bg_') continue;
+    // painted interface pieces go to the stylesheet as variables; the orb ring is also kept as an image for the canvas
+    if (key.slice(0, 3) === 'ui_') { document.documentElement.style.setProperty('--' + key.replace('_', '-'), 'url(' + src[key] + ')'); if (key === 'ui_ring') { const im = new Image(); im.onload = () => { UI_RING = im; }; im.src = src[key]; } continue; }
     const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
-        const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
+        const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.cre = big === 1.7 ? 1 : 0; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
         const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
         c.w = w; A.f.push(c);
       }
@@ -29,6 +31,21 @@ function artLoad(src) {
     };
     im.src = src[key];
   }
+}
+// the rim for one painted frame, made once: the part of the outline that a shifted copy of the figure does not cover
+function artRim(c) {
+  if (c.rim !== undefined) return c.rim;
+  c.rim = null; if (!c.cre) return null;
+  try {
+    const s = c.width, d = c.getContext('2d').getImageData(0, 0, s, s).data; let L = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 128) { L += 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; n++; }
+    if (!n || L / n > 78) return null;                       // only the dark ones need it
+    const o = document.createElement('canvas'); o.width = o.height = s; const x = o.getContext('2d'), sh = Math.max(2, Math.round(s / 48));
+    x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#b9d2ff'; x.fillRect(0, 0, s, s);
+    x.globalCompositeOperation = 'destination-out'; x.drawImage(c, sh * 0.6, sh); x.drawImage(c, sh * 0.6, sh);
+    c.rim = o;
+  } catch (e) { c.rim = null; }
+  return c.rim;
 }
 function artLum(hex) { const n = parseInt(hex.slice(1), 16); return (0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)) / 255; }
 // a recoloured copy of a strip: hue and saturation from the tint, light and shade from the painting
@@ -40,7 +57,7 @@ function artTinted(A, tint) {
     x.drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.82; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height);
     if (L > 0.7) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.75; x.fillStyle = '#ffffff'; x.fillRect(0, 0, o.width, o.height); }
     else if (L < 0.25) { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.35; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height); }
-    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); o.w = c.w; return o;
+    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); o.w = c.w; o.cre = c.cre; return o;
   });
 }
 function artImg(key, pose, white, tint) {
@@ -205,6 +222,11 @@ function flairCast(id) {
 }
 function flairSlam(x, y, r) { fxPush({ k: 'shock', x, y, r: r + 0.4, col: '#ffd9a0', dur: 0.4 }); burst('shard', x, y, 14, ['#8a7a6a', '#5a4d40', '#b9b3a5'], 5, { up: 1.3, life: 1.5 }); burst('smoke', x, y, 6, '#4a3f36', 3, { s: 1.6 }); decal('crack', x, y, '#0c0908', r * 0.8, 6); }
 function flairSummon(a) { a._bt = G.time; fxPush({ k: 'circle', x: a.x, y: a.y, r: 0.8 + a.r, col: '#a878e8', dur: 0.7, n: 5 }); fxPush({ k: 'pillar', x: a.x, y: a.y, col: '#a878e8', dur: 0.5, w: 0.5 }); burst('mote', a.x, a.y, 8, ['#a878e8', '#e0c8ff'], 2); }
+function flairDrop(it, x, y) {
+  if (it.rar < 3 || !G.pl || G.mode !== 'dungeon') return;
+  fxPush({ k: 'pillar', x, y, col: RAR[it.rar].col, dur: 0.7, w: 0.45 }); fxPush({ k: 'shock', x, y, r: 1.6, col: RAR[it.rar].col, dur: 0.5 }); burst('star', x, y, 10, [RAR[it.rar].col, '#ffffff'], 3);
+  if (juicy()) { FL.slowT = Math.max(FL.slowT, 0.4); screenFlash(RAR[it.rar].col, 0.18); }
+}
 function flairSlow(dt) { if (FL.slowT > 0) { FL.slowT -= dt; return 0.3; } return 1; }
 
 /* ---- per-frame upkeep: called with real time while the dungeon runs ---- */
@@ -396,8 +418,21 @@ function flairStairs(X, Y) {
   ctx.globalCompositeOperation = 'source-over';
 }
 function flairLoot(g, sx, sy) {
-  if (g.k !== 'item' || g.item.rar < 3) return;
-  const X = sx(g.x), Y = sy(g.y), col = RAR[g.item.rar].col, t = G.time;
+  if (g.k !== 'item' || g.item.rar < 1) return;
+  const X = sx(g.x), Y = sy(g.y), rar = g.item.rar, col = RAR[rar].col, t = G.time, grow = Math.min(1, g.t / 0.35), pulse = 0.85 + Math.sin(t * 3 + g.x * 5) * 0.15;
+  ctx.globalCompositeOperation = 'lighter';
+  { // glow pooled on the floor
+    const rw = TS * (0.5 + rar * 0.16) * grow, gg = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); gg.addColorStop(0, hexA(col, (0.2 + rar * 0.09) * pulse)); gg.addColorStop(1, hexA(col, 0));
+    ctx.save(); ctx.translate(X, Y + TS * 0.1); ctx.scale(1, 0.45); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+  if (rar >= 2) { // a beam: soft at the sides, fading upward, taller and brighter for better grades
+    const H = TS * (rar >= 3 ? 4.2 : 2.6) * grow, w = TS * (rar >= 3 ? 0.2 : 0.13) * (1 + Math.sin(t * 7 + g.y * 3) * 0.12), a = (rar >= 3 ? 0.6 : 0.34) * pulse;
+    for (const [m, al] of [[2.6, a * 0.35], [1, a]]) { const grd = ctx.createLinearGradient(0, Y - H, 0, Y); grd.addColorStop(0, hexA(col, 0)); grd.addColorStop(1, hexA(col, al)); ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(X - w * m, Y + TS * 0.08); ctx.lineTo(X - w * m * 0.45, Y - H); ctx.lineTo(X + w * m * 0.45, Y - H); ctx.lineTo(X + w * m, Y + TS * 0.08); ctx.closePath(); ctx.fill(); }
+    if (rar >= 3) { ctx.fillStyle = 'rgba(255,255,255,' + (0.32 * pulse).toFixed(3) + ')'; ctx.fillRect(X - Math.max(1, DPR), Y - H * 0.7, Math.max(2, DPR * 2), H * 0.7); }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  if (rar < 3) return;
+  if (FL.q > 0 && Math.random() < 0.12) fp('mote', g.x + rnd(-0.25, 0.25), g.y - rnd(0, 0.4), { col, dur: 0.9, vz: 1.2, s: 0.8 });
   ctx.save(); ctx.translate(X, Y); ctx.scale(1, 0.5); ctx.rotate(t * 0.8); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(col, 0.16);
   for (let i = 0; i < 6; i++) { ctx.rotate(1.047); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(TS * 1.1, -TS * 0.14); ctx.lineTo(TS * 1.1, TS * 0.14); ctx.closePath(); ctx.fill(); }
   ctx.restore(); ctx.globalCompositeOperation = 'source-over';

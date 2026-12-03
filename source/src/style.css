@@ -11,7 +11,7 @@
   --good: #8fdc4a;
   --bad: #ff5a4a;
   --display: "Pirata One", "UnifrakturCook", Georgia, serif;
-  --body: "Jersey 15", "Courier New", ui-monospace, monospace;
+  --body: "PT Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -369,3 +369,54 @@ body:not(.art) .doll img { image-rendering: pixelated; }
 #title.painted .tag { text-shadow: 0 1px 6px #000; }
 #title.painted #tmenu { margin-top: auto; }
 #title.painted .ver { text-shadow: 0 1px 4px #000; }
+
+/* ---- 2.9 Frame: readable body face ---- */
+html, body { letter-spacing: 0; font-size: 18px; line-height: 1.3; }
+.kv, #pfoot, .attr b, .cell .pl { font-variant-numeric: tabular-nums lining-nums; }
+.kv b, #pfoot b, .attr b, .btn.go, .skill b { font-weight: 700; }
+.cell .gh { font-size: 11px; letter-spacing: .06em; }
+.chips button, #tr button, .btn { font-size: 16px; }
+.sk .key { font-size: 11px; }
+
+/* ---- 2.9 Frame: painted interface kit. Only with painted art on (Classic pixel sprites off). ---- */
+body.art .slab, body.art #mcard, body.art #card, body.art .doll, body.art #tut, body.art #lore, body.art .boon, body.art .choice, body.art .setbox, body.art .cxp {
+  border: 1px solid transparent; border-image: var(--ui-panel) 46 fill / 15px / 1px stretch; background: none; }
+body.art .slab { padding: 16px 18px; }
+body.art #mcard, body.art #card { padding: 22px 22px 20px; border-image-width: 20px; }
+body.art #card { border-bottom: 1px solid transparent; }
+body.art .doll { padding: 16px; }
+body.art #tut, body.art #lore { padding: 15px 17px 15px; border-image-width: 13px; }
+body.art .boon, body.art .choice, body.art .cxp { padding: 16px 18px; }
+body.art .boon:active, body.art .choice:active { background: none; filter: brightness(1.25); }
+body.art .choice.on, body.art .cxp.on { filter: brightness(1.2) sepia(.25); }
+body.art .chap { padding: 14px 14px; }
+body.art #panel { background: #130e0c; }
+body.art #panel header { background: var(--ui-bar) center / 100% 100% no-repeat; border-bottom: 0; }
+body.art #pfoot { background: var(--ui-bar) center / 100% 100% no-repeat; border-top: 0; padding: 10px 16px 9px; }
+body.art #closeP { border-left-color: rgba(0, 0, 0, .45); text-shadow: 0 1px 2px #000; }
+body.art #tabs button { text-shadow: 0 1px 2px #000; }
+/* buttons are plates: dark stone for ordinary ones, ember-lit bronze for the one that moves things on */
+body.art .btn, body.art .ghostb, body.art #tr button, body.art .mini, body.art .chips button, body.art #mcard .gnav button, body.art .tal, body.art .runes button {
+  border: 1px solid transparent; border-image: var(--ui-btn) 22 fill / 9px / 1px stretch; background: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
+body.art .btn:active, body.art .ghostb:active, body.art #tr button:active, body.art .mini:active { background: none; filter: brightness(1.35); }
+body.art .btn.go, body.art button.big, body.art #bDescend, body.art .chips button.on, body.art #mcard .gnav button.on, body.art .slots button.on {
+  border: 1px solid transparent; border-image: var(--ui-btng) 22 fill / 9px / 1px stretch; background: none; color: #1c0d05; text-shadow: 0 1px 0 rgba(255, 220, 170, .45); font-weight: 700; }
+body.art button.big, body.art #bDescend { font-weight: 400; border-image-width: 12px; padding: 12px 20px; }
+body.art .btn.go small { color: #3a1808; }
+body.art .btn.warn { color: #ffb3a8; filter: sepia(.5) hue-rotate(-30deg) saturate(1.6); }
+body.art .btn.up { filter: sepia(.6) hue-rotate(50deg) saturate(1.5); color: #e6ffd0; }
+body.art .tal.on, body.art .runes button.on { filter: brightness(1.3) sepia(.45); box-shadow: 0 0 0 2px var(--gold); }
+body.art .tal { padding: 10px 10px 11px; } body.art .runes button { padding: 9px 11px; }
+/* round controls sit on an iron disc */
+body.art .pb { border: 0; background: var(--ui-disc) center / 100% 100% no-repeat; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); text-shadow: 0 1px 2px #000; }
+body.art .pb:active { filter: brightness(1.35); }
+body.art #bAtk { background: radial-gradient(circle, rgba(190, 60, 30, .55) 0%, rgba(120, 30, 16, .5) 62%, rgba(0, 0, 0, 0) 70%), var(--ui-disc) center / 100% 100% no-repeat; }
+body.art #bFlask { background: radial-gradient(circle, rgba(120, 30, 30, .4) 0%, rgba(0, 0, 0, 0) 68%), var(--ui-disc) center / 100% 100% no-repeat; }
+body.art .sk.none { opacity: .45; }
+body.art .sk.oom { filter: saturate(.4) brightness(.75); }
+/* tap-to-explain is a slip of parchment: dark ink on tan */
+body.art #tip { border: 1px solid transparent; border-image: var(--ui-parch) 26 fill / 12px / 1px stretch; background: none; padding: 16px 20px 16px; box-shadow: none; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .75)); }
+body.art #tip b { color: #3a1a0a; } body.art #tip p { color: #2a1c10; } body.art #tip small { color: #5a4630; }
+body.art #tip .upc { color: #2f6a10; } body.art #tip .dnc { color: #9a1c12; }
+body.art #toasts div { border-radius: 3px; }
+#banner i { font-size: 16px; }

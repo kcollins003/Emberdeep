@@ -1,5 +1,7 @@
 /* ============ RENDER ============ */
-let cv, ctx, VW = 0, VH = 0, DPR = 1, TS = 32, safeTop = 0;
+let cv, ctx, VW = 0, VH = 0, DPR = 1, TS = 32, TSB = 32, TSC = 32, camZ = 0, camT = 0, safeTop = 0;
+// 2.9: the view sits about 30% closer than it used to and pulls back to the old distance for a boss
+const CAM_NEAR = 1.3, FB = '"PT Sans", "Trebuchet MS", sans-serif';
 const sprCache = {}, tileCache = {};
 function sprite(name, pal, white) {
   const key = name + '|' + (pal ? Object.keys(pal).map(k => k + pal[k]).join('') : '') + (white ? 'W' : '');
@@ -56,11 +58,11 @@ function heroPal() {
 }
 let heroSX = 0, heroSY = 0;
 function tilesFor(theme) {
-  const ti = Math.max(0, THEMES.indexOf(theme)), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TS : '');
+  const ti = Math.max(0, THEMES.indexOf(theme)), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TSC : '');
   if (tileCache[ck]) return tileCache[ck];
   if (art) {
     // painted tiles, drawn once at the size they are shown; floors are turned and flipped for variety
-    const mkA = (key, rot, flip, dark) => { const c = document.createElement('canvas'); c.width = c.height = TS; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(TS / 2, TS / 2); x.rotate(rot * Math.PI / 2); if (flip) x.scale(-1, 1); x.drawImage(ART[key].f[0], -TS / 2 - 0.5, -TS / 2 - 0.5, TS + 1, TS + 1); if (dark) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(0,0,0,' + dark + ')'; x.fillRect(0, 0, TS, TS); } return c; };
+    const mkA = (key, rot, flip, dark) => { const c = document.createElement('canvas'); c.width = c.height = TSC; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(TSC / 2, TSC / 2); x.rotate(rot * Math.PI / 2); if (flip) x.scale(-1, 1); x.drawImage(ART[key].f[0], -TSC / 2 - 0.5, -TSC / 2 - 0.5, TSC + 1, TSC + 1); if (dark) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(0,0,0,' + dark + ')'; x.fillRect(0, 0, TSC, TSC); } return c; };
     const T = { floor: [], face: [], top: null, art: 1 }, f = n => ok('t' + ti + '_f' + n) ? 't' + ti + '_f' + n : 't' + ti + '_f0';
     for (let v = 0; v < 8; v++) T.floor.push(mkA(f([0, 1, 0, 2, 1, 0, 2, 1][v]), v & 3, v >= 4, 0));
     T.floor.push(mkA(f(3), 0, false, 0));   // the zone's accent tile, used sparingly
@@ -87,13 +89,15 @@ function tilesFor(theme) {
   T.top = mk(x => { x.fillStyle = theme.wall[1]; x.fillRect(0, 0, 8, 8); x.fillStyle = '#00000055'; for (let i = 0; i < 6; i++) x.fillRect(rint(0, 7), rint(0, 7), 1, 1); x.fillStyle = theme.wall[0]; x.fillRect(0, 7, 8, 1); });
   return tileCache[ck] = T;
 }
+// where the hero stands on screen: on a phone held upright, the middle of the space between the orbs and the buttons
+function camCY() { const h = VH / DPR, w = VW / DPR; return h > w * 1.2 && !S.far ? (safeTop + 64 + h - 200) / 2 * DPR : VH * 0.46; }
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   const w = window.innerWidth, h = window.innerHeight;
   VW = Math.round(w * DPR); VH = Math.round(h * DPR);
   cv.width = VW; cv.height = VH;
   const s = clamp(Math.floor(Math.min(w, h * 0.8) / 88), 3, 6);
-  TS = Math.round(8 * s * DPR);
+  TSB = Math.round(8 * s * DPR); TSC = Math.round(TSB * CAM_NEAR); camZ = 0;
   ctx.imageSmoothingEnabled = false;
   miniDirty = true;
 }
@@ -108,11 +112,16 @@ function render() {
   let fx, fy;
   if (demo) { fx = m.start.cx + 0.5 + Math.sin(G.time * 0.13) * 2.5; fy = m.start.cy + 0.5 + Math.cos(G.time * 0.1) * 2; }
   else { fx = G.pl.x; fy = G.pl.y; }
+  { // how close the view is: near by default, the old distance for a boss or when "Wider view" is on
+    const far = S.far || (!demo && (G.boss && G.boss.aggro && !G.boss.dead || G.fin)), zt = far ? 1 : CAM_NEAR, now = performance.now(), k = camZ ? Math.min(1, (now - camT) / 1000 * 2.2) : 1; camT = now;
+    camZ = camZ ? camZ + (zt - camZ) * k : zt; if (Math.abs(zt - camZ) < 0.004) camZ = zt;
+    TS = S.pixel ? 8 * Math.round(TSB * camZ / 8) : Math.round(TSB * camZ);
+  }
   camX += (fx - camX) * 0.25; camY += (fy - camY) * 0.25;
   if (Math.abs(fx - camX) > 6 || Math.abs(fy - camY) > 6) { camX = fx; camY = fy; }
   let shx = 0, shy = 0; if (G.shake > 0 && S.juice !== false) { shx = rnd(-1, 1) * G.shake * TS * 0.4; shy = rnd(-1, 1) * G.shake * TS * 0.4; }
   if (!demo) { shx += FL.kx * TS; shy += FL.ky * TS; }
-  const ox = Math.round(VW / 2 - camX * TS + shx), oy = Math.round(VH * 0.46 - camY * TS + shy);
+  const ox = Math.round(VW / 2 - camX * TS + shx), oy = Math.round(camCY() - camY * TS + shy);
   const T = tilesFor(m.theme);
   const x0 = Math.max(0, Math.floor(-ox / TS)), x1 = Math.min(m.w - 1, Math.floor((VW - ox) / TS));
   const y0 = Math.max(0, Math.floor(-oy / TS)), y1 = Math.min(m.h - 1, Math.floor((VH - oy) / TS));
@@ -121,7 +130,7 @@ function render() {
     if (!demo && !m.seen[i]) continue;
     if (demo && !m.t[i] && !(m.t[i + m.w] || m.t[i - m.w] || m.t[i + 1] || m.t[i - 1])) continue;
     const img = m.t[i] ? T.floor[T.art && m.vr[i] === 7 && (x * 7 + y * 13) % 3 === 0 ? 8 : m.vr[i]] : (y < m.h - 1 && m.t[i + m.w]) ? T.face[m.vr[i] & 1] : T.top;
-    ctx.drawImage(img, ox + x * TS, oy + y * TS, TS, TS);
+    if (T.art && TS !== TSC) { ctx.imageSmoothingEnabled = true; ctx.drawImage(img, ox + x * TS, oy + y * TS, TS + 0.5, TS + 0.5); ctx.imageSmoothingEnabled = false; } else ctx.drawImage(img, ox + x * TS, oy + y * TS, TS, TS);
     if (!demo && !m.vis[i]) { ctx.fillStyle = 'rgba(8,6,6,0.62)'; ctx.fillRect(ox + x * TS, oy + y * TS, TS, TS); }
   }
   const sx = x => ox + x * TS, sy = y => oy + y * TS;
@@ -143,7 +152,9 @@ function render() {
     const s = img.art ? s0 * img.art : big ? s0 * 1.125 : s0, fk = img.art ? 0.95 : 0.9, foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
     ctx.save(); ctx.translate(Math.round(sx(x)), Math.round(foot - lift * TS)); ctx.rotate(Q.r); ctx.scale((flip ? -1 : 1) * Q.sx, Q.sy);
     if (img.art) ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, -s / 2, -s * fk, s, s); ctx.restore(); if (img.art) ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, -s / 2, -s * fk, s, s);
+    if (img.cre) { const rim = artRim(img); if (rim) { ctx.globalCompositeOperation = 'lighter'; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * 0.6; ctx.drawImage(rim, -s / 2, -s * fk, s, s); ctx.globalAlpha = ga; ctx.globalCompositeOperation = 'source-over'; } }
+    ctx.restore(); if (img.art) ctx.imageSmoothingEnabled = false;
   };
   const shadow = (x, y, r) => { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(sx(x), sy(y) + TS * 0.08, r * TS, r * TS * 0.45, 0, 0, 6.283); ctx.fill(); };
   // wall torches
@@ -210,7 +221,6 @@ function render() {
     else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
-      if (g.item.rar >= 2) { const grd = ctx.createLinearGradient(0, sy(g.y) - TS * 3, 0, sy(g.y)); grd.addColorStop(0, hexA(col, 0)); grd.addColorStop(1, hexA(col, g.item.rar >= 3 ? 0.55 : 0.3)); ctx.fillStyle = grd; ctx.fillRect(sx(g.x) - TS * 0.12, sy(g.y) - TS * 3, TS * 0.24, TS * 3); }
       { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic('i_' + ic) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
     }
   }
@@ -230,7 +240,7 @@ function render() {
       { const Q = poseAlly(a); drawSprX(artFor(D, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
       ctx.globalAlpha = 1;
       if (a.magma) { ctx.strokeStyle = hexA(ELCOL.fire, 0.3 + Math.sin(G.time * 8) * 0.1); ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), 1.7 * TS, 0, 6.283); ctx.stroke(); }
-      if (!a.inv && a.hp < a.maxHp) { const bw = TS * 0.8, bx = sx(a.x) - bw / 2, ty = sy(a.y) - TS * D.scale * 0.72; ctx.fillStyle = '#000000aa'; ctx.fillRect(bx - 1, ty - DPR * 5, bw + 2, DPR * 4); ctx.fillStyle = '#5fd0b8'; ctx.fillRect(bx, ty - DPR * 4, bw * clamp(a.hp / a.maxHp, 0, 1), DPR * 2); }
+      if (!a.inv && a.hp < a.maxHp) thinBar(sx(a.x), sy(a.y) - TS * D.scale * 0.72 - DPR * 4, TS * 0.6, clamp(a.hp / a.maxHp, 0, 1), '#5fd0b8');
       continue;
     }
     const e = a, sc = e.scale;
@@ -246,7 +256,7 @@ function render() {
       const ak = clamp(1 - e.aimT / 0.4, 0, 1), x0 = sx(e.x), y0 = sy(e.y) - TS * 0.25, x1 = sx(e.lt.x), y1 = sy(e.lt.y) - TS * 0.25;
       ctx.strokeStyle = hexA(ak > 0.6 ? '#ffffff' : (e.d.pcol || '#ff5a46'), 0.35 + ak * 0.55); ctx.lineWidth = DPR * (1.5 + ak * 2); ctx.setLineDash([TS * 0.18, TS * 0.12]); ctx.lineDashOffset = -G.time * TS * 1.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
     }
-    if (e.windT > 0 || e.aimT > 0 || e.chargeT > 0) { const by = sy(e.y) - TS * (0.95 * (sc || 1) + 0.1) + Math.sin(G.time * 22) * DPR; ctx.font = Math.round(TS * 0.62) + 'px "Jersey 15", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#1a0503'; ctx.strokeText('!', sx(e.x), by); ctx.fillStyle = '#ff5a3c'; ctx.fillText('!', sx(e.x), by); }
+    if (e.windT > 0 || e.aimT > 0 || e.chargeT > 0) { const by = sy(e.y) - TS * (0.95 * (sc || 1) + 0.1) + Math.sin(G.time * 22) * DPR; ctx.font = Math.round(TS * 0.62) + 'px ' + FB; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#1a0503'; ctx.strokeText('!', sx(e.x), by); ctx.fillStyle = '#ff5a3c'; ctx.fillText('!', sx(e.x), by); }
     if (e.chargeT > 0) { ctx.strokeStyle = 'rgba(255,70,50,0.85)'; ctx.lineWidth = DPR * 5; ctx.beginPath(); ctx.moveTo(sx(e.x), sy(e.y)); ctx.lineTo(sx(e.x + e.dx * 5), sy(e.y + e.dy * 5)); ctx.stroke(); }
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
     const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
@@ -257,11 +267,10 @@ function render() {
     // status pips + hp bar
     const ah = artHead(e.d), top = sy(e.y) - TS * sc * (ah === null ? 0.72 : ah + 0.14);
     if (!e.boss && (e.hp < e.maxHp || e.elite)) {
-      const bw = TS * (e.elite ? 1.1 : 0.8), bx = sx(e.x) - bw / 2;
-      ctx.fillStyle = '#000000aa'; ctx.fillRect(bx - 1, top - DPR * 5, bw + 2, DPR * 4);
-      ctx.fillStyle = e.elite ? RAR[e.elite].col : '#c8352f'; ctx.fillRect(bx, top - DPR * 4, bw * clamp(e.hp / e.maxHp, 0, 1), DPR * 2);
+      const f = clamp(e.hp / e.maxHp, 0, 1); e._hb = e._hb === undefined || e._hb < f ? f : Math.max(f, e._hb - 0.012);
+      thinBar(sx(e.x), top - DPR * 4, TS * (e.elite ? 0.95 : 0.7) * Math.min(1.5, Math.max(1, sc || 1)), f, e.elite ? RAR[e.elite].col : '#d8433a', e._hb);
     }
-    let pi = 0; const pip = c => { ctx.fillStyle = c; ctx.fillRect(sx(e.x) - TS * 0.3 + pi * DPR * 6, top - DPR * 10, DPR * 4, DPR * 4); pi++; };
+    let pi = 0; const pip = c => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx(e.x) - TS * 0.26 + pi * DPR * 7, top - DPR * 11, DPR * 2.4, 0, 6.283); ctx.fill(); pi++; };
     if (e.burnT > 0) pip(ELCOL.fire); if (e.poisT > 0) pip(ELCOL.pois); if (e.chillT > 0) pip(ELCOL.cold); if (e.shockT > 0) pip(ELCOL.light); if (e.bleedT > 0) pip('#c8352f'); if (e.stunT > 0) pip('#ffffff');
     if (e.elite) label(e.name, sx(e.x), top - DPR * 12, RAR[e.elite].col, 10);
     if (e.ice || e.sleep || e.anchor || e.egg) storyEnemyMark(e, sx, sy, sc, top);
@@ -302,7 +311,14 @@ function render() {
   storyLabels(sx, sy, lit);
   // numbers
   ctx.textAlign = 'center';
-  for (const n of G.nums) { const k = n.t / 0.9, pop = 1 + (n.big ? 1.1 : 0.7) * Math.max(0, 1 - k * 7); ctx.font = `${Math.round(((n.big ? 19 : 13) * DPR) * 1.25 * pop)}px "Jersey 15", monospace`; const x = sx(n.x) + (n.big ? Math.sin(n.t * 60) * DPR * 2 * Math.max(0, 1 - k * 5) : 0), y = sy(n.y) - TS * (0.6 + (1 - (1 - k) * (1 - k)) * 0.95); ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(n.txt, x, y); ctx.fillStyle = n.col; ctx.fillText(n.txt, x, y); }
+  for (const n of G.nums) {
+    const k = n.t / 0.9, crit = n.big && n.v, pop = 1 + (n.big ? 0.9 : 0.5) * Math.max(0, 1 - k * 7), e = 1 - (1 - k) * (1 - k);
+    ctx.font = crit ? `${Math.round(27 * DPR * pop)}px "Pirata One", serif` : `${n.v ? 700 : 500} ${Math.round((n.big ? 19 : n.v ? 15 : 14) * DPR * pop)}px ${FB}`;
+    const x = sx(n.x + (n.dx || 0) * e) + (n.big ? Math.sin(n.t * 60) * DPR * 2 * Math.max(0, 1 - k * 5) : 0), y = sy(n.y) - TS * (0.55 + e * (crit ? 1.05 : 0.8));
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; ctx.lineJoin = 'round'; ctx.lineWidth = DPR * (crit ? 4 : 3); ctx.strokeStyle = crit ? '#3a1206' : '#0a0706'; ctx.strokeText(n.txt, x, y);
+    if (crit) { const g = ctx.createLinearGradient(0, y - 22 * DPR, 0, y); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, '#ff9a3c'); ctx.fillStyle = g; } else ctx.fillStyle = n.col;
+    ctx.fillText(n.txt, x, y);
+  }
   ctx.globalAlpha = 1;
   drawHud();
 }
@@ -318,7 +334,14 @@ function drawAmbient(ti) {
     const s2 = Math.round(u * (p.z > 1.1 ? 1.5 : 1)); ctx.fillRect(Math.round(p.x * VW), Math.round(p.y * VH), s2, s2);
   }
 }
-function label(txt, x, y, col, size) { ctx.font = `${Math.round((size * DPR) * 1.25)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width; ctx.fillStyle = 'rgba(10,7,6,0.72)'; ctx.fillRect(x - w / 2 - DPR * 3, y - size * DPR, w + DPR * 6, size * DPR * 1.35); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
+function label(txt, x, y, col, size) { ctx.font = `500 ${Math.round((size * DPR) * 1.16)}px ${FB}`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width; ctx.fillStyle = 'rgba(10,7,6,0.74)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2 - DPR * 5, y - size * DPR * 1.02, w + DPR * 10, size * DPR * 1.42, DPR * 4); else ctx.rect(x - w / 2 - DPR * 3, y - size * DPR, w + DPR * 6, size * DPR * 1.35); ctx.fill(); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
+// a thin rounded life bar centred on x; ghost is where the bar stood a moment ago, shown pale so a hit reads
+function thinBar(x, y, w, f, col, ghost) {
+  const h = Math.max(3, Math.round(DPR * 2.5)), x0 = Math.round(x - w / 2), y0 = Math.round(y - h), r = h / 2, rr = (a, b, c, d) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(a, b, Math.max(c, d), d, d / 2); else ctx.rect(a, b, c, d); ctx.fill(); };
+  ctx.fillStyle = 'rgba(8,5,4,0.78)'; rr(x0 - DPR, y0 - DPR, w + DPR * 2, h + DPR * 2);
+  if (ghost > f) { ctx.fillStyle = 'rgba(255,240,220,0.75)'; rr(x0, y0, w * ghost, h); }
+  if (f > 0) { ctx.fillStyle = col; rr(x0, y0, w * f, h); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x0 + r, y0, Math.max(0, w * f - h), Math.max(1, Math.round(h * 0.35))); }
+}
 function hexA(hex, a) { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
 function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   shadow(pl.x, pl.y, 0.3);
@@ -354,20 +377,16 @@ function orb(x, y, r, frac, c1, c2, txt) {
   flairOrb(x, y, r, frac, c1);
   ctx.beginPath(); ctx.ellipse(x - r * 0.3, y - r * 0.4, r * 0.3, r * 0.18, -0.6, 0, 6.283); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fill();
   ctx.restore();
-  ctx.strokeStyle = '#6a5744'; ctx.lineWidth = DPR * 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
-  ctx.strokeStyle = '#2a1f18'; ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(x, y, r + DPR * 2, 0, 6.283); ctx.stroke();
-  ctx.font = `${Math.round((11 * DPR) * 1.25)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(txt, x, y + 4 * DPR); ctx.fillStyle = '#f1ead8'; ctx.fillText(txt, x, y + 4 * DPR);
+  if (UI_RING && !S.pixel) { const R2 = r * 1.3; ctx.imageSmoothingEnabled = true; ctx.drawImage(UI_RING, x - R2, y - R2, R2 * 2, R2 * 2); ctx.imageSmoothingEnabled = false; }
+  else { ctx.strokeStyle = '#6a5744'; ctx.lineWidth = DPR * 2.5; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
+    ctx.strokeStyle = '#2a1f18'; ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(x, y, r + DPR * 2, 0, 6.283); ctx.stroke(); }
+  ctx.font = `${Math.round((11 * DPR) * 1.12)}px ${FB}`; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(txt, x, y + 4 * DPR); ctx.fillStyle = '#f1ead8'; ctx.fillText(txt, x, y + 4 * DPR);
 }
 function drawHud() {
   const pl = G.pl, st = G.st, top = safeTop * DPR;
   if (!pl.dead) {
     const hf = clamp(pl.hp / st.maxHp, 0, 1), mf = clamp(pl.mp / st.maxMp, 0, 1), low = hf < 0.35;
     if (low) { const a = (0.35 - hf) / 0.35 * (0.34 + Math.sin(G.time * 7) * 0.14), vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.34, VW / 2, VH / 2, Math.max(VW, VH) * 0.72); vg.addColorStop(0, 'rgba(190,20,12,0)'); vg.addColorStop(1, 'rgba(190,20,12,' + a.toFixed(3) + ')'); ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH); }
-    const bw = Math.round(TS * 1.35), bx = Math.round(heroSX - bw / 2), by = Math.round(heroSY + TS * 0.52), hh = Math.max(4, Math.round(DPR * 6)), mh = Math.max(3, Math.round(DPR * 4));
-    ctx.fillStyle = 'rgba(8,4,3,0.82)'; ctx.fillRect(bx - DPR, by - DPR, bw + DPR * 2, hh + mh + DPR * 3);
-    ctx.fillStyle = low ? (Math.sin(G.time * 12) > 0 ? '#ff6a55' : '#d8352f') : '#d8352f'; ctx.fillRect(bx, by, Math.round(bw * hf), hh);
-    if (pl.healT > 0) { ctx.fillStyle = 'rgba(255,170,150,0.55)'; ctx.fillRect(bx + Math.round(bw * hf), by, Math.min(bw - Math.round(bw * hf), Math.round(bw * pl.healT * pl.healR / st.maxHp)), hh); }
-    ctx.fillStyle = '#3f7fe0'; ctx.fillRect(bx, by + hh + DPR, Math.round(bw * mf), mh);
   }
   if (G.tut && G.tut.at && !G.paused) {
     const a = G.tut.at, dx = a[0] - pl.x, dy = a[1] - pl.y, d = Math.hypot(dx, dy);
@@ -378,7 +397,7 @@ function drawHud() {
   const r = 25 * DPR;
   orb(34 * DPR, top + 38 * DPR, r, pl.hp / st.maxHp, '#e2463c', '#7a1410', fmt(Math.max(0, Math.ceil(pl.hp))));
   orb(90 * DPR, top + 38 * DPR, r, pl.mp / st.maxMp, '#4a7dff', '#1a2a7a', fmt(Math.floor(pl.mp)));
-  ctx.textAlign = 'left'; ctx.font = `${Math.round((12 * DPR) * 1.25)}px "Jersey 15", monospace`;
+  ctx.textAlign = 'left'; ctx.font = `${Math.round((12 * DPR) * 1.12)}px ${FB}`;
   ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706';
   const anyPts = P.pts || P.sp || P.pg.pts;
   const t1 = 'Level ' + P.level + (P.pg.lvl ? ' · P' + P.pg.lvl : '') + (P.hc ? ' · HC' : '') + (anyPts ? ' +' : ''), t2 = G.rift ? (G.rift.daily ? 'Daily trial · ' : 'Rift ' + G.rift.L + ' · ') + G.map.theme.name : G.map.theme.name + ' · ' + G.floor + (G.dread ? ' · Dread ' + ROMAN[G.dread] : '');
@@ -386,7 +405,7 @@ function drawHud() {
   ctx.strokeText(t2, 122 * DPR, top + 44 * DPR); ctx.fillStyle = '#a89a80'; ctx.fillText(t2, 122 * DPR, top + 44 * DPR);
   // buffs
   let bx = 122 * DPR; const by = top + 52 * DPR;
-  const chip = (txt, col) => { ctx.font = `${Math.round((10 * DPR) * 1.25)}px "Jersey 15", monospace`; const w = ctx.measureText(txt).width + 8 * DPR; ctx.fillStyle = 'rgba(10,7,6,0.75)'; ctx.fillRect(bx, by, w, 14 * DPR); ctx.fillStyle = col; ctx.fillRect(bx, by + 12 * DPR, w, 2 * DPR); ctx.fillText(txt, bx + 4 * DPR, by + 10 * DPR); bx += w + 4 * DPR; };
+  const chip = (txt, col) => { ctx.font = `${Math.round((10 * DPR) * 1.12)}px ${FB}`; const w = ctx.measureText(txt).width + 8 * DPR; ctx.fillStyle = 'rgba(10,7,6,0.75)'; ctx.fillRect(bx, by, w, 14 * DPR); ctx.fillStyle = col; ctx.fillRect(bx, by + 12 * DPR, w, 2 * DPR); ctx.fillText(txt, bx + 4 * DPR, by + 10 * DPR); bx += w + 4 * DPR; };
   const BN = { pact: ['Pact', '#a878e8'], feast: ['Feast', '#a878e8'], backstab: ['Backstab', '#fff3b0'], rime: ['Rime', '#7fd4ff'], tempest: ['Tempest', '#ffe95c'], warcry: ['Cry', '#ff8b2b'], flurry: ['Flurry', '#8fdc4a'], wind: ['Wind', '#8fdc4a'], power: ['Fury', '#ff5a3a'], guard: ['Stone', '#b9b3a5'], fortune: ['Fortune', '#f4d24a'], haste: ['Gales', '#8fdc4a'], wisdom: ['Lore', '#6f9bff'] };
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && BN[k]) chip(BN[k][0] + ' ' + Math.ceil(pl.buffs[k].t), BN[k][1]);
   if (pl.thirstT > 0) chip('Thirst x' + pl.thirstN, '#d8352f');
@@ -404,12 +423,12 @@ function drawHud() {
   if (G.rift) {
     const R = G.rift, tt = Math.max(0, Math.ceil(R.t)), clk = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
     const txt = R.daily ? (R.done ? 'Trial complete · step on the portal' : 'Purge the elites · ' + R.prog + '/' + R.need + ' · ' + clock(R.t)) : R.done ? 'Rift sealed · step on the portal' : R.guard ? 'Slay the Guardian · ' + clk : 'Rift ' + R.L + ' · ' + Math.min(100, Math.floor(R.prog / R.need * 100)) + '% · ' + clk;
-    ctx.font = `${Math.round(15 * DPR)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, cx = bb ? (VW - 104 * DPR) / 2 : VW / 2, y = top + (bb ? 110 : 78) * DPR;
+    ctx.font = `${Math.round(15 * DPR)}px ${FB}`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, cx = bb ? (VW - 104 * DPR) / 2 : VW / 2, y = top + (bb ? 110 : 78) * DPR;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(cx - w / 2, y, w, 22 * DPR); ctx.fillStyle = R.t > 0 ? '#6fd0ff' : '#a89a80'; ctx.fillRect(cx - w / 2, y + 20 * DPR, w * (R.guard || R.done ? 1 : clamp(R.prog / R.need, 0, 1)), 2 * DPR); ctx.fillText(txt, cx, y + 15 * DPR);
   }
   if (G.ev) {
     const ev = G.ev, txt = 'Cursed chest · wave ' + Math.max(1, ev.wave) + '/' + ev.waves + ' · ' + Math.max(0, Math.ceil(ev.t)) + 's';
-    ctx.font = `${Math.round(15 * DPR)}px "Jersey 15", monospace`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, y = top + 78 * DPR;
+    ctx.font = `${Math.round(15 * DPR)}px ${FB}`; ctx.textAlign = 'center'; const w = ctx.measureText(txt).width + 16 * DPR, y = top + 78 * DPR;
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(VW / 2 - w / 2, y, w, 22 * DPR); ctx.fillStyle = ev.t > 0 ? '#b46cff' : '#a89a80'; ctx.fillRect(VW / 2 - w / 2, y + 20 * DPR, w * clamp(ev.t / 36, 0, 1), 2 * DPR); ctx.fillText(txt, VW / 2, y + 15 * DPR);
   }
   drawStoryChip(top, bb);

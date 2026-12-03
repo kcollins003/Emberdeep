@@ -1,0 +1,156 @@
+<title>Emberdeep Animation Pilot</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --stone: #17110e; --slab: #221a15; --edge: #4a3c2e; --bone: #e8dcc0; --dim: #a89a80; --ember: #e2622b; --gold: #e0b23c; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: #0a0706; color: var(--bone); font: 16px/1.35 "PT Sans", "Trebuchet MS", system-ui, sans-serif; }
+main { max-width: 512px; margin: 0 auto; padding-block: 14px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 12px; }
+h1 { font: 400 34px/1 "Pirata One", Georgia, serif; color: #f3c98a; margin: 4px 0 0; }
+h2 { font: 400 22px/1 "Pirata One", Georgia, serif; color: #f3c98a; margin: 8px 0 0; }
+p { margin: 0; color: var(--dim); text-wrap: pretty; } p b { color: var(--bone); }
+canvas { width: 100%; display: block; border: 1px solid var(--edge); background: #0a0706; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+button { font: inherit; color: var(--bone); background: var(--slab); border: 1px solid var(--edge); padding: 9px 12px; min-height: 42px; border-radius: 4px; cursor: pointer; }
+button.on { background: var(--gold); border-color: var(--gold); color: #1a0d06; font-weight: 700; }
+button:active { filter: brightness(1.25); }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.cap { display: grid; grid-template-columns: 1fr 1fr; text-align: center; color: var(--dim); font-size: 14px; margin-top: -6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 3px 6px; border-bottom: 1px solid #2c221b; } th { color: var(--dim); font-weight: 400; } td:first-child, th:first-child { text-align: left; }
+td.w { color: #ffb060; } td.b { color: #ff5a4a; font-weight: 700; }
+.abc { display: grid; gap: 8px; } .abc div { border: 1px solid var(--edge); border-left: 4px solid var(--gold); background: var(--slab); padding: 8px 12px; border-radius: 4px; } .abc b { color: #f3c98a; }
+</style>
+<main>
+<h1>Animation pilot</h1>
+<p>Left: how the creature moves in the game <b>today</b> (4 painted poses, moved by code). Right: the <b>new painted frames</b>. Both are drawn at the size they have on your phone in 2.9.</p>
+<div class="row" id="subs"></div>
+<canvas id="cv" width="780" height="620" aria-label="Animation preview"></canvas>
+<div class="cap"><span>Today</span><span>New frames</span></div>
+<div class="row" id="acts"></div>
+<div class="row">
+  <button id="bMotion" type="button" class="on">Code motion: on</button>
+  <button id="bSpeed" type="button">Speed: full</button>
+  <button id="bStill" type="button">Walk across: on</button>
+</div>
+<div class="row" id="gearRow" hidden><button id="bGear" type="button"></button></div>
+<p id="note"></p>
+<h2>What to decide</h2>
+<div class="abc">
+  <div><b>A.</b> The frames hold up. Carry on as planned: 16 frames per monster, 32 for bosses and heroes.</div>
+  <div><b>B.</b> Monsters are fine, but the warrior's armour pieces do not line up while he moves. Heroes use one whole outfit while moving, full mix when standing and in the portrait.</div>
+  <div><b>C.</b> Too much flicker. Drop to 8 painted key poses per creature and lean more on code motion.</div>
+</div>
+<h2>Drift, frame by frame</h2>
+<p>How far each new frame strays from the painting used today. 1.00 is the same size; colour 0 is the same average colour. Orange is worth a look, red is a real mismatch. Height is only marked for standing and walking frames; an attack or a fall is meant to change shape. "Fit" is how much of the light or heavy outline sits on the standard one.</p>
+<table id="drift"></table>
+</main>
+<script>
+/*__DATA__*/
+const $ = id => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+const TS = 84;                      // device pixels per floor tile: 42 CSS px at 2x, the 2.9 view on a phone
+let cur = 0, act = '', motion = true, slow = 1, across = true, gear = 0, t0 = performance.now();
+const GEARS = [['Standard everything', [1, 1, 1, 1]], ['Light everything', [0, 0, 0, 0]], ['Heavy everything', [2, 2, 2, 2]], ['Heavy helm, light body', [2, 0, 0, 0]], ['Heavy chest, light rest', [0, 2, 0, 0]], ['Heavy gloves and boots, standard body', [1, 1, 2, 2]], ['Light helm, heavy body', [0, 2, 2, 2]], ['Standard helm, heavy chest, light legs', [1, 2, 1, 0]]];
+function load(src) { return new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = src; }); }
+function cut(im, cell, cols, rows) { const out = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const k = document.createElement('canvas'); k.width = k.height = cell; k.getContext('2d').drawImage(im, c * cell, r * cell, cell, cell, 0, 0, cell, cell); out.push(k); } return out; }
+// the game's own region masks, cut per frame: helm takes the head, chest the body, gloves the arms and hands, boots the legs
+function masks(std, light) {
+  const sm = v => v <= -3 ? 0 : v >= 3 ? 1 : (v + 3) / 6;
+  return std.map((fr, fi) => {
+    const s = fr.width, d = fr.getContext('2d').getImageData(0, 0, s, s).data, d2 = light && light[fi] ? light[fi].getContext('2d').getImageData(0, 0, s, s).data : d, raw = new Uint8Array(s * s), sil = new Uint8Array(s * s), R = 3; let top = s, bot = 0;
+    for (let i = 0; i < s * s; i++) raw[i] = d[i * 4 + 3] > 80 || d2[i * 4 + 3] > 80 ? 1 : 0;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { if (!raw[y * s + x]) continue; for (let yy = Math.max(0, y - R); yy <= Math.min(s - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(s - 1, x + R); xx++) sil[yy * s + xx] = 1; }
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 80) { if (y < top) top = y; if (y > bot) bot = y; }
+    const H = Math.max(1, bot - top), yHead = top + H * 0.3, yLegs = top + H * 0.66, yHand = top + H * 0.43; let sx_ = 0, n = 0;
+    for (let y = Math.round(top + H * 0.5); y < yLegs; y++) for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 80) { sx_ += x; n++; }
+    const cx = n ? sx_ / n : s / 2, dC = s * 0.085, dFar = s * 0.17, m = [0, 1, 2, 3].map(() => new ImageData(s, s));
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const wH = sm(yHead - y), wL = sm(y - yLegs), wT = Math.max(0, 1 - wH - wL), ax = Math.abs(x - cx);
+      const wG = wT * Math.max(sm(ax - dC) * sm(y - yHand), x > cx ? sm(ax - dFar) : 0), i = (y * s + x) * 4, w = !sil[y * s + x] && y > yHead - 2 ? [0, sm(yLegs + 4 - y), 0, 0] : [wH, wT - wG, wG, wL];
+      for (let r = 0; r < 4; r++) { m[r].data[i] = m[r].data[i + 1] = m[r].data[i + 2] = 255; m[r].data[i + 3] = Math.round(w[r] * 255); }
+    }
+    return m.map(im => { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').putImageData(im, 0, 0); return c; });
+  });
+}
+function dress(S, look) {
+  const key = look.join(''); S.dressed = S.dressed || {}; if (S.dressed[key]) return S.dressed[key];
+  const tiers = [S.lightF || S.frames, S.frames, S.heavyF || S.frames];
+  if (look.every(v => v === look[0])) return S.dressed[key] = tiers[look[0]];
+  S.masks = S.masks || masks(S.frames, S.lightF);
+  return S.dressed[key] = S.frames.map((base, p) => { const s = base.width, o = document.createElement('canvas'), t = document.createElement('canvas'); o.width = o.height = t.width = t.height = s; const x = o.getContext('2d'), tx = t.getContext('2d'); x.globalCompositeOperation = 'lighter';
+    for (let r = 0; r < 4; r++) { tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, s, s); tx.drawImage(tiers[look[r]][p] || base, 0, 0); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(S.masks[p][r], 0, 0); x.drawImage(t, 0, 0); } return o; });
+}
+let tiles = [];
+async function boot() {
+  tiles = await Promise.all(TILES.map(load));
+  for (const S of SUB) { const im = await load(S.sheet.img); S.frames = cut(im, S.sheet.cell, S.sheet.cols, S.sheet.rows); const o = await load(S.old); S.oldF = cut(o, o.height, Math.round(o.width / o.height), 1);
+    if (S.light) S.lightF = cut(await load(S.light.img), S.light.cell, S.light.cols, S.light.rows); if (S.heavy) S.heavyF = cut(await load(S.heavy.img), S.heavy.cell, S.heavy.cols, S.heavy.rows); }
+  $('subs').innerHTML = SUB.map((S, i) => `<button type="button" data-i="${i}">${S.label}</button>`).join('');
+  $('subs').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i); };
+  $('acts').onclick = e => { const b = e.target.closest('button'); if (b) { act = b.dataset.a; t0 = performance.now(); ui(); } };
+  $('bMotion').onclick = () => { motion = !motion; ui(); }; $('bSpeed').onclick = () => { slow = slow === 1 ? 0.5 : slow === 0.5 ? 0.25 : 1; ui(); }; $('bStill').onclick = () => { across = !across; ui(); };
+  $('bGear').onclick = () => { gear = (gear + 1) % GEARS.length; ui(); };
+  pick(0); requestAnimationFrame(draw);
+}
+function pick(i) { cur = i; act = Object.keys(SUB[i].acts)[0]; gear = 0; t0 = performance.now(); ui(); }
+function ui() {
+  const S = SUB[cur];
+  [...$('subs').children].forEach((b, i) => b.classList.toggle('on', i === cur));
+  $('acts').innerHTML = Object.keys(S.acts).map(a => `<button type="button" data-a="${a}" class="${a === act ? 'on' : ''}">${a}</button>`).join('');
+  $('bMotion').textContent = 'Code motion: ' + (motion ? 'on' : 'off'); $('bMotion').classList.toggle('on', motion);
+  $('bSpeed').textContent = 'Speed: ' + (slow === 1 ? 'full' : slow === 0.5 ? 'half' : 'quarter');
+  $('bStill').textContent = 'Walk across: ' + (across ? 'on' : 'off'); $('bStill').classList.toggle('on', across);
+  $('gearRow').hidden = !S.hero; $('bGear').textContent = 'Gear: ' + GEARS[gear][0] + ' (tap to change)';
+  $('note').textContent = S.hero ? (S.lightF || S.heavyF ? 'Mixed gear is built by the game’s own region masks from three sheets painted in the same poses. Watch the joins at the neck, wrists and waist while he runs.' : 'Only the standard tier has been painted so far.') : S.id === 'goblin_strip' ? 'Same goblin, but the walk was painted as its own image of 4 frames. Compare its Walk with the Walk in the sheet of 16.' : '';
+  const M = S.hero && GEARS[gear][1].some(v => v !== 1) ? null : S.sheet, cls = (v, a, b) => Math.abs(v) > b ? 'b' : Math.abs(v) > a ? 'w' : '';
+  let h = '<tr><th>Frame</th><th>Height</th><th>Width</th><th>Colour</th>' + (S.light ? '<th>Light fit</th>' : '') + (S.heavy ? '<th>Heavy fit</th>' : '') + '</tr>';
+  for (const a in S.acts) S.acts[a][0].forEach((f, n) => { const d = S.sheet.drift[f]; if (!d) return; h += `<tr><td>${a} ${n + 1}</td><td class="${/Idle|Walk|Run/.test(a) ? cls(d[0] - 1, 0.08, 0.16) : ''}">${d[0].toFixed(2)}</td><td>${d[1].toFixed(2)}</td><td class="${cls(d[2], 18, 30)}">${d[2].toFixed(0)}</td>` + (S.light ? `<td class="${cls(1 - S.light.iou[f], 0.2, 0.35)}">${Math.round(S.light.iou[f] * 100)}%</td>` : '') + (S.heavy ? `<td class="${cls(1 - S.heavy.iou[f], 0.2, 0.35)}">${Math.round(S.heavy.iou[f] * 100)}%</td>` : '') + '</tr>'; });
+  $('drift').innerHTML = h;
+}
+function frameAt(list, ms, t) { const d = Array.isArray(ms) ? ms : list.map(() => ms), tot = d.reduce((a, b) => a + b, 0); let k = t % tot; for (let i = 0; i < list.length; i++) { if (k < d[i]) return [i, k / d[i], Math.floor(t / tot)]; k -= d[i]; } return [0, 0, 0]; }
+function figure(img, cell, footY, x, y, sc, flip, Q) {
+  const s = cell * (TS * sc * (Q.art || 1.7) / (Q.refcell || 120));
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y - (Q.lift || 0) * TS)); ctx.rotate(Q.r || 0); ctx.scale((flip ? -1 : 1) * (Q.sx || 1), Q.sy || 1); ctx.globalAlpha = Q.a === undefined ? 1 : Q.a;
+  ctx.drawImage(img, -s / 2, -s * footY, s, s); ctx.restore();
+}
+function shadow(x, y, r) { ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.beginPath(); ctx.ellipse(x, y, r * TS, r * TS * 0.42, 0, 0, 6.283); ctx.fill(); }
+function draw(now) {
+  const S = SUB[cur], W = cv.width, H = cv.height, t = (now - t0) * slow, T = t / 1000, big = S.scale > 1.5;
+  // the Crypt floor, the way the game lays it
+  for (let y = 0; y * TS < H; y++) for (let x = 0; x * TS < W + TS; x++) { const v = (x * 7 + y * 13) % 4, r = (x * 3 + y * 5) % 4; ctx.save(); ctx.translate(x * TS + TS / 2 - 8, y * TS + TS / 2); ctx.rotate(r * Math.PI / 2); ctx.drawImage(tiles[v], -TS / 2 - 0.5, -TS / 2 - 0.5, TS + 1, TS + 1); ctx.restore(); }
+  const g = ctx.createRadialGradient(W / 2, H * 0.5, TS, W / 2, H * 0.5, W * 0.75); g.addColorStop(0, 'rgba(10,6,4,0)'); g.addColorStop(1, 'rgba(10,6,4,0.8)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(232,220,192,0.14)'; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(W / 2, 20); ctx.lineTo(W / 2, H - 20); ctx.stroke(); ctx.setLineDash([]);
+  const A = S.acts[act], moving = /Walk|Run/.test(act), fy = H * (big ? 0.84 : 0.7), span = big ? TS * 0.35 : W / 4 - TS * 0.7;
+  const spd = (S.hero ? 4.6 : big ? 2.3 : 3) * TS / 1000, period = span * 4 / spd, ph = (t % period) / period, tri = ph < 0.5 ? ph * 4 - 1 : 3 - ph * 4, dir = ph < 0.5 ? 1 : -1;
+  const off = moving && across ? tri * span : 0, flip = moving && across ? dir < 0 : false;
+  const [fi, fk, loop] = frameAt(A[0], A[1], t), fidx = A[0][fi];
+  // ---- left: today. Four poses (ready, stride, wind-up, strike) and the code that moves them
+  { const Q = { sx: 1, sy: 1, r: 0, lift: 0, refcell: S.oldF[0].width, art: S.hero ? 1.98 : 1.7 }; let pose = 0, x = W / 4 + off, lx = 0;
+    Q.sy = 1 + Math.sin(T * 2.6) * 0.03; Q.sx = 1 - Math.sin(T * 2.6) * 0.02;
+    if (moving) { const b = T * (S.hero ? 12 : 8); pose = Math.floor(b / 2.2) & 1; Q.r = (flip ? -1 : 1) * 0.05; Q.sy = 1 + Math.sin(b * 2) * 0.05; Q.lift = Math.abs(Math.sin(b)) * 0.05; }
+    if (/Attack|Strike/.test(act)) { const tot = (Array.isArray(A[1]) ? A[1].reduce((a, b) => a + b, 0) : A[1] * A[0].length), k = (t % tot) / tot; pose = k < 0.4 ? 2 : 3; Q.r = k < 0.4 ? -0.14 * (k / 0.4) : -0.14 + 0.4 * Math.min(1, (k - 0.4) / 0.2) * (1 - Math.max(0, k - 0.7) / 0.3); lx = k > 0.4 ? Math.sin((k - 0.4) / 0.6 * 3.14) * 0.2 * TS : 0; }
+    if (/Shout/.test(act)) { pose = 2; Q.sy = 1 + Math.sin(T * 12) * 0.05; }
+    if (act === 'Hit') { Q.r = -0.12; lx = -6; } if (act === 'Death') { const k = Math.min(1, (t % 1440) / 500); Q.r = -k * 1.4; Q.a = 1 - Math.max(0, (t % 1440) - 700) / 500; }
+    shadow(x, fy + TS * 0.02, 0.3 * S.scale); figure(S.oldF[pose] || S.oldF[0], S.oldF[0].width, 0.95, x + lx, fy, S.scale, flip, Q); }
+  // ---- right: the new frames. With code motion on, a light touch of the same squash, lunge and hit-stop rides on top
+  { const Q = { sx: 1, sy: 1, r: 0, lift: 0, refcell: 120 * (S.sheet.cell >= 200 ? 200 / 120 : 1) }; let x = W * 3 / 4 + off, lx = 0;
+    Q.refcell = S.oldF[0].width; Q.art = S.hero ? 1.98 : 1.7;
+    if (motion) {
+      if (act === 'Idle') { Q.sy = 1 + Math.sin(T * 2.6) * 0.018; Q.sx = 1 - Math.sin(T * 2.6) * 0.012; }
+      if (moving) { const n = A[0].length, k = (fi + fk) / n; Q.lift = Math.abs(Math.sin(k * 6.283)) * 0.035; Q.r = (flip ? -1 : 1) * 0.03; }
+      if (/Attack|Strike/.test(act)) { const n = A[0].length; if (fi >= n - 2) { lx = (fi === n - 2 ? fk : 1 - fk * 0.8) * 0.22 * TS; Q.sx = 1 + (fi === n - 2 ? 0.05 : 0); } else Q.r = -0.05 * (fi + fk); }
+      if (act === 'Hit') { lx = -Math.sin(fk * 3.14) * 0.12 * TS; }
+    }
+    let fr = S.frames; if (S.hero) fr = dress(S, GEARS[gear][1]);
+    const dead = act === 'Death' && fi === A[0].length - 1; if (dead) Q.a = 1 - Math.max(0, fk - 0.6) / 0.4 * 0.6;
+    shadow(x, fy + TS * 0.02, 0.3 * S.scale * (dead ? 1.5 : 1)); figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy + (S.sheet.cell - S.sheet.foot) * 0, S.scale, flip, Q);
+    if (motion && act === 'Hit' && fk < 0.25) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; figure(fr[fidx], S.sheet.cell, S.sheet.foot / S.sheet.cell, x + lx, fy, S.scale, flip, Q); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  }
+  ctx.font = '700 22px "PT Sans", sans-serif'; ctx.fillStyle = 'rgba(232,220,192,0.75)'; ctx.textAlign = 'right'; ctx.fillText(act + ' ' + (fi + 1) + '/' + A[0].length, W - 14, 30);
+  requestAnimationFrame(draw);
+}
+boot();
+</script>
