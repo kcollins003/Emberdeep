@@ -159,12 +159,14 @@ function render() {
       if (!seenAt(h.x, h.y)) continue;
       const px = sx(h.x), py = sy(h.y), u = TS / 8;
       if (h.k === 'spike') {
-        const ph = h.ph || 0, up = ph > 3, warn = ph > 2 && !up;
+        const ph = h.ph || 0, up = ph > 3, warn = ph > 2 && !up, pa = pic(up ? 'p_spike2' : warn ? 'p_spike1' : 'p_spike0');
+        if (pa) { const W = Math.round(TS * 1.12); ctx.imageSmoothingEnabled = true; ctx.drawImage(pa, Math.round(px - W / 2), Math.round(py - W * 0.628 - (up ? Math.max(0, 1 - (ph - 3) * 6) * TS * 0.06 : 0)), W, W); ctx.imageSmoothingEnabled = false; if (warn) { ctx.fillStyle = 'rgba(216,53,47,' + (0.18 + Math.sin(G.time * 18) * 0.1).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(px, py, TS * 0.5, TS * 0.3, 0, 0, 6.283); ctx.fill(); } continue; }
         for (const [ox2, oy2] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]]) {
           ctx.fillStyle = warn ? '#d8352f' : '#0c0908'; ctx.fillRect(Math.round(px + ox2 * u - u / 2), Math.round(py + oy2 * u - u / 2), Math.ceil(u), Math.ceil(u));
           if (up) { ctx.fillStyle = '#d9d2bd'; ctx.fillRect(Math.round(px + ox2 * u - u / 2), Math.round(py + oy2 * u - u * 2.2), Math.ceil(u), Math.ceil(u * 2.2)); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(px + ox2 * u - u / 2), Math.round(py + oy2 * u - u * 2.2), Math.ceil(u), Math.ceil(u * 0.8)); }
         }
       } else {
+        const pv = pic('p_vent'); if (pv) { const W = Math.round(TS * 1.05); ctx.imageSmoothingEnabled = true; ctx.drawImage(pv, Math.round(px - W / 2), Math.round(py - W * 0.628), W, W); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(ELCOL[h.el], 0.4 + Math.sin(G.time * 3 + h.x) * 0.2); ctx.beginPath(); ctx.ellipse(px, py - TS * 0.02, TS * 0.26, TS * 0.17, 0, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; continue; }
         ctx.fillStyle = '#0c0908'; ctx.beginPath(); ctx.arc(px, py, TS * 0.3, 0, 6.283); ctx.fill();
         ctx.fillStyle = hexA(ELCOL[h.el], 0.35 + Math.sin(G.time * 3 + h.x) * 0.2); ctx.beginPath(); ctx.arc(px, py, TS * 0.17, 0, 6.283); ctx.fill();
       }

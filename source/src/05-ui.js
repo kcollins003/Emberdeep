@@ -261,9 +261,10 @@ const TABS = {
   skills() {
     let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
     <div class="bar">${P.bar.map((id, i) => `<div>${id ? `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
-    for (const sc in SCHOOLS) {
+    const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null;   // your own school first
+    for (const sc of Object.keys(SCHOOLS).sort((a, b) => (b === mine) - (a === mine))) {
       const S_ = SCHOOLS[sc];
-      s += `<div class="slab"><div class="row sp"><b style="color:${S_.col};font:400 22px var(--display)">${S_.name}</b><span class="hint">${S_.blurb}</span></div>`;
+      s += `<div class="slab"><div class="row sp"><b style="color:${S_.col};font:400 22px var(--display)">${S_.name}${sc === mine ? ' <small style="font:13px var(--body, inherit);color:var(--gold)">your class</small>' : ''}</b><span class="hint">${S_.blurb}</span></div>`;
       for (const id in SKILLS) {
         const k = SKILLS[id]; if (k.school !== sc) continue;
         const r = rank(id), show = Math.max(1, r);

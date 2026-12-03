@@ -13,12 +13,14 @@ const ART = {};
 const ART_BASE = { rat: '#7a6a58', skel: '#d9d2bd', zombie: '#6f8a58', bat: '#5a4a6a', spider: '#4a3d34', goblin: '#7fa04a', ogre: '#a88a5a', slime: '#5fae6a', ghost: '#a8dcf0', hound: '#8a2a1f', imp: '#d8452f', demon: '#9a2a22', mage: '#6a1f2a', bloat: '#8a9a4a', boneking: '#e6dfc8', lantern: '#a89c94' };
 const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror', 'Egg Clutch': 'p_eggs', 'Chain Anchor': 'p_anchor' };
 function artLoad(src) {
+  if (src.bg_title) { const t = $('title'); if (t) { t.style.setProperty('--bg', 'url(' + src.bg_title + ')'); t.classList.add('painted'); } }
   for (const key in src) {
+    if (key.slice(0, 3) === 'bg_') continue;
     const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
-        const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : 1.7; c.width = c.height = s; c.art = big; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
+        const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
         const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
         c.w = w; A.f.push(c);
       }
@@ -60,27 +62,60 @@ function artURL(key, tint) { const A = ART[key]; if (!A || !A.ok || S.pixel) ret
 // a painted object (item icon or dungeon prop), or null when there is none
 function pic(key, tint) { return artImg(key, 0, false, tint); }
 let artPending = 0;
-function artReady() { clearTimeout(artPending); artPending = setTimeout(() => { document.body.classList.toggle('art', !S.pixel); const f = $('flaskImg'); if (f) f.src = artURL('i_potion') || iconURL('potion'); }, 60); }
+function artReady() { clearTimeout(artPending); artPending = setTimeout(() => { document.body.classList.toggle('art', !S.pixel); const f = $('flaskImg'); if (f) f.src = artURL('i_potion') || iconURL('potion'); try { if (!$('title').hidden && G.mode === 'title' && !UI.modal) showTitle(); } catch (e) { /* cosmetic */ } }, 60); }
 // how far above its feet a painted creature's head is, in tiles at scale 1 (null when it is drawn in pixels)
 function artHead(d) { if (!artFor(d, 0)) return null; return (0.95 - ART[d._ak].top) * 1.7 - 0.39; }
-// the hero wears what is equipped: the helm tints the head, the chest the body, the boots the legs
-const heroArtCache = {};
+// The hero wears what is equipped. Each hero is painted three times in the same poses (unarmoured, standard, heavy);
+// the helm picks which painting the head comes from, the chest the body, the gloves the arms and hands, the boots the legs.
+const HERO_SUF = ['_l', '', '_h'], heroArtCache = {}, heroMaskCache = {};
+function gearTier(it) { if (!it) return 0; return it.rar >= 3 || Math.floor((it.ilvl - 1) / 6) >= 3 ? 2 : 1; }
+function heroLook() { const E = P.equip; return [gearTier(E.helm), gearTier(E.chest), gearTier(E.gloves), gearTier(E.boots)]; }
+function heroMasks(key) {
+  const LT = ART[key + '_l'] && ART[key + '_l'].ok ? ART[key + '_l'] : null, ck = key + (LT ? 1 : 0);
+  if (heroMaskCache[ck]) return heroMaskCache[ck];
+  const A = ART[key], out = [], sm = v => v <= -3 ? 0 : v >= 3 ? 1 : (v + 3) / 6;
+  for (let fi = 0; fi < A.f.length; fi++) {
+    const fr = A.f[fi], s = fr.width, d = fr.getContext('2d').getImageData(0, 0, s, s).data; let top = s, bot = 0;
+    // the body's own outline (unarmoured and standard together, grown a little): anything a heavy painting adds outside it, a cape say, belongs to the chest piece
+    const d2 = LT && LT.f[fi] ? LT.f[fi].getContext('2d').getImageData(0, 0, s, s).data : d, raw = new Uint8Array(s * s), sil = new Uint8Array(s * s), R = 3;
+    for (let i = 0; i < s * s; i++) raw[i] = d[i * 4 + 3] > 80 || d2[i * 4 + 3] > 80 ? 1 : 0;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { if (!raw[y * s + x]) continue; for (let yy = Math.max(0, y - R); yy <= Math.min(s - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(s - 1, x + R); xx++) sil[yy * s + xx] = 1; }
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 80) { if (y < top) top = y; if (y > bot) bot = y; }
+    const H = Math.max(1, bot - top), yHead = top + H * 0.3, yLegs = top + H * 0.66, yHand = top + H * 0.43; let sx_ = 0, n = 0;
+    for (let y = Math.round(top + H * 0.5); y < yLegs; y++) for (let x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 80) { sx_ += x; n++; }
+    const cx = n ? sx_ / n : s / 2, dC = s * 0.085, dFar = s * 0.17, m = [0, 1, 2, 3].map(() => new ImageData(s, s));
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const wH = sm(yHead - y), wL = sm(y - yLegs), wT = Math.max(0, 1 - wH - wL), ax = Math.abs(x - cx);
+      const wG = wT * Math.max(sm(ax - dC) * sm(y - yHand), x > cx ? sm(ax - dFar) : 0), i = (y * s + x) * 4, w = !sil[y * s + x] && y > yHead - 2 ? [0, sm(yLegs + 4 - y), 0, 0] : [wH, wT - wG, wG, wL];
+      for (let r = 0; r < 4; r++) { m[r].data[i] = m[r].data[i + 1] = m[r].data[i + 2] = 255; m[r].data[i + 3] = Math.round(w[r] * 255); }
+    }
+    out.push(m.map(im => { const c = document.createElement('canvas'); c.width = c.height = s; c.getContext('2d').putImageData(im, 0, 0); return c; }));
+  }
+  return heroMaskCache[ck] = out;
+}
 function heroArt(pose, white) {
   const key = 'hero_' + ((P && P.origin) || 'warrior'), A = ART[key]; if (!A || !A.ok || S.pixel) return null;
-  if (white) return A.f[pose].w;
-  const he = gearCol(P.equip.helm), ch = gearCol(P.equip.chest), bo = gearCol(P.equip.boots), id = key + (he ? he[0] : '') + (ch ? ch[0] : '') + (bo ? bo[1] : '');
-  if (!he && !ch && !bo) return A.f[pose] || A.f[0];
+  const E = P.equip, look = heroLook().map(t => ART[key + HERO_SUF[t]] && ART[key + HERO_SUF[t]].ok ? t : 1), tint = [E.helm, E.chest, E.gloves, E.boots].map(it => it && it.rar >= 3 ? RAR[it.rar].col : '');
+  const id = key + look.join('') + tint.join(',') + (ART[key + '_l'] && ART[key + '_l'].ok ? 1 : 0);
   let fr = heroArtCache[id];
   if (!fr) {
-    fr = heroArtCache[id] = A.f.map(c => {
-      const o = document.createElement('canvas'), s = c.width; o.width = o.height = s; o.art = c.art; const x = o.getContext('2d'); x.drawImage(c, 0, 0);
-      x.globalCompositeOperation = 'color'; x.globalAlpha = 0.5;
-      const band = (col, y0, y1) => { if (!col) return; const g = x.createLinearGradient(0, y0 * s, 0, y1 * s), fade = 0.12 / (y1 - y0); g.addColorStop(0, hexA(col, 0)); g.addColorStop(fade, col); g.addColorStop(1 - fade, col); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(0, y0 * s, s, (y1 - y0) * s); };
-      band(he && he[0], 0.04, 0.3); band(ch && ch[0], 0.26, 0.66); band(bo && bo[1], 0.62, 0.97);
-      x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); o.w = c.w; return o;
+    const M = heroMasks(key), keys = Object.keys(heroArtCache); if (keys.length > 24) delete heroArtCache[keys[0]];
+    const same = look[0] === look[1] && look[1] === look[2] && look[2] === look[3] && !tint.some(t => t);
+    fr = heroArtCache[id] = same ? ART[key + HERO_SUF[look[0]]].f : A.f.map((base, p) => {
+      const s = base.width, o = document.createElement('canvas'), t = document.createElement('canvas'); o.width = o.height = t.width = t.height = s; o.art = base.art;
+      const x = o.getContext('2d'), tx = t.getContext('2d'); x.globalCompositeOperation = 'lighter';
+      for (let r = 0; r < 4; r++) {
+        const src = ART[key + HERO_SUF[look[r]]].f[p] || base;
+        tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.clearRect(0, 0, s, s); tx.drawImage(src, 0, 0);
+        if (tint[r]) { tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = 0.22; tx.fillStyle = tint[r]; tx.fillRect(0, 0, s, s); tx.globalAlpha = 1; }
+        tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M[p][r], 0, 0);
+        x.drawImage(t, 0, 0);
+      }
+      const w = document.createElement('canvas'); w.width = w.height = s; w.art = base.art; const wx = w.getContext('2d'); wx.drawImage(o, 0, 0); wx.globalCompositeOperation = 'source-in'; wx.fillStyle = '#fff'; wx.fillRect(0, 0, s, s); o.w = w;
+      return o;
     });
   }
-  return fr[pose] || fr[0];
+  const f = fr[pose] || fr[0]; return white ? f.w : f;
 }
 
 /* ---- particles ---- */
@@ -529,7 +564,7 @@ function flairTorch(X, Y, u, t) {
 const dollCache = {};
 function heroDollURL() {
   if (!P) return null;
-  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + E[sl].ilvl : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + (ART['hero_' + P.origin] && ART['hero_' + P.origin].ok ? 1 : 0);
+  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + gearTier(E[sl]) + (sl === 'weapon' || sl === 'offhand' || sl === 'amulet' ? E[sl].ilvl : '') : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + ['', '_l', '_h'].map(q => ART['hero_' + P.origin + q] && ART['hero_' + P.origin + q].ok ? 1 : 0).join('');
   if (dollCache[sig]) return dollCache[sig];
   const Z = 264, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d');
   const best = Math.max(0, ...SLOTS.map(sl => E[sl] ? E[sl].rar : 0)), glow = best >= 3 ? RAR[best].col : '#e2622b';

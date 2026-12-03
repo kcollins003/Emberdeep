@@ -34,8 +34,8 @@ head_web = '''<meta name="description" content="Emberdeep: an old-school dungeon
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Emberdeep">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="preload" href="fonts/pirata-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jersey-15.woff2" as="font" type="font/woff2" crossorigin>
 <script>window.EMBER_WEB = 1;</script>'''
