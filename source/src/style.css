@@ -339,3 +339,7 @@ body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
 .cxp b { color: #ff8b2b; } .cxp small { color: var(--dim); } .cxp p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; }
 .cxp .mini { flex: none; width: auto; min-width: 64px; padding: 0 10px; white-space: nowrap; }
 .cxp > div { min-width: 0; }
+
+/* ---- 2.5: painted art is shown smooth, pixel art stays crisp ---- */
+body.art #cv, body.art .cell img, body.art #bFlask img, body.art .gemrow img, body.art .origin img { image-rendering: auto; }
+body.art .cell img { width: 78%; height: 78%; }

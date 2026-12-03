@@ -56,7 +56,18 @@ function heroPal() {
 }
 let heroSX = 0, heroSY = 0;
 function tilesFor(theme) {
-  if (tileCache[theme.name]) return tileCache[theme.name];
+  const ti = THEMES.indexOf(theme), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TS : '');
+  if (tileCache[ck]) return tileCache[ck];
+  if (art) {
+    // painted tiles, drawn once at the size they are shown; floors are turned and flipped for variety
+    const mkA = (key, rot, flip, dark) => { const c = document.createElement('canvas'); c.width = c.height = TS; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(TS / 2, TS / 2); x.rotate(rot * Math.PI / 2); if (flip) x.scale(-1, 1); x.drawImage(ART[key].f[0], -TS / 2 - 0.5, -TS / 2 - 0.5, TS + 1, TS + 1); if (dark) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(0,0,0,' + dark + ')'; x.fillRect(0, 0, TS, TS); } return c; };
+    const T = { floor: [], face: [], top: null, art: 1 }, f = n => ok('t' + ti + '_f' + n) ? 't' + ti + '_f' + n : 't' + ti + '_f0';
+    for (let v = 0; v < 8; v++) T.floor.push(mkA(f([0, 1, 0, 2, 1, 0, 2, 1][v]), v & 3, v >= 4, 0));
+    T.floor.push(mkA(f(3), 0, false, 0));   // the zone's accent tile, used sparingly
+    T.face.push(mkA('t' + ti + '_w0', 0, false, 0), mkA(ok('t' + ti + '_w1') ? 't' + ti + '_w1' : 't' + ti + '_w0', 0, !ok('t' + ti + '_w1'), 0));
+    T.top = mkA('t' + ti + '_w0', 0, false, 0.74);
+    return tileCache[ck] = T;
+  }
   const mk = fn => { const c = document.createElement('canvas'); c.width = c.height = 8; fn(c.getContext('2d')); return c; };
   const px = (x, col, i, j) => { x.fillStyle = col; x.fillRect(i, j, 1, 1); };
   const T = { floor: [], face: [], top: null };
@@ -74,7 +85,7 @@ function tilesFor(theme) {
     x.fillRect(v ? 2 : 5, 1, 1, 2); x.fillRect(v ? 6 : 1, 4, 1, 3);
   }));
   T.top = mk(x => { x.fillStyle = theme.wall[1]; x.fillRect(0, 0, 8, 8); x.fillStyle = '#00000055'; for (let i = 0; i < 6; i++) x.fillRect(rint(0, 7), rint(0, 7), 1, 1); x.fillStyle = theme.wall[0]; x.fillRect(0, 7, 8, 1); });
-  return tileCache[theme.name] = T;
+  return tileCache[ck] = T;
 }
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -109,7 +120,7 @@ function render() {
     const i = y * m.w + x;
     if (!demo && !m.seen[i]) continue;
     if (demo && !m.t[i] && !(m.t[i + m.w] || m.t[i - m.w] || m.t[i + 1] || m.t[i - 1])) continue;
-    const img = m.t[i] ? T.floor[m.vr[i]] : (y < m.h - 1 && m.t[i + m.w]) ? T.face[m.vr[i] & 1] : T.top;
+    const img = m.t[i] ? T.floor[T.art && m.vr[i] === 7 && (x * 7 + y * 13) % 3 === 0 ? 8 : m.vr[i]] : (y < m.h - 1 && m.t[i + m.w]) ? T.face[m.vr[i] & 1] : T.top;
     ctx.drawImage(img, ox + x * TS, oy + y * TS, TS, TS);
     if (!demo && !m.vis[i]) { ctx.fillStyle = 'rgba(8,6,6,0.62)'; ctx.fillRect(ox + x * TS, oy + y * TS, TS, TS); }
   }
@@ -129,7 +140,7 @@ function render() {
     if (!Q.r && Q.sx === 1 && Q.sy === 1 && !img.art) return drawSpr(img, x, y, sc, flip, lift);
     const s0 = TS * (sc || 1), big = img.width === 18;
     // a painted figure stands a little taller than a pixel one and has its feet at 95% of its frame
-    const s = img.art ? s0 * 1.7 : big ? s0 * 1.125 : s0, fk = img.art ? 0.95 : 0.9, foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
+    const s = img.art ? s0 * img.art : big ? s0 * 1.125 : s0, fk = img.art ? 0.95 : 0.9, foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
     ctx.save(); ctx.translate(Math.round(sx(x)), Math.round(foot - lift * TS)); ctx.rotate(Q.r); ctx.scale((flip ? -1 : 1) * Q.sx, Q.sy);
     if (img.art) ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, -s / 2, -s * fk, s, s); ctx.restore(); if (img.art) ctx.imageSmoothingEnabled = false;
@@ -168,7 +179,7 @@ function render() {
     for (const L of G.lurk) if (lit(L.x, L.y)) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(sx(L.x), sy(L.y), TS * (0.3 + Math.sin(G.time * 2 + L.x) * 0.03), TS * 0.14, 0, 0, 6.283); ctx.fill(); }
   }
   // stairs
-  if (m.stairs && seenAt(m.stairs.x, m.stairs.y)) { ctx.drawImage(sprite('stairs'), Math.round(sx(m.stairs.x) - TS / 2), Math.round(sy(m.stairs.y) - TS / 2), TS, TS); const g = 0.5 + Math.sin(G.time * 3) * 0.25; ctx.strokeStyle = `rgba(226,98,43,${g})`; ctx.lineWidth = DPR * 2; ctx.strokeRect(Math.round(sx(m.stairs.x) - TS / 2), Math.round(sy(m.stairs.y) - TS / 2), TS, TS); flairStairs(sx(m.stairs.x), sy(m.stairs.y)); }
+  if (m.stairs && seenAt(m.stairs.x, m.stairs.y)) { { const a = pic('p_stairs'); if (a) { ctx.imageSmoothingEnabled = true; ctx.drawImage(a, Math.round(sx(m.stairs.x) - TS * 0.7), Math.round(sy(m.stairs.y) - TS * 0.75), Math.round(TS * 1.4), Math.round(TS * 1.4)); ctx.imageSmoothingEnabled = false; } else ctx.drawImage(sprite('stairs'), Math.round(sx(m.stairs.x) - TS / 2), Math.round(sy(m.stairs.y) - TS / 2), TS, TS); } const g = 0.5 + Math.sin(G.time * 3) * 0.25; ctx.strokeStyle = `rgba(226,98,43,${g})`; ctx.lineWidth = DPR * 2; ctx.strokeRect(Math.round(sx(m.stairs.x) - TS / 2), Math.round(sy(m.stairs.y) - TS / 2), TS, TS); flairStairs(sx(m.stairs.x), sy(m.stairs.y)); }
   if (G.tut && G.tut.at) {
     const a = G.tut.at, X = sx(a[0]), Y = sy(a[1]), k = (G.time * 1.2) % 1;
     ctx.lineWidth = DPR * 2.5; ctx.strokeStyle = 'rgba(224,178,60,' + (0.95 - k * 0.8) + ')'; ctx.beginPath(); ctx.ellipse(X, Y, TS * (0.3 + k * 0.5), TS * (0.18 + k * 0.3), 0, 0, 6.283); ctx.stroke();
@@ -182,23 +193,23 @@ function render() {
   if (!demo) storyDrawFloor(sx, sy, seenAt);
   for (const p of G.props) {
     if (!seenAt(p.x, p.y)) continue;
-    if (p.k === 'chest') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSprX(hd('chest'), p.x, p.y + 0.25, 0.9, false, 0, poseProp(p)); ctx.globalAlpha = 1; }
-    else if (p.k === 'barrel') drawSpr(hd('barrel'), p.x, p.y + 0.25, 0.8);
-    else if (p.k === 'tnt') drawSprX(hd('barrel', { b: '#a8261d', d: '#6a1410', y: '#ffd23a' }), p.x, p.y + 0.25, 0.8, false, 0, poseProp(p));
-    else if (p.k === 'cursed') { ctx.globalAlpha = p.used ? 0.35 : 1; drawSprX(hd('chest', { y: '#b46cff', b: '#3a2a5a' }), p.x, p.y + 0.25, 0.9, false, 0, poseProp(p)); ctx.globalAlpha = 1; if (!p.used) { ctx.fillStyle = hexA('#b46cff', 0.14 + Math.sin(G.time * 5) * 0.06); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
-    else if (p.k === 'shrine') { const s = SHRINES[p.kind]; drawSprX(hd('shrine', { g: p.used ? '#3a3a40' : s.col }), p.x, p.y + 0.3, 1.1, false, 0, poseProp(p)); if (!p.used) { ctx.fillStyle = hexA(s.col, 0.12 + Math.sin(G.time * 4) * 0.05); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
+    if (p.k === 'chest') { const a = pic(p.used ? 'p_chest_open' : 'p_chest'); ctx.globalAlpha = p.used ? (a ? 0.7 : 0.35) : 1; drawSprX(a || hd('chest'), p.x, p.y + 0.25, 0.9, false, 0, poseProp(p)); ctx.globalAlpha = 1; }
+    else if (p.k === 'barrel') drawSpr(pic('p_barrel') || hd('barrel'), p.x, p.y + 0.25, 0.8);
+    else if (p.k === 'tnt') drawSprX(pic('p_barrel', '#c8352f') || hd('barrel', { b: '#a8261d', d: '#6a1410', y: '#ffd23a' }), p.x, p.y + 0.25, 0.8, false, 0, poseProp(p));
+    else if (p.k === 'cursed') { const a = pic(p.used ? 'p_chest_open' : 'p_chest', '#8a4ad0'); ctx.globalAlpha = p.used ? (a ? 0.7 : 0.35) : 1; drawSprX(a || hd('chest', { y: '#b46cff', b: '#3a2a5a' }), p.x, p.y + 0.25, 0.9, false, 0, poseProp(p)); ctx.globalAlpha = 1; if (!p.used) { ctx.fillStyle = hexA('#b46cff', 0.14 + Math.sin(G.time * 5) * 0.06); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
+    else if (p.k === 'shrine') { const s = SHRINES[p.kind]; { const a = pic('p_shrine'); ctx.globalAlpha = a && p.used ? 0.55 : 1; drawSprX(a || hd('shrine', { g: p.used ? '#3a3a40' : s.col }), p.x, p.y + 0.3, 1.1, false, 0, poseProp(p)); ctx.globalAlpha = 1; if (a && !p.used) { const gx = sx(p.x), gy = sy(p.y) - TS * 0.7, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.6); gg.addColorStop(0, hexA(s.col, 0.75)); gg.addColorStop(1, hexA(s.col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.6, gy - TS * 0.6, TS * 1.2, TS * 1.2); ctx.globalCompositeOperation = 'source-over'; } } if (!p.used) { ctx.fillStyle = hexA(s.col, 0.12 + Math.sin(G.time * 4) * 0.05); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
     else if (STORY_PROP[p.k] && p.k !== 'plate') storyDrawProp(p, drawSpr, sx, sy);
   }
   // ground loot
   for (const g of G.items) {
     if (!lit(g.x, g.y)) continue;
     const bob = Math.sin(G.time * 4 + g.x * 3) * 0.05, pop = g.t < 0.3 ? Math.sin(g.t / 0.3 * 3.14) * 0.5 : 0;
-    if (g.k === 'gold') { const Q = poseReset(); Q.sx = Math.cos(G.time * 5 + g.x * 9) * 0.85 || 0.05; drawSprX(hd('coin'), g.x, g.y + 0.2, 0.5, false, pop + Math.abs(Math.sin(G.time * 3 + g.x * 5)) * 0.04, Q); }
-    else if (g.k === 'gem') drawSpr(hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
+    if (g.k === 'gold') { const Q = poseReset(); Q.sx = Math.cos(G.time * 5 + g.x * 9) * 0.85 || 0.05; drawSprX(pic('p_coin') || hd('coin'), g.x, g.y + 0.2, 0.5, false, pop + Math.abs(Math.sin(G.time * 3 + g.x * 5)) * 0.04, Q); }
+    else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
       if (g.item.rar >= 2) { const grd = ctx.createLinearGradient(0, sy(g.y) - TS * 3, 0, sy(g.y)); grd.addColorStop(0, hexA(col, 0)); grd.addColorStop(1, hexA(col, g.item.rar >= 3 ? 0.55 : 0.3)); ctx.fillStyle = grd; ctx.fillRect(sx(g.x) - TS * 0.12, sy(g.y) - TS * 3, TS * 0.24, TS * 3); }
-      drawSpr(hd(BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob);
+      { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic('i_' + ic) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
     }
   }
   // actors
@@ -315,18 +326,21 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
   { const Q = posePlayer(pl, moving); drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
   const oh = P.equip.offhand;
-  if (oh && !pl.whirl) { const os = Math.round(TS * 0.44), img = hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
+  if (oh && !pl.whirl) { const pa = pic('i_' + BASES[oh.base].icon), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
   const sets = G.st && G.st.sets; if (sets) for (const k in sets) if (sets[k] >= 3) { ctx.strokeStyle = 'rgba(63,208,112,' + (0.35 + Math.sin(G.time * 3) * 0.15).toFixed(2) + ')'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.ellipse(sx(pl.x), sy(pl.y) + TS * 0.06, TS * 0.42, TS * 0.2, 0, 0, 6.283); ctx.stroke(); break; }
   const w = P.equip.weapon;
   if (w && w.rar >= 3) { const gx = sx(pl.x + lx) + pl.face * TS * 0.25, gy = sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
   if (w) {
-    const b = BASES[w.base], img = hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * 0.8), hx = sx(pl.x + lx) + pl.face * TS * 0.2, hy = sy(pl.y + ly) - TS * (0.22 + lift);
-    ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));
+    const b = BASES[w.base], pa = pic('i_' + b.icon), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = sx(pl.x + lx) + pl.face * TS * 0.2, hy = sy(pl.y + ly) - TS * (0.22 + lift);
+    ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));
     if (pl.whirl > 0) ctx.rotate((pl.spin || 0) + 0.785);
     else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), half = b.proj ? 0 : G.st.arc * Math.PI / 360; flairWeaponTrail(pl, img, size, half, b); ctx.rotate(pl.dir + (b.proj ? 0 : (Math.min(1, k * 1.7) * 2 - 1) * half) + 0.785); }
     else { if (pl.face < 0) ctx.scale(-1, 1); ctx.rotate(-0.25 + Math.sin(G.time * 2.4) * 0.05); }
     ctx.drawImage(img, Math.round(-size * 0.16), Math.round(-size * 0.84), size, size);
     ctx.restore();
+  }
+  ctx.imageSmoothingEnabled = false;
+  {
   }
   if (buffOn('warcry')) { const a0 = G.time * 3; ctx.strokeStyle = 'rgba(255,139,43,0.7)'; ctx.lineWidth = DPR * 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(sx(pl.x), sy(pl.y) - TS * 0.2, TS * (0.55 + Math.sin(G.time * 6) * 0.03), a0 + i * 2.094, a0 + i * 2.094 + 1.4); ctx.stroke(); } }
   if (pl.chillT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.25)'; ctx.beginPath(); ctx.arc(sx(pl.x), sy(pl.y) - TS * 0.2, TS * 0.5, 0, 6.283); ctx.fill(); }

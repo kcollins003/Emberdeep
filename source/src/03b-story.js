@@ -483,20 +483,20 @@ function storyDrawProp(p, drawSpr, sx, sy) {
       const g = ctx.createLinearGradient(0, Y - TS * 2.6, 0, Y); g.addColorStop(0, 'rgba(159,216,255,0)'); g.addColorStop(1, 'rgba(159,216,255,0.42)'); ctx.fillStyle = g; ctx.fillRect(X - TS * 0.13, Y - TS * 2.6, TS * 0.26, TS * 2.6);
       drawSpr(hd('echo', { w: '#eaf6ff', k: '#6f8aa8' }), p.x, p.y + 0.2, 0.62, false, 0.14 + Math.sin(t * 3 + p.x) * 0.05); break;
     }
-    case 'brazier': drawSpr(hd('brazier', p.lit ? (Math.sin(t * 12 + p.x * 5) > 0 ? { r: '#ff5a2a', y: '#ffd23a' } : { r: '#ff7a2f', y: '#ffe95c' }) : { r: '#1c1815', y: '#2e2823' }), p.x, p.y + 0.3, 1); break;
+    case 'brazier': drawSpr(pic(p.lit ? 'p_brazier_lit' : 'p_brazier') || hd('brazier', p.lit ? (Math.sin(t * 12 + p.x * 5) > 0 ? { r: '#ff5a2a', y: '#ffd23a' } : { r: '#ff7a2f', y: '#ffe95c' }) : { r: '#1c1815', y: '#2e2823' }), p.x, p.y + 0.3, 1); break;
     case 'bell': {
       const sw = p.rungAt ? Math.sin((t - p.rungAt) * 7) * 0.12 * Math.max(0, 1 - (t - p.rungAt) / 6) : 0;
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(X, Y + TS * 0.1, TS * 0.5, TS * 0.2, 0, 0, 6.283); ctx.fill();
-      drawSpr(hd('bell', p.rungAt ? { y: '#b08a2c' } : null), p.x + sw, p.y + 0.3, 1.5, false, 0.28); holdArc(p, X, Y - TS * 0.6, '#e0b23c'); break;
+      { const a = pic('p_bell'); drawSpr(a || hd('bell', p.rungAt ? { y: '#b08a2c' } : null), p.x + sw, p.y + 0.3, a ? 1.25 : 1.5, false, a ? 0 : 0.28); } holdArc(p, X, Y - TS * 0.6, '#e0b23c'); break;
     }
-    case 'remains': ctx.globalAlpha = p.used ? 0.3 : 1; drawSpr(hd('bag', { b: '#6a6a64', y: '#9fe0d0' }), p.x, p.y + 0.25, 0.72); ctx.globalAlpha = 1; if (!p.used) holdArc(p, X, Y - TS * 0.2, '#9fe0d0'); break;
+    case 'remains': ctx.globalAlpha = p.used ? 0.3 : 1; drawSpr(pic('p_bag', '#7fc8b8') || hd('bag', { b: '#6a6a64', y: '#9fe0d0' }), p.x, p.y + 0.25, 0.72); ctx.globalAlpha = 1; if (!p.used) holdArc(p, X, Y - TS * 0.2, '#9fe0d0'); break;
     case 'campfire': {
       ctx.fillStyle = '#2e2823'; ctx.beginPath(); ctx.ellipse(X, Y, TS * 0.4, TS * 0.2, 0, 0, 6.283); ctx.fill();
       const h = TS * (0.42 + Math.sin(t * 8) * 0.06); ctx.fillStyle = 'rgba(159,224,208,0.75)'; ctx.beginPath(); ctx.moveTo(X - TS * 0.16, Y); ctx.quadraticCurveTo(X - TS * 0.2, Y - h * 0.5, X + Math.sin(t * 5) * TS * 0.05, Y - h); ctx.quadraticCurveTo(X + TS * 0.2, Y - h * 0.5, X + TS * 0.16, Y); ctx.fill(); break;
     }
     case 'statue': if (p.used) return; drawSpr(hd('hero', ICE_PAL), p.x, p.y + 0.22, 1); ctx.fillStyle = 'rgba(127,212,255,0.32)'; ctx.fillRect(X - TS * 0.4, Y - TS * 0.7, TS * 0.8, TS * 0.9); break;
-    case 'hourglass': if (p.used) return; drawSpr(hd('hourglass'), p.x, p.y + 0.25, 1.1, false, 0.12 + Math.sin(t * 2.5) * 0.05); break;
-    case 'lamp': drawSpr(hd('lamp', p.lit ? { y: '#ffe9a0', m: '#8a8494' } : { y: '#221d2c', m: '#5a5468' }), p.x, p.y + 0.3, 1.05); break;
+    case 'hourglass': if (p.used) return; drawSpr(pic('p_hourglass') || hd('hourglass'), p.x, p.y + 0.25, 1.1, false, 0.12 + Math.sin(t * 2.5) * 0.05); break;
+    case 'lamp': drawSpr(pic(p.lit ? 'p_lamp_lit' : 'p_lamp') || hd('lamp', p.lit ? { y: '#ffe9a0', m: '#8a8494' } : { y: '#221d2c', m: '#5a5468' }), p.x, p.y + 0.3, 1.05); break;
     case 'plate': {
       const o = G.omen, warn = o && o.id === 'bellows' && o.t <= 3, R = p.r * TS;
       ctx.fillStyle = 'rgba(34,40,50,0.9)'; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fill();
@@ -513,7 +513,7 @@ function storyDrawProp(p, drawSpr, sx, sy) {
       drawSpr(hd('wisp', { y: '#ff9a3a', w: '#fff3b0' }, false, Math.floor(t * 6) & 1), p.x, p.y + 0.2, 0.75, false, 0.22 + Math.sin(t * 7) * 0.05); break;
     }
     case 'flame': { const big = P.story.end === 'kindle' ? 1.35 : P.story.end === 'carry' ? 0.55 : 1; drawFlame(X, Y, TS * 1.5 * big, t); holdArc(p, X, Y - TS * 0.8, '#ffd27a'); break; }
-    case 'grave': drawSpr(hd('grave', { s: '#4a4658', k: '#2a2636' }), p.x, p.y + 0.25, 0.8); break;
+    case 'grave': drawSpr(pic('p_grave') || hd('grave', { s: '#4a4658', k: '#2a2636' }), p.x, p.y + 0.25, 0.8); break;
   }
 }
 // warm light that cuts through the dark: lit braziers and lamps, the Flame, an unread echo

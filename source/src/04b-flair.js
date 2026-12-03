@@ -11,19 +11,19 @@ function juicy() { return S.juice !== false; }
 const ART = {};
 // the colour each painted creature was painted in: another monster on the same body is tinted from this
 const ART_BASE = { rat: '#7a6a58', skel: '#d9d2bd', zombie: '#6f8a58', bat: '#5a4a6a', spider: '#4a3d34', goblin: '#7fa04a', ogre: '#a88a5a', slime: '#5fae6a', ghost: '#a8dcf0', hound: '#8a2a1f', imp: '#d8452f', demon: '#9a2a22', mage: '#6a1f2a', bloat: '#8a9a4a', boneking: '#e6dfc8', lantern: '#a89c94' };
-const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror' };
+const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror', 'Egg Clutch': 'p_eggs', 'Chain Anchor': 'p_anchor' };
 function artLoad(src) {
   for (const key in src) {
     const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
-        const c = document.createElement('canvas'); c.width = c.height = s; c.art = 1; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
-        const w = document.createElement('canvas'); w.width = w.height = s; w.art = 1; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
+        const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : 1.7; c.width = c.height = s; c.art = big; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
+        const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
         c.w = w; A.f.push(c);
       }
       try { const d = A.f[0].getContext('2d').getImageData(0, 0, s, s).data; let top = 0; scan: for (let y = 0; y < s; y++) for (let x = 0; x < s; x += 2) if (d[(y * s + x) * 4 + 3] > 60) { top = y; break scan; } A.top = top / s; } catch (e) { A.top = 0.1; }
-      A.ok = true;
+      A.ok = true; artReady();
     };
     im.src = src[key];
   }
@@ -34,7 +34,7 @@ function artTinted(A, tint) {
   if (A.t[tint]) return A.t[tint];
   const L = artLum(tint);
   return A.t[tint] = A.f.map(c => {
-    const o = document.createElement('canvas'); o.width = o.height = c.width; o.art = 1; const x = o.getContext('2d');
+    const o = document.createElement('canvas'); o.width = o.height = c.width; o.art = c.art; const x = o.getContext('2d');
     x.drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.82; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height);
     if (L > 0.7) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.75; x.fillStyle = '#ffffff'; x.fillRect(0, 0, o.width, o.height); }
     else if (L < 0.25) { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.35; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height); }
@@ -48,7 +48,7 @@ function artImg(key, pose, white, tint) {
 // which painting a creature uses, and whether it needs recolouring
 function artFor(d, pose, white) {
   if (!d) return null;
-  if (d._ak === undefined) {
+  if (d._ak === undefined || (d._ak === null && !d._aw && ART[d.art || ART_OWN[d.name] || d.spr] && ART[d.art || ART_OWN[d.name] || d.spr].ok)) { d._aw = 1;
     const own = d.art || ART_OWN[d.name]; let k = own && ART[own] ? own : d.spr, tint = null;
     if (k === 'hero') { k = 'hero_warrior'; tint = d.pal ? d.pal.b || '#5f7fa0' : '#6f6a78'; }
     else if (k === d.spr && d.pal) { const c = Object.values(d.pal)[0]; if (ART_BASE[k] && c !== ART_BASE[k]) tint = c; }
@@ -56,7 +56,11 @@ function artFor(d, pose, white) {
   }
   return d._ak ? artImg(d._ak, pose, white, d._at) : null;
 }
-function artURL(key) { const A = ART[key]; if (!A || !A.ok || S.pixel) return null; if (!A.url) { try { A.url = A.f[0].toDataURL(); } catch (e) { return null; } } return A.url; }
+function artURL(key, tint) { const A = ART[key]; if (!A || !A.ok || S.pixel) return null; A.url = A.url || {}; const k = tint || '-'; if (!A.url[k]) { try { A.url[k] = (tint ? artTinted(A, tint) : A.f)[0].toDataURL(); } catch (e) { return null; } } return A.url[k]; }
+// a painted object (item icon or dungeon prop), or null when there is none
+function pic(key, tint) { return artImg(key, 0, false, tint); }
+let artPending = 0;
+function artReady() { clearTimeout(artPending); artPending = setTimeout(() => { document.body.classList.toggle('art', !S.pixel); const f = $('flaskImg'); if (f) f.src = artURL('i_potion') || iconURL('potion'); }, 60); }
 // how far above its feet a painted creature's head is, in tiles at scale 1 (null when it is drawn in pixels)
 function artHead(d) { if (!artFor(d, 0)) return null; return (0.95 - ART[d._ak].top) * 1.7 - 0.39; }
 // the hero wears what is equipped: the helm tints the head, the chest the body, the boots the legs
@@ -69,7 +73,7 @@ function heroArt(pose, white) {
   let fr = heroArtCache[id];
   if (!fr) {
     fr = heroArtCache[id] = A.f.map(c => {
-      const o = document.createElement('canvas'), s = c.width; o.width = o.height = s; o.art = 1; const x = o.getContext('2d'); x.drawImage(c, 0, 0);
+      const o = document.createElement('canvas'), s = c.width; o.width = o.height = s; o.art = c.art; const x = o.getContext('2d'); x.drawImage(c, 0, 0);
       x.globalCompositeOperation = 'color'; x.globalAlpha = 0.5;
       const band = (col, y0, y1) => { if (!col) return; const g = x.createLinearGradient(0, y0 * s, 0, y1 * s), fade = 0.12 / (y1 - y0); g.addColorStop(0, hexA(col, 0)); g.addColorStop(fade, col); g.addColorStop(1 - fade, col); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(0, y0 * s, s, (y1 - y0) * s); };
       band(he && he[0], 0.04, 0.3); band(ch && ch[0], 0.26, 0.66); band(bo && bo[1], 0.62, 0.97);
@@ -338,12 +342,14 @@ function flairTiles(m, ti, ox, oy, x0, x1, y0, y1) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * m.w + x; if (!m.t[i] || !m.vis[i] || (x * 7 + y * 13 + slot) % 23) continue; const k = (t * 3) % 1, a = Math.sin(k * 3.14) * 0.8, cx = ox + x * TS + ((x * 5 + y * 3) % 6 + 1) * u, cy = oy + y * TS + ((x * 3 + y * 7) % 6 + 1) * u; ctx.fillStyle = 'rgba(234,246,255,' + a.toFixed(2) + ')'; ctx.fillRect(cx - u * 1.2, cy - u * 0.25, u * 2.4, u * 0.5); ctx.fillRect(cx - u * 0.25, cy - u * 1.2, u * 0.5, u * 2.4); }
     return;
   }
-  const col = ti === 3 ? '255,110,40' : ti === 4 ? '180,108,255' : '143,220,74', base = ti === 1 ? 0.1 : 0.22;
+  const col = ti === 3 ? '255,110,40' : ti === 4 ? '180,108,255' : '143,220,74', base = ti === 1 ? 0.1 : 0.22, art = tilesFor(m.theme).art;
+  if (art && ti === 1) return;
   ctx.globalCompositeOperation = 'lighter';
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const i = y * m.w + x, v = m.vr[i]; if (!m.t[i] || !m.vis[i] || v < 6) continue;
     const a = base + Math.sin(t * (ti === 3 ? 2.2 : 1.3) + x * 1.7 + y * 2.3) * base * 0.8; if (a <= 0.02) continue;
     const X = ox + x * TS, Y = oy + y * TS; ctx.fillStyle = 'rgba(' + col + ',' + a.toFixed(2) + ')';
+    if (art) { if (v === 7 && (x * 7 + y * 13) % 3 === 0) { ctx.fillStyle = 'rgba(' + col + ',' + (a * 0.55).toFixed(2) + ')'; ctx.fillRect(X, Y, TS, TS); } continue; }
     if (v === 6) for (let k = 1; k < 6; k++) ctx.fillRect(X + k * u, Y + (2 + (k >> 1)) * u, u, u); else { ctx.fillRect(X + 2 * u, Y + 2 * u, 4 * u, u); ctx.fillRect(X + 2 * u, Y + 5 * u, 3 * u, u); }
   }
   ctx.globalCompositeOperation = 'source-over';

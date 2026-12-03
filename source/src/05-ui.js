@@ -122,7 +122,7 @@ function findItem(id) {
   i = P.stash.findIndex(x => x.id === id); if (i >= 0) return { it: P.stash[i], where: 'stash', i };
   return null;
 }
-function iconOf(it) { const ic = BASES[it.base].icon; return iconURL(ic === 'chest' ? 'chest_i' : ic, { g: RAR[it.rar].col }); }
+function iconOf(it) { const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return artURL('i_' + ic) || iconURL(ic, { g: RAR[it.rar].col }); }
 function cellHTML(it, o) {
   o = o || {};
   if (!it) return `<div class="cell"><span class="gh">${o.ghost || ''}</span></div>`;
@@ -311,13 +311,13 @@ const TABS = {
     if (!keys.length) s += '<p class="hint">No gems yet. Elites, chests and bosses drop them.</p>';
     for (const key of keys) {
       const k = key.slice(0, -1), t = +key.slice(-1), g = GEMS[k], n = P.gems[key];
-      s += `<div class="gemrow"><img src="${iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${GEM_TIERS[t]} ${g.name}</b> × ${n}<small>Weapon: ${STAT_FMT[g.w[0]](g.w[1][t])} · Armor: ${STAT_FMT[g.a[0]](g.a[1][t])}</small></div>
+      s += `<div class="gemrow"><img src="${artURL('i_gem', g.col) || iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${GEM_TIERS[t]} ${g.name}</b> × ${n}<small>Weapon: ${STAT_FMT[g.w[0]](g.w[1][t])} · Armor: ${STAT_FMT[g.a[0]](g.a[1][t])}</small></div>
       <button type="button" class="mini" data-act="combine" data-k="${k}" data-t="${t}" ${n < 3 || t >= 4 ? 'disabled' : ''}>${t >= 4 ? 'Max' : 'Combine 3'}</button></div>`;
     }
     s += `<h3>Legendary gems <small>${P.shards} rift shards</small></h3><p class="hint">Bought and ranked up with rift shards. Each fits any socket, and you hold one of each.</p>`;
     for (const id in LGEMS) {
       const g = LGEMS[id], lg = P.lgems[id], c = lg ? lgUpCost(lg.r) : 3;
-      s += `<div class="gemrow"><img src="${iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${g.name}</b>${lg ? ' · rank ' + lg.r + (lg.in ? ' · socketed' : '') : ''}<small>${g.desc(lg ? lg.r : 1)}</small></div>
+      s += `<div class="gemrow"><img src="${artURL('i_gem', g.col) || iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${g.name}</b>${lg ? ' · rank ' + lg.r + (lg.in ? ' · socketed' : '') : ''}<small>${g.desc(lg ? lg.r : 1)}</small></div>
       <button type="button" class="mini" data-act="${lg ? 'lup' : 'lbuy'}" data-id="${id}" ${(lg && lg.r >= LGEM_MAX) || P.shards < c ? 'disabled' : ''}>${lg ? (lg.r >= LGEM_MAX ? 'Max' : 'Rank up') : 'Buy'}${lg && lg.r >= LGEM_MAX ? '' : `<small>${c} shard${c > 1 ? 's' : ''}</small>`}</button></div>`;
     }
     return s;
@@ -562,7 +562,7 @@ const ACT = {
   learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
   combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
-  toggle(d) { S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
+  toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
   descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; logEv('run'); startFloor(UI.floor); announceFloor(); hudDirty(); return 'none'; },
