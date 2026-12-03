@@ -56,7 +56,7 @@ function heroPal() {
 }
 let heroSX = 0, heroSY = 0;
 function tilesFor(theme) {
-  const ti = THEMES.indexOf(theme), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TS : '');
+  const ti = Math.max(0, THEMES.indexOf(theme)), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TS : '');
   if (tileCache[ck]) return tileCache[ck];
   if (art) {
     // painted tiles, drawn once at the size they are shown; floors are turned and flipped for variety
