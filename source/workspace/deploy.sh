@@ -1,0 +1,16 @@
+#!/bin/bash
+# Copy the current source into the GitHub repo, rebuild there, commit and publish. Usage: ./deploy.sh "commit subject"
+set -e
+G=/home/claude/game; R=/home/claude/emberdeep
+cp $G/src/*.js $G/src/style.css $G/src/index.tpl.html $R/source/src/
+cp $G/test/*.py $R/source/test/
+mkdir -p $R/source/art && cp $G/art/out/*.webp $G/art/slice.py $R/source/art/
+cd $R && python3 source/build.py && node --check sw.js
+cmp index.html $G/web/index.html
+git add -A
+git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$1
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YVQxfjDDfiDD4dbiZNtw4R"
+git -c push.negotiate=true push origin main 2>&1 | tail -1
+git -c push.negotiate=true push origin main:gh-pages 2>&1 | tail -1
