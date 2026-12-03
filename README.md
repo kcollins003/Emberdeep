@@ -27,6 +27,7 @@ Your hero is saved in the browser on the device you play on. To move a hero to a
 | --- | --- |
 | `index.html`, `sw.js`, `manifest.webmanifest`, `fonts/`, `icons/` | The built web app that GitHub Pages serves. Do not edit `index.html` by hand; it is generated. |
 | `source/src/` | The game's source: data, core rules, world, rendering, interface, styles and the page template. |
+| `anim/` | Painted animation sheets, one file per creature, fetched when a floor needs them. Generated. |
 | `source/build.py` | Builds the web app into the repository root, and a single-file version into `source/dist/`. |
 | `source/mkicons.py` | Draws the app icons from the game's hero sprite. |
 | `source/test/` | Browser tests driven by Playwright. They were written against a local checkout and have hard-coded paths. |

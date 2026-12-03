@@ -1,6 +1,6 @@
 /* ============ FLAIR: particles, weapon and spell effects, poses, living scenery ============ */
 // Everything here is decoration. Nothing in this file changes damage, timing or what the player can do.
-const FL = { p: [], dec: [], kx: 0, ky: 0, slowT: 0, iris: 0, map: null, lvl: 0, q: 1, flash: 0, flashCol: '#ffffff', fps: 60, pr: [], it: [], bar: [], floorT: 0, st: 0, amb: 0, slowAcc: 0 };
+const FL = { p: [], dec: [], kx: 0, ky: 0, slowT: 0, iris: 0, map: null, lvl: 0, q: 1, flash: 0, flashCol: '#ffffff', fps: 60, pr: [], it: [], bar: [], floorT: 0, st: 0, amb: 0, slowAcc: 0, bodies: [] };
 const SCHOOL_COL = { might: '#ffb060', finesse: '#8fdc4a', sorcery: '#7fb8ff', conjure: '#a878e8' };
 const BLOOD = { skel: '#d9d2bd', boneking: '#d9d2bd', ghost: '#bfe8ff', slime: '#8fdc4a', bloat: '#b8c070', spider: '#8fdc4a', wisp: '#ffd27a', egg: '#b8c070', anchor: '#8a8a94', lantern: '#ffd27a' };
 // how a creature carries itself when it moves
@@ -174,6 +174,7 @@ function flairHit(e, o, tot, el) {
   else if (o.basic && !G.st.proj) { fxPush({ k: 'impact', x: e.x, y: e.y - 0.25, r: 0.55, col: '#ffffff', dur: 0.12, n: 5 }); kick(dir, 0.035); }
 }
 function flairDeath(e) {
+  if (animBody(e)) { const d = G.fx[G.fx.length - 1]; if (d && d.k === 'die') d.dur = 0.001; }   // the painted death takes over from the old tip-and-sink
   const pal = e.d.pal ? Object.values(e.d.pal) : [], cols = pal.length ? pal : ['#8a7f78', '#5a4d40'], bc = BLOOD[e.d.spr] || '#8a1f1a', g = GAIT[e.d.spr];
   const dir = Math.atan2(e.y - G.pl.y, e.x - G.pl.x);
   burst('shard', e.x, e.y, e.boss ? 30 : e.elite ? 14 : 8, cols, e.boss ? 6 : 4, { dir, cone: 2.2, up: 1.2, life: 1.6, s: e.scale * 1.1 });
@@ -234,7 +235,7 @@ function flairUpdate(dt) {
   const pl = G.pl, m = G.map; if (!pl || !m) return;
   // frame-rate watch: thin the confetti on a struggling phone
   FL.fps += ((1 / Math.max(0.001, dt)) - (FL.fps || 60)) * 0.05; FL.q = FL.fps < 38 ? 0.45 : FL.fps < 50 ? 0.7 : 1;
-  if (FL.map !== m) { FL.map = m; FL.iris = 0.0001; FL.floorT = G.time; FL.p.length = 0; FL.dec.length = 0; FL.pr = []; FL.it = []; FL.bar = []; }
+  if (FL.map !== m) { FL.map = m; FL.iris = 0.0001; FL.floorT = G.time; FL.p.length = 0; FL.dec.length = 0; FL.pr = []; FL.it = []; FL.bar = []; FL.bodies = []; animZone(); }
   if (FL.iris > 0) { FL.iris += dt / 0.7; if (FL.iris >= 1) FL.iris = 0; }
   if (FL.flash > 0) FL.flash = Math.max(0, FL.flash - dt * 1.6);
   FL.kx *= Math.pow(0.0005, dt); FL.ky *= Math.pow(0.0005, dt);

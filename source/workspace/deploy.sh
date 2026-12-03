@@ -5,6 +5,7 @@ G=/home/claude/game; R=/home/claude/emberdeep
 cp $G/src/*.js $G/src/style.css $G/src/index.tpl.html $R/source/src/
 cp $G/test/*.py $R/source/test/
 mkdir -p $R/source/art/pilot && cp $G/art/out/*.webp $G/art/*.py $G/art/*.tpl.html $R/source/art/ && cp $G/art/pilot/*.webp $G/art/pilot/*.json $R/source/art/pilot/
+rm -rf $R/source/art/anim && mkdir -p $R/source/art/anim && cp $G/art/anim/* $R/source/art/anim/
 cp $G/build.py $R/source/workspace/build-game.py; cp $G/deploy.sh $R/source/workspace/deploy.sh
 cd $R && python3 source/build.py && node --check sw.js
 cmp index.html $G/web/index.html

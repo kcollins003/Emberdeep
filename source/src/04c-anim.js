@@ -1,0 +1,117 @@
+/* ============ ANIMATION: painted frames, loaded when a floor needs them ============ */
+// A creature with an entry in ANIM_SRC has a sheet of painted frames in its own file (anim/<name>.webp), cut into acts: idle, walk, attack, cast, hit, death.
+// The four-pose strip that ships inside the page stays as the fallback: it is what you see until the sheet has loaded, when it cannot load (offline, first visit),
+// and when "Four-pose monsters" is on. Nothing here changes damage, timing or what the player can do; it reads the same state the old poses read.
+const ANIMS = {}, ANIM_FADE = 0.38;
+let animFloor = 0;
+function animOn() { return !S.pixel && !S.still && typeof ANIM_SRC !== 'undefined'; }
+// start loading one creature's frames (once); the picture is cut into one canvas per frame
+function animLoad(key) {
+  if (ANIMS[key] || !ANIM_SRC[key]) return;
+  const M = ANIM_SRC[key], A = ANIMS[key] = { ok: false, f: [], t: {}, M, used: animFloor }, im = new Image();
+  im.onload = () => {
+    const C = M.cell;
+    for (let i = 0; i < M.n; i++) { const c = document.createElement('canvas'); c.width = c.height = C; c.art = 1.7 * C / M.ref; c.fk = (C - 6) / C; c.cre = 1; c.getContext('2d').drawImage(im, (i % M.cols) * C, Math.floor(i / M.cols) * C, C, C, 0, 0, C, C); A.f.push(c); }
+    A.ok = true;
+  };
+  im.onerror = () => { A.bad = true; };
+  im.src = M.src;
+}
+// the frames for a creature, or null while the four-pose strip should be used
+function animFor(d) {
+  if (!animOn() || !d) return null;
+  if (d._ak === undefined) artFor(d, 0);
+  const k = d._ak; if (!k || !ANIM_SRC[k]) return null;
+  const A = ANIMS[k]; if (!A) { animLoad(k); return null; }
+  A.used = animFloor; return A.ok ? A : null;
+}
+// a new floor: ask for what stands on it, and let go of whatever the last two floors did not use
+function animZone() {
+  animFloor++;
+  if (!animOn()) { for (const k in ANIMS) delete ANIMS[k]; return; }
+  for (const e of G.ens) animFor(e.d);
+  for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1) delete ANIMS[k];
+}
+function animMem() { let b = 0; for (const k in ANIMS) { const A = ANIMS[k]; if (!A.ok) continue; let n = A.f.length; for (const t in A.t) n += A.t[t].filter(Boolean).length; for (const c of A.f) if (c.w) n++; b += n * A.M.cell * A.M.cell * 4; } return b; }
+// one frame, recoloured or whitened on first use
+function animFrame(A, i, tint, white) {
+  let c = A.f[i]; if (!c) return null;
+  if (tint) {
+    const T = A.t[tint] || (A.t[tint] = []);
+    if (!T[i]) { const L = artLum(tint), o = document.createElement('canvas'); o.width = o.height = c.width; o.art = c.art; o.fk = c.fk; o.cre = 1; const x = o.getContext('2d');
+      x.drawImage(c, 0, 0); x.globalCompositeOperation = 'color'; x.globalAlpha = 0.82; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height);
+      if (L > 0.7) { x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.75; x.fillStyle = '#ffffff'; x.fillRect(0, 0, o.width, o.height); }
+      else if (L < 0.25) { x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.35; x.fillStyle = tint; x.fillRect(0, 0, o.width, o.height); }
+      x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; x.drawImage(c, 0, 0); T[i] = o; }
+    c = T[i];
+  }
+  if (white) { if (!c.w) { const w = document.createElement('canvas'); w.width = w.height = c.width; w.art = c.art; w.fk = c.fk; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w.width, w.height); c.w = w; } return c.w; }
+  return c;
+}
+// which frame a creature shows now. Returns AN: i (frame), j (next frame fading in, or -1), k (how far the fade is), act.
+const AN = { i: 0, j: -1, k: 0, act: 'idle' };
+function animPick(e, A, still) {
+  const M = A.M.acts, t = G.time, a = e._a || (e._a = { st: -9, ht: -9, ag: t - 9, ph: 0, mv: -9, px: e.x, py: e.y, id: Math.random() * 9, w: 0, m: 0, f: 0, g: e.aggro ? 1 : 0 });
+  // moments: the blow lands, the arrow leaves, a hit is taken, the creature first notices the hero
+  if (a.w && !(e.windT > 0)) a.st = t; a.w = e.windT > 0 ? 1 : 0;
+  if (a.m && !(e.aimT > 0) && e.lunge > 0) a.st = t; a.m = e.aimT > 0 ? 1 : 0;
+  if (e.flash > 0 && !a.f) a.ht = t; a.f = e.flash > 0 ? 1 : 0;
+  if (e.aggro && !a.g) a.ag = t; a.g = e.aggro ? 1 : 0;
+  // walking is measured in ground covered, so the feet keep pace with the body
+  const dd = Math.hypot(e.x - a.px, e.y - a.py); a.px = e.x; a.py = e.y;
+  if (dd > 0.0005 && dd < 1) { a.ph += dd / ((A.M.stride || 1) * (e.scale || e.sc || 1)); if (dd > 0.004) a.mv = t; }
+  const atk = M.attack, n = atk ? atk[0].length : 0, half = Math.max(1, n >> 1); AN.j = -1; AN.k = 0;
+  const seq = (act, fr, p) => { AN.act = act; AN.i = fr[Math.min(fr.length - 1, Math.floor(clamp(p, 0, 0.999) * fr.length))]; };
+  const loop = (act, fr, ph) => { const m = fr.length, q = ((ph % 1) + 1) % 1 * m, fi = Math.floor(q), fk = q - fi; AN.act = act; AN.i = fr[fi]; if (m > 1 && fk > 1 - ANIM_FADE) { AN.j = fr[(fi + 1) % m]; const u = (fk - (1 - ANIM_FADE)) / ANIM_FADE; AN.k = u * u * (3 - 2 * u); } };
+  if (e.freezeT > 0 || e.ice) { AN.act = 'idle'; AN.i = M.idle[0][0]; }
+  else if (atk && e.windT > 0) seq('attack', atk[0].slice(0, half), 1 - e.windT / 0.42);                                   // the wind-up is the tell
+  else if (atk && e.aimT > 0) seq('attack', atk[0].slice(0, n - 1), 1 - e.aimT / 0.4);
+  else if (atk && e.chargeT > 0) { AN.act = 'attack'; AN.i = atk[0][0]; }
+  else if (atk && e.kind && e.lunge > 0) seq('attack', atk[0], 1 - e.lunge / 0.2);                                         // a minion's quick strike
+  else if (M.cast && e.castAt && t - e.castAt < M.cast[0].length * M.cast[1] / 1000) seq('cast', M.cast[0], (t - e.castAt) / (M.cast[0].length * M.cast[1] / 1000));
+  else if (atk && t - a.st < 0.3) seq('attack', e.ai === 'ranged' || e.ai === 'lobber' ? atk[0].slice(n - 1) : atk[0].slice(half), (t - a.st) / 0.3);   // the blow and the recovery
+  else if (M.hit && t - a.ht < M.hit[1] / 1000 * M.hit[0].length && !e.boss) seq('hit', M.hit[0], (t - a.ht) / (M.hit[1] / 1000 * M.hit[0].length));
+  else if (M.hit && e.boss && t - a.ht < 0.16 && e.stunT > 0) seq('hit', M.hit[0], (t - a.ht) / 0.16);
+  else if (M.walk && !still && t - a.mv < 0.14) loop('walk', M.walk[0], a.ph);
+  else if (M.cast && !e.boss && !e.kind && t - a.ag < 0.46) loop('cast', M.cast[0], (t - a.ag) / 0.46);                    // it has seen you
+  else loop('idle', M.idle[0], (t + a.id) / (M.idle[1] / 1000 * M.idle[0].length));
+  return AN;
+}
+// draw a creature from its painted frames. Q is the pose the code worked out for the old strips; most of it is dialled down, because the paint now carries the motion.
+function animDraw(e, A, still, Q, white, drawSprX, x, y, sc, tint) {
+  const F = animPick(e, A, still), fly = A.M.fly;
+  Q.r *= 0.3; Q.sx = 1 + (Q.sx - 1) * 0.45; Q.sy = 1 + (Q.sy - 1) * 0.45; if (!fly) Q.lift *= 0.4;
+  const flip = e.face < 0, ga = ctx.globalAlpha, c0 = animFrame(A, F.i, tint, white);
+  if (F.j >= 0 && !white) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, sc, flip, 0, Q); ctx.globalAlpha = ga * F.k; drawSprX(animFrame(A, F.j, tint, false), x, y, sc, flip, 0, Q); ctx.globalAlpha = ga; }
+  else drawSprX(c0, x, y, sc, flip, 0, Q);
+}
+/* ---- the dead stay where they fall ---- */
+function animBody(e) {
+  const A = animFor(e.d); if (!A || !A.M.acts.death || e.egg || e.fixed) return false;
+  const pl = G.pl, d = Math.hypot(e.x - pl.x, e.y - pl.y) || 1, g = GAIT[e.d.spr];
+  FL.bodies.push({ k: e.d._ak, tint: e.d._at, x: e.x, y: e.y, sc: e.scale, face: e.face, t: G.time, kx: (e.x - pl.x) / d, ky: (e.y - pl.y) / d, lift: g === 'fly' ? 0.22 : g === 'float' ? 0.12 : 0, keep: !!e.boss });
+  if (FL.bodies.length > 26) { const i = FL.bodies.findIndex(b => !b.keep); FL.bodies.splice(i < 0 ? 0 : i, 1); }
+  return true;
+}
+function flairBodies(sx, sy, drawSprX, seenAt) {
+  if (!FL.bodies.length) return;
+  const t = G.time;
+  for (let bi = FL.bodies.length - 1; bi >= 0; bi--) {
+    const b = FL.bodies[bi], A = ANIMS[b.k], age = t - b.t;
+    if (!b.keep && age > 22) { FL.bodies.splice(bi, 1); continue; }
+    if (!A || !A.ok || !seenAt(b.x, b.y)) continue;
+    A.used = animFloor;
+    const D = A.M.acts.death, fr = D[0], ms = D[1], op = D[2] || {}; let i = fr.length - 1, k = 1, acc = 0;
+    for (let q = 0; q < fr.length - 1; q++) { const d = ms[q] / 1000; if (age < acc + d) { i = q; k = (age - acc) / d; break; } acc += d; }
+    const tot = ms.reduce((s, v) => s + v, 0) / 1000, p = Math.min(1, age / tot), ease = p * p * (3 - 2 * p), Q = poseReset(), last = i === fr.length - 1;
+    // knocked away from the blow, a short drop, then it settles
+    const slide = ease * 0.24 * Math.min(1.6, b.sc), bx = b.x + b.kx * slide, by = b.y + b.ky * slide * 0.6; Q.lift = b.lift * (1 - ease) + (i === fr.length - 2 ? Math.sin(k * 3.14) * 0.05 : 0);
+    if (last) { const s = age - tot; if (s < 0.22) { const w = Math.sin(s / 0.22 * 3.14); Q.sy = 1 - 0.1 * w; Q.sx = 1 + 0.06 * w; } }
+    const mir = f => !!(op.flip && op.flip.includes(f)), flip = b.face < 0, fade = b.keep ? 1 : age > 17 ? Math.max(0, 1 - (age - 17) / 5) : 1, ga = ctx.globalAlpha;
+    ctx.globalAlpha = ga * fade * (last ? 0.94 : 1);
+    const c0 = animFrame(A, fr[i], b.tint, age < 0.07); if (!c0) continue;
+    if (!last && k > 0.5) { const u = (k - 0.5) / 0.5, s2 = u * u * (3 - 2 * u); ctx.globalAlpha = ga * fade * (1 - s2 * 0.55); drawSprX(c0, bx, by + 0.22 * b.sc, b.sc, flip !== mir(fr[i]), 0, Q); ctx.globalAlpha = ga * fade * s2; drawSprX(animFrame(A, fr[i + 1], b.tint, false), bx, by + 0.22 * b.sc, b.sc, flip !== mir(fr[i + 1]), 0, Q); }
+    else drawSprX(c0, bx, by + 0.22 * b.sc, b.sc, flip !== mir(fr[i]), 0, Q);
+    ctx.globalAlpha = ga;
+  }
+}

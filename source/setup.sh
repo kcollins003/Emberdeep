@@ -9,6 +9,7 @@ cp $R/source/test/*.py $G/test/
 cp $R/source/art/*.webp $G/art/out/
 cp $R/source/art/*.py $R/source/art/*.tpl.html $G/art/
 cp $R/source/art/pilot/* $G/art/pilot/ 2>/dev/null || true
+mkdir -p $G/art/anim && cp $R/source/art/anim/* $G/art/anim/ 2>/dev/null || true
 cp $R/source/workspace/build-game.py $G/build.py
 cp $R/source/workspace/deploy.sh $G/deploy.sh && chmod +x $G/deploy.sh
 cp $R/source/workspace/thumb.jpg $G/dist/thumb.jpg

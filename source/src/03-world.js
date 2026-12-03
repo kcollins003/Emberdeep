@@ -1086,7 +1086,7 @@ function updateEnemies(dt) {
 }
 function bossMove(e, mv, d) {
   const pl = G.pl, bd = e.d, a = Math.atan2(pl.y - e.y, pl.x - e.x);
-  e.lunge = 0.3; e.lt = pl;
+  e.lunge = 0.3; e.lt = pl; if (mv === 'summon' || mv === 'volley') e.castAt = G.time;
   if (mv === 'summon') summonNear(e, bd.summon || e.key, e.boss ? 3 : 2);
   else if (mv === 'volley') { const n = e.enrage ? 7 : e.boss ? 5 : 3; for (let w = 0; w < 2; w++) later(w * 0.35, () => { if (e.dead) return; const a2 = Math.atan2(G.pl.y - e.y, G.pl.x - e.x); for (let i = 0; i < n; i++) shoot(e, a2 + (i - (n - 1) / 2) * 0.2, 7, 0.7); sfx('cast'); }); }
   else if (mv === 'nova') { for (let w = 0; w < (e.enrage ? 2 : 1); w++) later(w * 0.5, () => { if (e.dead) return; for (let i = 0; i < 16; i++) shoot(e, i / 16 * 6.283 + w * 0.2, 5, 0.7, 2.2); sfx('ice'); }); }

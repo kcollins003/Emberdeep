@@ -149,7 +149,7 @@ function render() {
     if (!Q.r && Q.sx === 1 && Q.sy === 1 && !img.art) return drawSpr(img, x, y, sc, flip, lift);
     const s0 = TS * (sc || 1), big = img.width === 18;
     // a painted figure stands a little taller than a pixel one and has its feet at 95% of its frame
-    const s = img.art ? s0 * img.art : big ? s0 * 1.125 : s0, fk = img.art ? 0.95 : 0.9, foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
+    const s = img.art ? s0 * img.art : big ? s0 * 1.125 : s0, fk = img.fk || (img.art ? 0.95 : 0.9), foot = img.art ? sy(y) + s0 * 0.17 : sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) + s * 0.9;
     ctx.save(); ctx.translate(Math.round(sx(x)), Math.round(foot - lift * TS)); ctx.rotate(Q.r); ctx.scale((flip ? -1 : 1) * Q.sx, Q.sy);
     if (img.art) ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, -s / 2, -s * fk, s, s);
@@ -224,6 +224,7 @@ function render() {
       { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic('i_' + ic) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
     }
   }
+  flairBodies(sx, sy, drawSprX, seenAt);
   // actors
   const acts = [];
   for (const e of G.ens) if (!e.dead && (lit(e.x, e.y) || (e.aggro && dist(e.x, e.y, G.pl.x, G.pl.y) < 9 && los(G.pl.x, G.pl.y, e.x, e.y)))) acts.push(e);
@@ -237,7 +238,7 @@ function render() {
       shadow(a.x, a.y, a.r);
       let ax = 0, ay = 0; if (a.lunge > 0) { const d = dist(a.x, a.y, a.lx, a.ly) || 1, k = Math.sin(a.lunge / 0.2 * 3.14) * 0.22; ax = (a.lx - a.x) / d * k; ay = (a.ly - a.y) / d * k; }
       if (a.inv) ctx.globalAlpha = a.life < 2 ? 0.4 + Math.sin(G.time * 14) * 0.2 : 0.75;
-      { const Q = poseAlly(a); drawSprX(artFor(D, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
+      { const Q = poseAlly(a), A = animFor(D); if (A) animDraw(a, A, false, Q, a.flash > 0.07, drawSprX, a.x + ax * 0.6, a.y + ay * 0.6 + 0.22 * D.scale, D.scale, D._at); else drawSprX(artFor(D, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
       ctx.globalAlpha = 1;
       if (a.magma) { ctx.strokeStyle = hexA(ELCOL.fire, 0.3 + Math.sin(G.time * 8) * 0.1); ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), 1.7 * TS, 0, 6.283); ctx.stroke(); }
       if (!a.inv && a.hp < a.maxHp) thinBar(sx(a.x), sy(a.y) - TS * D.scale * 0.72 - DPR * 4, TS * 0.6, clamp(a.hp / a.maxHp, 0, 1), '#5fd0b8');
@@ -261,7 +262,8 @@ function render() {
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
     const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const img = hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1);
-    { const Q = poseEnemy(e, still), wh = e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0; drawSprX(artFor(e.d, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
+    { const Q = poseEnemy(e, still), wh = e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, A = animFor(e.d);
+      if (A) animDraw(e, A, still, Q, wh && (e.flash > 0.07 || e.fuse > 0), drawSprX, e.x + lx * 0.6, e.y + ly * 0.6 + 0.22 * sc, sc, e.d._at); else drawSprX(artFor(e.d, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
     if (e.freezeT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.4)'; ctx.fillRect(sx(e.x) - TS * sc * 0.4, sy(e.y) - TS * sc * 0.7, TS * sc * 0.8, TS * sc * 0.9); }
     if (e.shieldT > 0) { ctx.strokeStyle = 'rgba(241,234,216,0.85)'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y) - TS * 0.2 * sc, (e.r + 0.3) * TS, 0, 6.283); ctx.stroke(); }
     // status pips + hp bar

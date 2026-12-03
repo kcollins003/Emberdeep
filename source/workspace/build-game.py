@@ -4,6 +4,13 @@ js='\n'.join(open(f).read() for f in sorted(glob.glob('src/0*.js')))
 import base64
 art={os.path.basename(f)[:-5]:'data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode() for f in sorted(glob.glob('art/out/*.webp'))}
 js='const ART_SRC = '+json.dumps(art)+';\n'+js
+# animation sheets live in their own files beside the page (anim/), loaded when a floor needs them; only the small manifest is embedded
+import shutil as _sh
+_man = json.load(open('art/anim/manifest.json')) if os.path.exists('art/anim/manifest.json') else {}
+js = 'const ANIM_SRC = ' + json.dumps(_man, separators=(',', ':')) + ';\n' + js
+for _o in ['dist/anim', 'web/anim']:
+    _sh.rmtree(_o, ignore_errors=True); os.makedirs(_o, exist_ok=True)
+    for _k in _man: _sh.copy('art/anim/' + _man[_k]['src'].split('/')[-1], _o)
 tpl=open('src/index.tpl.html').read().replace('/*__JS__*/',js)
 ver=re.search(r"const VERSION = '([^']+)'", js).group(1)
 # 1) Claude artifact: one file, fonts from Google
