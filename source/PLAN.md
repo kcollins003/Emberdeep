@@ -38,7 +38,7 @@ Read this first in any new Claude session. It replaces re-deriving context. Upda
 2. `bash source/setup.sh` rebuilds `/home/claude/game` (src, test, art, build.py, deploy.sh) and checks the build matches the published one.
 3. Edit `/home/claude/game/deploy.sh`: replace the `Claude-Session:` line with the new session's URL.
 4. Build: `cd /home/claude/game && python3 build.py`. Deploy: `./deploy.sh "subject"` then poll `curl` + `cmp` against `web/index.html` (Pages can take 10 minutes).
-5. Publish the artifact with publish_files: `index.html` from `dist/index.html`, `thumb.jpg` from `dist/thumb.jpg`, `base_version` = live version. Two warnings (download link, contract) are expected.
+5. Publish the artifact (in a session that only has the Artifact tool: read `https://claude.ai/artifact/771a163d-ed13-4e59-9c66-e3a99a7409fa` first, then publish `dist/index.html` with that `url` and `files: {thumb.jpg: dist/thumb.jpg}`; leave `capabilities` out so the cloud save keeps working; 2.9.0 went out as version 25). With publish_files: `index.html` from `dist/index.html`, `thumb.jpg` from `dist/thumb.jpg`, `base_version` = live version. Two warnings (download link, contract) are expected.
 6. If new workspace files are added (art scripts, build changes), copy them into `source/` so the repo stays the source of truth: art scripts to `source/art/`, the game build to `source/workspace/build-game.py`, deploy to `source/workspace/deploy.sh`.
 
 Code map: `src/01-data.js` data and VERSION, `01b-lore`, `02-core`, `02b-log`, `03-world`, `03b-story`, `03c-boons`, `04-render` (tiles, sprites), `04b-flair` (effects, all painted-art code, hero gear compositor), `05-ui`, `06-main`. One HTML file; art is embedded as base64 webp (`ART_SRC`).
