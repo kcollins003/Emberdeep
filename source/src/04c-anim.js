@@ -61,15 +61,23 @@ function animPick(e, A, still) {
   const dd = Math.hypot(e.x - a.px, e.y - a.py); a.px = e.x; a.py = e.y;
   if (dd > 0.0005 && dd < 1) { a.ph += dd / ((A.M.stride || 1) * (e.scale || e.sc || 1)); if (dd > 0.004) a.mv = t; }
   const atk = M.attack, n = atk ? atk[0].length : 0, half = Math.max(1, n >> 1); AN.j = -1; AN.k = 0;
+  // a run of frames where the first is held longer and each melts into the next: w is how much longer the first one lasts
+  const held = (act, fr, p, w) => { const m = fr.length, tot = m - 1 + w; let q = clamp(p, 0, 0.999) * tot, fi = 0, len = w; while (q >= len && fi < m - 1) { q -= len; fi++; len = 1; } const fk = q / len; AN.act = act; AN.i = fr[fi]; if (fi < m - 1 && fk > 0.62) { AN.j = fr[fi + 1]; const u = (fk - 0.62) / 0.38; AN.k = u * u * (3 - 2 * u); } };
+  // the wind-up: the last frame of it (the swing starting) only shows in the final stretch, so the tell reads as a held pose and then a snap
+  const wind = (fr, p) => { const m = fr.length; AN.act = 'attack'; if (m < 2 || p >= 0.72) { AN.i = fr[m - 1]; return; } const q = p / 0.72 * (m - 1), fi = Math.min(m - 2, Math.floor(q)), fk = q - fi; AN.i = fr[fi]; if (m > 2 && fi < m - 2 && fk > 0.6) { AN.j = fr[fi + 1]; AN.k = (fk - 0.6) / 0.4; } };
+  if (e.atkAt > a.st) a.st = e.atkAt;
   const seq = (act, fr, p) => { AN.act = act; AN.i = fr[Math.min(fr.length - 1, Math.floor(clamp(p, 0, 0.999) * fr.length))]; };
   const loop = (act, fr, ph) => { const m = fr.length, q = ((ph % 1) + 1) % 1 * m, fi = Math.floor(q), fk = q - fi; AN.act = act; AN.i = fr[fi]; if (m > 1 && fk > 1 - ANIM_FADE) { AN.j = fr[(fi + 1) % m]; const u = (fk - (1 - ANIM_FADE)) / ANIM_FADE; AN.k = u * u * (3 - 2 * u); } };
   if (e.freezeT > 0 || e.ice) { AN.act = 'idle'; AN.i = M.idle[0][0]; }
-  else if (atk && e.windT > 0) seq('attack', atk[0].slice(0, half), 1 - e.windT / 0.42);                                   // the wind-up is the tell
+  else if (atk && e.windT > 0) wind(atk[0].slice(0, half), 1 - e.windT / 0.42);                                            // the wind-up is the tell
   else if (atk && e.aimT > 0) seq('attack', atk[0].slice(0, n - 1), 1 - e.aimT / 0.4);
   else if (atk && e.chargeT > 0) { AN.act = 'attack'; AN.i = atk[0][0]; }
+  else if (atk && e.dashT > 0) { AN.act = 'attack'; AN.i = atk[0][Math.min(half, n - 1)]; }                                // mid-charge: the lunge
+  else if (M.cast && e.fuse > 0) loop('cast', M.cast[0], t * 7);                                                            // about to burst
+  else if (atk && e.ai === 'lobber' && e.lunge > 0) seq('attack', atk[0], 1 - e.lunge / 0.2);
   else if (atk && e.kind && e.lunge > 0) seq('attack', atk[0], 1 - e.lunge / 0.2);                                         // a minion's quick strike
   else if (M.cast && e.castAt && t - e.castAt < M.cast[0].length * M.cast[1] / 1000) seq('cast', M.cast[0], (t - e.castAt) / (M.cast[0].length * M.cast[1] / 1000));
-  else if (atk && t - a.st < 0.3) seq('attack', e.ai === 'ranged' || e.ai === 'lobber' ? atk[0].slice(n - 1) : atk[0].slice(half), (t - a.st) / 0.3);   // the blow and the recovery
+  else if (atk && t - a.st < 0.44) { if (e.ai === 'ranged') seq('attack', atk[0].slice(n - 1), 0); else held('attack', atk[0].slice(half), (t - a.st) / 0.44, 1.5); }   // the blow lands and hangs a moment, then the recovery
   else if (M.hit && t - a.ht < M.hit[1] / 1000 * M.hit[0].length && !e.boss) seq('hit', M.hit[0], (t - a.ht) / (M.hit[1] / 1000 * M.hit[0].length));
   else if (M.hit && e.boss && t - a.ht < 0.16 && e.stunT > 0) seq('hit', M.hit[0], (t - a.ht) / 0.16);
   else if (M.walk && !still && t - a.mv < 0.14) loop('walk', M.walk[0], a.ph);
@@ -87,7 +95,7 @@ function animDraw(e, A, still, Q, white, drawSprX, x, y, sc, tint) {
 }
 /* ---- the dead stay where they fall ---- */
 function animBody(e) {
-  const A = animFor(e.d); if (!A || !A.M.acts.death || e.egg || e.fixed) return false;
+  const A = animFor(e.d); if (!A || !A.M.acts.death || e.egg || e.fixed || e.ai === 'exploder' || e.d.split) return false;   // what bursts or splits leaves nothing to lie there
   const pl = G.pl, d = Math.hypot(e.x - pl.x, e.y - pl.y) || 1, g = GAIT[e.d.spr];
   FL.bodies.push({ k: e.d._ak, tint: e.d._at, x: e.x, y: e.y, sc: e.scale, face: e.face, t: G.time, kx: (e.x - pl.x) / d, ky: (e.y - pl.y) / d, lift: g === 'fly' ? 0.22 : g === 'float' ? 0.12 : 0, keep: !!e.boss });
   if (FL.bodies.length > 26) { const i = FL.bodies.findIndex(b => !b.keep); FL.bodies.splice(i < 0 ? 0 : i, 1); }

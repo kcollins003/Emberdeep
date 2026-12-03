@@ -1033,11 +1033,11 @@ function updateEnemies(dt) {
     switch (e.ai) {
       case 'melee': melee(e, dt, dT, sp, T); break;
       case 'ranged': case 'summoner': case 'healer': case 'lobber':
-        if (e.ai === 'summoner') { e.tm.sum = e.tm.sum === undefined ? 2 : e.tm.sum; if (e.tm.sum <= 0 && d < 9) { e.tm.sum = 7; summonNear(e, e.d.summon, 2); } }
+        if (e.ai === 'summoner') { e.tm.sum = e.tm.sum === undefined ? 2 : e.tm.sum; if (e.tm.sum <= 0 && d < 9) { e.tm.sum = 7; e.castAt = G.time; summonNear(e, e.d.summon, 2); } }
         if (e.ai === 'healer' && !(e.tm.heal > 0)) {
           let w = null, wf = 0.85;
           for (const t of G.ens) { if (t.dead || t === e || t.boss) continue; const fr = t.hp / t.maxHp; if (fr < wf && dist(e.x, e.y, t.x, t.y) < 5.5) { wf = fr; w = t; } }
-          if (w) { e.tm.heal = 3.5; w.hp = Math.min(w.maxHp, w.hp + w.maxHp * 0.2); G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [w.x, w.y]], t: 0, dur: 0.3, col: '#8fdc4a' }); num(w.x, w.y - w.r, 'Healed', '#8fdc4a'); e.cd = Math.max(e.cd, 0.8); e.lunge = 0.2; } else e.tm.heal = 0.5;
+          if (w) { e.tm.heal = 3.5; e.castAt = G.time; w.hp = Math.min(w.maxHp, w.hp + w.maxHp * 0.2); G.fx.push({ k: 'bolt', pts: [[e.x, e.y], [w.x, w.y]], t: 0, dur: 0.3, col: '#8fdc4a' }); num(w.x, w.y - w.r, 'Healed', '#8fdc4a'); e.cd = Math.max(e.cd, 0.8); e.lunge = 0.2; } else e.tm.heal = 0.5;
         }
         if (seenT && dT < 7) {
           if (dT < 2.6) { const a = Math.atan2(e.y - T.y, e.x - T.x); moveEnt(e, Math.cos(a) * sp * dt, Math.sin(a) * sp * dt); }
@@ -1086,7 +1086,7 @@ function updateEnemies(dt) {
 }
 function bossMove(e, mv, d) {
   const pl = G.pl, bd = e.d, a = Math.atan2(pl.y - e.y, pl.x - e.x);
-  e.lunge = 0.3; e.lt = pl; if (mv === 'summon' || mv === 'volley') e.castAt = G.time;
+  e.lunge = 0.3; e.lt = pl; if (mv === 'slam') e.atkAt = G.time; else if (mv !== 'charge') e.castAt = G.time;
   if (mv === 'summon') summonNear(e, bd.summon || e.key, e.boss ? 3 : 2);
   else if (mv === 'volley') { const n = e.enrage ? 7 : e.boss ? 5 : 3; for (let w = 0; w < 2; w++) later(w * 0.35, () => { if (e.dead) return; const a2 = Math.atan2(G.pl.y - e.y, G.pl.x - e.x); for (let i = 0; i < n; i++) shoot(e, a2 + (i - (n - 1) / 2) * 0.2, 7, 0.7); sfx('cast'); }); }
   else if (mv === 'nova') { for (let w = 0; w < (e.enrage ? 2 : 1); w++) later(w * 0.5, () => { if (e.dead) return; for (let i = 0; i < 16; i++) shoot(e, i / 16 * 6.283 + w * 0.2, 5, 0.7, 2.2); sfx('ice'); }); }

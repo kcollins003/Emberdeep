@@ -10,8 +10,26 @@ CFG = {
     'skel': {'sheets': [['skel_a', None]], 'stride': 1.0, 'acts': M16()},
     'zombie': {'sheets': [['zombie_a', None]], 'stride': 0.8, 'acts': M16()},
     'archer': {'sheets': [['archer_a', None]], 'stride': 1.0, 'acts': M16()},
-    'rat': {'sheets': [['rat_a', None]], 'stride': 0.7, 'acts': M16()},
+    'rat': {'sheets': [['rat_a', None]], 'stride': 0.7, 'acts': M16(death=[[12, 13, 14, 15], [110, 150, 190], {'flip': [15]}])},
+    'spider': {'sheets': [['spider_a', None]], 'stride': 0.8, 'acts': M16()},
+    'mage': {'sheets': [['mage_a', None]], 'stride': 1.0, 'acts': M16()},
+    'shaman': {'sheets': [['shaman_a', None]], 'stride': 1.0, 'acts': M16()},
+    'ogre': {'sheets': [['ogre_a', None]], 'stride': 1.2, 'acts': M16()},
+    'yeti': {'sheets': [['yeti_a', None]], 'stride': 1.2, 'acts': M16()},
+    'slime': {'sheets': [['slime_a', None]], 'stride': 0.9, 'acts': M16()},
+    'ghost': {'sheets': [['ghost_a', None]], 'stride': 1.0, 'acts': M16()},
+    'hound': {'sheets': [['hound_a', None]], 'stride': 1.3, 'acts': M16()},
+    'imp': {'sheets': [['imp_a', None]], 'stride': 0.9, 'fly': 1, 'acts': M16()},
+    'demon': {'sheets': [['demon_a', None]], 'stride': 1.2, 'acts': M16()},
+    'horror': {'sheets': [['horror_a', None]], 'stride': 1.2, 'acts': M16()},
+    'bloat': {'sheets': [['bloat_a', None]], 'stride': 0.9, 'acts': M16()},
+    'golem': {'sheets': [['golem_a', None]], 'stride': 1.3, 'acts': M16()},
     'bat': {'sheets': [['bat_a', None]], 'stride': 0.9, 'fly': 1, 'acts': M16()},
+    # bosses painted over three images: sheet A (idle 4, attack 6, cast 6), the walk on its own (8), then hit 2 + death 6. Until the third image exists a boss has no painted death and falls the old way.
+    'broodmother': {'sheets': [['broodmother_a', None], ['broodmother_w', None], ['broodmother_d', None]], 'optional': ['broodmother_d'], 'stride': 2.0, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [240, 260, 240, 220, 240]]}},
+    'lich': {'sheets': [['lich_a', None], ['lich_w', None], ['lich_d', None]], 'optional': ['lich_d'], 'stride': 1.5, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [260, 280, 240, 220, 260]]}},
+    'pitlord': {'sheets': [['pitlord_a', None], ['pitlord_w', None], ['pitlord_d', None]], 'optional': ['pitlord_d'], 'stride': 1.8, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [260, 280, 240, 220, 260]]}},
+    'ysolde': {'sheets': [['ysolde_a', None], ['ysolde_w', None], ['ysolde_d', None]], 'optional': ['ysolde_d'], 'stride': 1.5, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [260, 280, 240, 220, 260]]}},
     # the Bone King: idle and the first four attack frames from sheet A, the walk painted on its own, the rest from sheet B
     'boneking': {'sheets': [['boneking_a', [0, 1, 2, 3, 12, 13, 14, 15]], ['boneking_w', None], ['boneking_b', None]], 'stride': 1.5,
                  'acts': {'idle': [[0, 1, 2, 3], 300], 'walk': [[8, 9, 10, 11, 12, 13, 14, 15], 0], 'attack': [[4, 5, 6, 7, 16, 17], 0], 'hit': [[18, 19], 160],
@@ -20,6 +38,7 @@ CFG = {
 for f in glob.glob(f'{OUT}/*.webp'): os.remove(f)
 man = {}
 for key, c in CFG.items():
+    c['sheets'] = [sh for sh in c['sheets'] if sh[0] not in c.get('optional', []) or os.path.exists(f'{P}/{sh[0]}.json')]
     if not all(os.path.exists(f'{P}/{n}.json') for n, _ in c['sheets']): print('skip', key, '(sheets not cut yet)'); continue
     frames = []; ref = None
     for n, take in c['sheets']:
@@ -30,7 +49,7 @@ for key, c in CFG.items():
     C = max(max(f.width for f, _ in frames), max(f.height for f, _ in frames)); cols = min(8, len(frames)); rows = -(-len(frames) // cols); A = Image.new('RGBA', (C * cols, C * rows), (0, 0, 0, 0))
     for i, (fr, foot) in enumerate(frames): A.alpha_composite(fr, ((i % cols) * C + (C - fr.width) // 2, (i // cols) * C + (C - 6) - foot))
     tmp = f'{OUT}/{key}.webp'; A.save(tmp, 'WEBP', quality=84, method=6); h = hashlib.sha1(open(tmp, 'rb').read()).hexdigest()[:8]; name = f'{key}.{h}.webp'; os.rename(tmp, f'{OUT}/{name}')
-    used = {i for a in c['acts'].values() for i in a[0]}; assert max(used) < len(frames), (key, max(used), len(frames))
+    c['acts'] = {k: v for k, v in c['acts'].items() if max(v[0]) < len(frames)}   # acts whose frames are not painted yet are left out
     man[key] = {'src': 'anim/' + name, 'cell': C, 'cols': cols, 'n': len(frames), 'ref': ref, 'stride': c['stride'], 'fly': c.get('fly', 0), 'acts': c['acts']}
     print(key, len(frames), 'frames, cell', C, os.path.getsize(f'{OUT}/{name}'), 'bytes', '%.1f MB decoded' % (len(frames) * C * C * 4 / 1e6))
 json.dump(man, open(f'{OUT}/manifest.json', 'w')); print('manifest:', list(man))
