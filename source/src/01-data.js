@@ -413,9 +413,49 @@ const AMB = [
   { n: 34, col: '#b46cff', vx: 0.02, vy: 0.012, a: 0.45, s: 1.2 },     // void motes
 ];
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
+/* ---- 3.7 Place: dressed rooms. Painted only; nothing here blocks, holds loot or has life. ---- */
+// s: drawn bigger. tall: a pillar, drawn tallest. glow: [radius in tiles, colour] for the light pass. top: looks right against the back wall. corner: likes a corner.
+const DRESS = {
+  d_crate: {}, d_crates: {}, d_rubble: {}, d_bones: {}, d_rack: { top: 1 }, d_shelf: { top: 1 }, d_banner: { top: 1 }, d_table: {}, d_cauldron: {}, d_well: { s: 1.1 },
+  d_pillar: { tall: 1, corner: 1 }, d_pillarb: {}, d_sarc: { s: 1.2, top: 1 }, d_altar: { s: 1.15, top: 1 }, d_candles: { glow: [3, '#ff963c'] }, d_urns: {},
+  d_tent: { s: 1.3 }, d_fire: { glow: [3.6, '#ff963c'] }, d_stalag: { corner: 1 }, d_shroom: { glow: [1.8, '#8fdc4a'] },
+  d_ice: { glow: [1.4, '#9fd8ff'], corner: 1 }, d_icepillar: { tall: 1, corner: 1 }, d_drift: {}, d_knight: { s: 1.15 },
+  d_anvil: {}, d_furnace: { s: 1.2, glow: [3, '#ff7a2f'], top: 1 }, d_cage: { s: 1.1 }, d_chains: {},
+  d_obelisk: { tall: 1, glow: [2, '#8a6cff'], corner: 1 }, d_crystal: { glow: [1.4, '#8a6cff'] }, d_spire: {}, d_idol: { s: 1.1 },
+};
+// Room kinds per zone. wall: standing pieces for tiles beside a wall. mid: one piece or decal for the room's centre. floor: decals scattered anywhere.
+const ROOMS = [
+  [{ k: 'chapel', mid: 'g_runner', wall: ['d_altar', 'd_candles', 'd_candles', 'd_pillar', 'd_banner'], floor: ['g_web', 'g_cracks'] },
+    { k: 'tomb', wall: ['d_sarc', 'd_sarc', 'd_urns', 'd_pillarb', 'd_candles'], floor: ['g_web', 'g_bones', 'g_cracks'] },
+    { k: 'ossuary', wall: ['d_bones', 'd_bones', 'd_urns', 'd_rubble'], floor: ['g_bones', 'g_stain', 'g_web'] },
+    { k: 'store', wall: ['d_crate', 'd_crates', 'd_shelf', 'd_rack'], floor: ['g_grate', 'g_web'] }],
+  [{ k: 'goblin camp', mid: 'd_fire', wall: ['d_tent', 'd_tent', 'd_crates', 'd_rack', 'd_cauldron'], floor: ['g_straw', 'g_straw', 'g_bones'] },
+    { k: 'grotto', wall: ['d_shroom', 'd_shroom', 'd_stalag', 'd_stalag'], floor: ['g_moss', 'g_moss', 'g_puddle'] },
+    { k: 'den', wall: ['d_bones', 'd_stalag', 'd_rubble'], floor: ['g_bones', 'g_stain', 'g_web', 'g_web'] },
+    { k: 'store', wall: ['d_crate', 'd_crates', 'd_table'], floor: ['g_straw', 'g_puddle'] }],
+  [{ k: 'frozen hall', wall: ['d_icepillar', 'd_icepillar', 'd_knight', 'd_drift'], floor: ['g_ice', 'g_snow', 'g_snow'] },
+    { k: 'ice cave', wall: ['d_ice', 'd_ice', 'd_drift', 'd_rubble'], floor: ['g_ice', 'g_ice', 'g_snow'] },
+    { k: 'archive', mid: 'g_rug', wall: ['d_shelf', 'd_shelf', 'd_table', 'd_ice'], floor: ['g_snow', 'g_cracks'] },
+    { k: 'treasury', wall: ['d_crates', 'd_knight', 'd_banner', 'd_drift'], floor: ['g_ice', 'g_grate'] }],
+  [{ k: 'smithy', wall: ['d_furnace', 'd_anvil', 'd_rack', 'd_crates', 'd_cauldron'], floor: ['g_scorch', 'g_scorch', 'g_grate'] },
+    { k: 'prison', wall: ['d_cage', 'd_cage', 'd_chains', 'd_bones'], floor: ['g_stain', 'g_bones', 'g_grate'] },
+    { k: 'slag pit', wall: ['d_chains', 'd_rubble', 'd_anvil'], floor: ['g_lava', 'g_lava', 'g_scorch'] },
+    { k: 'store', wall: ['d_crate', 'd_crates', 'd_chains', 'd_table'], floor: ['g_scorch', 'g_grate'] }],
+  [{ k: 'ritual', mid: 'g_runes', wall: ['d_obelisk', 'd_obelisk', 'd_candles', 'd_idol'], floor: ['g_rift'] },
+    { k: 'shattered', wall: ['d_spire', 'd_spire', 'd_crystal', 'd_rubble'], floor: ['g_rift', 'g_rift', 'g_cracks'] },
+    { k: 'shrine', wall: ['d_idol', 'd_crystal', 'd_crystal', 'd_banner'], floor: ['g_runes', 'g_stain'] },
+    { k: 'ruin', wall: ['d_pillarb', 'd_rubble', 'd_bones', 'd_obelisk'], floor: ['g_cracks', 'g_bones', 'g_rift'] }],
+];
+// the boss lair's pillars, and the decal under the boss, per zone
+const DRESS_TALL = ['d_pillar', 'd_pillar', 'd_icepillar', 'd_pillar', 'd_obelisk'], DRESS_LAIR = [null, null, null, 'g_lava', 'g_runes'];
+// how much of the bottom of each zone's lip tile (t{z}_ke) is the lit front edge, measured on the cut tiles
+const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
+// the camp painting's stations, entered by eye from screenshots: [tab, label, centre x %, centre y %, width %, height % of the scene, the system that must be open].
+// The whole box is the button; its name plate hangs from its foot. A station whose system is not open yet is not there at all.
+const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27]];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.6.0';
+const VERSION = '3.7.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],

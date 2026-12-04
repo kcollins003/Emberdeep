@@ -5,11 +5,12 @@ set -e
 R=$(cd "$(dirname "$0")/.." && pwd); G=${G:-/home/claude/game}
 mkdir -p $G/src $G/test $G/art/out $G/art/raw $G/art/pilot $G/dist $G/shots $G/web/icons
 cp $R/source/src/* $G/src/
-cp $R/source/test/*.py $G/test/
+cp $R/source/test/*.py $R/source/test/all.sh $G/test/
 cp $R/source/art/*.webp $G/art/out/
 cp $R/source/art/*.py $R/source/art/*.js $R/source/art/*.tpl.html $G/art/
 cp $R/source/art/pilot/* $G/art/pilot/ 2>/dev/null || true
 mkdir -p $G/art/anim && cp $R/source/art/anim/* $G/art/anim/ 2>/dev/null || true
+mkdir -p $G/art/scene && cp $R/source/art/scene/* $G/art/scene/ 2>/dev/null || true
 cp $R/source/workspace/build-game.py $G/build.py
 cp $R/source/workspace/deploy.sh $G/deploy.sh && chmod +x $G/deploy.sh
 cp $R/source/workspace/thumb.jpg $G/dist/thumb.jpg

@@ -2,6 +2,12 @@
 import json, sys
 from playwright.sync_api import sync_playwright
 OLD = 'file:///home/claude/emberdeep/index.html'      # the published 3.5.0 build, used to make a real old save
+# 3.7: the repo's page is 3.6.0 now, so the 3.5.0 page is taken from its commit (0db26a2) into shots/ once
+import os, subprocess
+if not os.path.exists('shots/old-3.5.0.html'):
+    try: open('shots/old-3.5.0.html', 'wb').write(subprocess.run(['git', '-C', '/home/claude/emberdeep', 'show', '0db26a2:index.html'], capture_output=True, check=True).stdout)
+    except Exception as e: print('could not fetch the 3.5.0 page:', e)
+if os.path.exists('shots/old-3.5.0.html') and os.path.getsize('shots/old-3.5.0.html') > 100000: OLD = 'file:///home/claude/game/shots/old-3.5.0.html'
 NEW = 'file:///home/claude/game/dist/index.html'
 INIT = "try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"
 REMOVED = ['mf','gf','xp','addPhys','addFire','addCold','addLight','addPois','crit','critDmg','dodge','block','resFire','resCold','resLight','resPois','thorns','stun','leech','loh','hpRegen','mpRegen','mana','skillDmg']

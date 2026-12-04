@@ -13,6 +13,12 @@ for _o in ['dist/anim', 'web/anim']:
     for _k in _man:
         for _f in ('src', 'mask'):
             if _man[_k].get(_f): _sh.copy('art/anim/' + _man[_k][_f].split('/')[-1], _o)
+# 3.7: painted scenes (camp, zone cards) are files of their own under scene/, like anim/; only the manifest is embedded
+_scn = json.load(open('art/scene/manifest.json')) if os.path.exists('art/scene/manifest.json') else {}
+js = 'const SCENE_SRC = ' + json.dumps(_scn, separators=(',', ':')) + ';\n' + js
+for _o in ['dist/scene', 'web/scene']:
+    _sh.rmtree(_o, ignore_errors=True); os.makedirs(_o, exist_ok=True)
+    for _k in _scn: _sh.copy('art/scene/' + _scn[_k]['src'].split('/')[-1], _o)
 tpl=open('src/index.tpl.html').read().replace('/*__JS__*/',js)
 ver=re.search(r"const VERSION = '([^']+)'", js).group(1)
 # 1) Claude artifact: one file, fonts from Google
@@ -47,7 +53,7 @@ web=tpl.replace('<!--__HEAD__-->',head_web).replace('/*__CSS__*/',fontcss+css)
 open(W+'/index.html','w').write(web)
 json.dump({"name":"Emberdeep","short_name":"Emberdeep","description":"An old-school dungeon crawler. Descend, kill, loot, go deeper.","start_url":"./","scope":"./","display":"fullscreen","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#0a0706","theme_color":"#0a0706","categories":["games"],
   "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}, open(W+'/manifest.webmanifest','w'), indent=1)
-shell=['./','index.html','manifest.webmanifest','fonts/pirata-one.woff2','fonts/pt-sans-400.woff2','fonts/pt-sans-700.woff2','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/favicon-32.png']
+shell=['./','index.html','manifest.webmanifest']+([_scn['camp']['src']] if 'camp' in _scn else [])+['fonts/pirata-one.woff2','fonts/pt-sans-400.woff2','fonts/pt-sans-700.woff2','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/favicon-32.png']
 tag=ver+'-'+hashlib.sha1(web.encode()).hexdigest()[:8]
 open(W+'/sw.js','w').write('''// Emberdeep offline support. The page is fetched fresh when online and served from cache when not.
 const CACHE = 'emberdeep-%s', SHELL = %s;

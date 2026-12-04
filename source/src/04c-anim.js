@@ -30,6 +30,7 @@ function animFor(d) {
 // a new floor: ask for what stands on it, and let go of whatever the last two floors did not use
 function animZone() {
   animFloor++;
+  if (G.map) for (const k in tileCache) if (k.split('|')[0] !== G.map.theme.name) delete tileCache[k];   // 3.7: another zone's tiles and wall caps are let go with its animation
   if (!animOn()) { for (const k in ANIMS) delete ANIMS[k]; return; }
   for (const e of G.ens) animFor(e.d);
   for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1 && !ANIMS[k].M.hero) delete ANIMS[k];

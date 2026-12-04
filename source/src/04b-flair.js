@@ -23,8 +23,8 @@ function artLoad(src) {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
         const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.cre = big === 1.7 ? 1 : 0; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
-        const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s);
-        c.w = w; A.f.push(c);
+        if (!/^(t\d|g_|d_)/.test(key)) { const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s); c.w = w; }   // 3.7: tiles, decals and room dressing never flash white, so they keep no white copy
+        A.f.push(c);
       }
       try { const d = A.f[0].getContext('2d').getImageData(0, 0, s, s).data; let top = 0; scan: for (let y = 0; y < s; y++) for (let x = 0; x < s; x += 2) if (d[(y * s + x) * 4 + 3] > 60) { top = y; break scan; } A.top = top / s; } catch (e) { A.top = 0.1; }
       A.ok = true; artReady();
@@ -79,7 +79,7 @@ function artURL(key, tint) { const A = ART[key]; if (!A || !A.ok || S.pixel) ret
 // a painted object (item icon or dungeon prop), or null when there is none
 function pic(key, tint) { return artImg(key, 0, false, tint); }
 let artPending = 0;
-function artReady() { clearTimeout(artPending); artPending = setTimeout(() => { document.body.classList.toggle('art', !S.pixel); const f = $('flaskImg'); if (f) f.src = artURL('i_potion') || iconURL('potion'); try { if (!$('title').hidden && G.mode === 'title' && !UI.modal) showTitle(); } catch (e) { /* cosmetic */ } }, 60); }
+function artReady() { clearTimeout(artPending); artPending = setTimeout(() => { document.body.classList.toggle('art', !S.pixel); campScene(); const f = $('flaskImg'); if (f) f.src = artURL('i_potion') || iconURL('potion'); try { if (!$('title').hidden && G.mode === 'title' && !UI.modal) showTitle(); } catch (e) { /* cosmetic */ } }, 60); }
 // how far above its feet a painted creature's head is, in tiles at scale 1 (null when it is drawn in pixels)
 function artHead(d) { if (!artFor(d, 0)) return null; return (0.95 - ART[d._ak].top) * 1.7 - 0.39; }
 // The hero wears what is equipped. Each hero is painted three times in the same poses (unarmoured, standard, heavy);
@@ -501,6 +501,7 @@ function flairLights(m, lit, seenAt) {
   for (const f of G.fx) { const k = f.t / f.dur; if (f.k === 'ring' || f.k === 'shock') add(f.x, f.y, f.r * 2.1 + 0.6, f.col, 0.85 * (1 - k)); else if (f.k === 'pillar' || f.k === 'rays' || f.k === 'circle') { const fo = f.follow && G.pl; add(fo ? G.pl.x : f.x, fo ? G.pl.y : f.y, (f.r || 1) * 1.6 + 1, f.col, 0.6 * (1 - k)); } else if (f.k === 'bolt') for (const q of f.pts) add(q[0], q[1], 2.4, f.col, 0.8 * (1 - k)); }
   for (const e of G.ens) if (!e.dead && e.burnT > 0 && lit(e.x, e.y)) add(e.x, e.y, 1.6 * flick(e.x), ELCOL.fire, 0.5);
   for (const g of G.items) if (g.item && g.item.rar >= 3 && seenAt(g.x, g.y)) add(g.x, g.y, 1.5, RAR[g.item.rar].col, 0.5);
+  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k]; if (!D || !D.glow || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, D.glow[0] * flick(d.x * 3 + d.y), D.glow[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
   for (const l of FL.lights) add(l.x, l.y, l.r * (0.7 + 0.3 * Math.min(1, l.t / l.dur * 4)), l.col, 0.9 * (1 - l.t / l.dur));
   return out;
 }
@@ -732,3 +733,65 @@ function heroDollHTML(big) {
   const E = P.equip, worn = SLOTS.filter(sl => E[sl]).length;
   return `<div class="doll${big ? ' big' : ''}"><img src="${u}" alt="Your ${ORIGINS[P.origin].name} in the gear they are wearing"><div><b>${ORIGINS[P.origin].name}</b><small>Level ${P.level}</small><small>${worn} of ${SLOTS.length} slots filled</small></div></div>`;
 }
+
+/* ---- 3.7 Place: dressed rooms ---- */
+// flat things on the floor, drawn under everything that stands or warns: hazards, telegraphs, loot and actors all come later
+function flairDressG(m, sx, sy, seenAt, lit) {
+  if (!m.dressG || S.pixel) return; const pad = TS * 2; ctx.imageSmoothingEnabled = true;
+  for (const g of m.dressG) {
+    const cx = g.web ? g.x + 0.5 : g.x, cy = g.web ? g.y + 0.5 : g.y; if (!seenAt(cx, cy)) continue;
+    const X = sx(g.x), Y = sy(g.y); if (X < -pad || Y < -pad || X > VW + pad || Y > VH + pad) continue;
+    const img = pic(g.k); if (!img) continue;
+    ctx.globalAlpha = lit(cx, cy) ? 0.85 : 0.33;
+    if (g.web) { const s = TS * 1.2; ctx.save(); ctx.translate(X + (g.fx ? TS : 0), Y + (g.fy ? TS : 0)); ctx.scale(g.fx ? -1 : 1, g.fy ? -1 : 1); ctx.drawImage(img, -TS * 0.03, -TS * 0.03, s, s); ctx.restore(); continue; }
+    const s = TS * (DRESS_G[g.k] || 1.3); ctx.save(); ctx.translate(X, Y); ctx.rotate((g.rot || 0) * Math.PI / 2); if (g.fx) ctx.scale(-1, 1); ctx.drawImage(img, -s / 2, -s / 2, s, s); ctx.restore();
+  }
+  ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+}
+// how big each floor piece is drawn, in tiles
+const DRESS_G = { g_runner: 2.6, g_runes: 2.4, g_rug: 1.9, g_grate: 0.95, g_bones: 1.2, g_cracks: 1.2, g_puddle: 1.25, g_straw: 1.2, g_ice: 1.45, g_snow: 1.45, g_lava: 1.45, g_rift: 1.45, g_scorch: 1.35, g_moss: 1.3, g_stain: 1.3 };
+const dressDk = {};
+// one standing piece, sorted in with the actors. Anything that matters standing just above it (the hero, a monster, loot, a trap, a warning ring) shows through it.
+function flairDressS(d, drawSpr, shadow, lit) {
+  const img = pic(d.k); if (!img) return; const D = DRESS[d.k] || {}, sc = D.tall ? 1.55 : D.s || 0.95, hx = 0.5 * sc, top = d.y - 1.3 * sc;
+  const hit = (x, y, r) => Math.abs(x - d.x) < hx + r && y < d.y - 0.05 + r && y > top - r;
+  const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => hit(p.x, p.y, 0.2));
+  shadow(d.x, d.y + 0.1, 0.3 * sc); ctx.globalAlpha = hide ? 0.4 : 1; drawSpr(img, d.x, d.y + 0.25, sc, d.fl);
+  if (!lit(d.x, d.y)) { let k = dressDk[d.k]; if (!k) { k = dressDk[d.k] = document.createElement('canvas'); k.width = k.height = img.width; k.art = img.art; const x = k.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#080606'; x.fillRect(0, 0, k.width, k.height); } ctx.globalAlpha = (hide ? 0.4 : 1) * 0.62; drawSpr(k, d.x, d.y + 0.25, sc, d.fl); }
+  ctx.globalAlpha = 1;
+}
+/* ---- 3.7 Place: painted scenes (the camp, the zone cards) are files of their own beside the page, loaded when wanted, never read back as pixels ---- */
+const SCENES = {};
+function sceneLoad(name, cb) {
+  const M = typeof SCENE_SRC !== 'undefined' && SCENE_SRC[name]; if (S.pixel || !M) { if (cb) cb(null); return; }
+  let sc = SCENES[name];
+  if (!sc) {
+    sc = SCENES[name] = { ok: false, url: M.src, w: M.w, h: M.h, cbs: [], im: new Image() };
+    const fire = v => { const q = sc.cbs; sc.cbs = []; for (const f of q) f(v); };
+    sc.im.onload = () => { const go = () => { if (SCENES[name] !== sc) return; sc.ok = true; fire(S.pixel ? null : sc); }; if (sc.im.decode) sc.im.decode().then(go, go); else go(); };
+    sc.im.onerror = () => { if (SCENES[name] === sc) delete SCENES[name]; fire(null); };   // gone or offline: the plain look stays, and the next call tries again
+    sc.im.src = M.src;
+  }
+  if (sc.ok) { if (cb) cb(S.pixel ? null : sc); } else if (cb) sc.cbs.push(cb);
+}
+function sceneDrop(name) { const sc = SCENES[name]; if (!sc) return; sc.im.onload = sc.im.onerror = null; sc.im.src = ''; delete SCENES[name]; }
+// the camp painting: once it is in, the camp tab becomes the place (body.camped); pixel mode or no file keeps the old tab
+function campScene() {
+  const on = () => { const c = !S.pixel && !!(SCENES.camp && SCENES.camp.ok); if (c) document.documentElement.style.setProperty('--camp', 'url(' + SCENES.camp.url + ')'); if (document.body.classList.contains('camped') !== c) { document.body.classList.toggle('camped', c); if (typeof renderPanel === 'function' && UI.tab === 'camp') renderPanel(); } };
+  on(); if (!S.pixel && !(SCENES.camp && SCENES.camp.ok)) sceneLoad('camp', on);
+}
+// zone arrival card: a painted vista and the zone's name on its first floor or first visit. Shown only if the picture is ready within 350 ms; otherwise the plain banner, never a wait.
+function zoneCard(zi, name, sub) {
+  const t0 = performance.now(), mp = G.map; let done = false;
+  const fall = () => { if (done) return; done = true; banner(name, sub); }, to = setTimeout(fall, 350);
+  sceneLoad('zone' + zi, sc => { if (done) return; clearTimeout(to); if (!sc || performance.now() - t0 > 380 || G.map !== mp || G.mode !== 'dungeon' || G.paused || FL.card) { fall(); return; } done = true; zoneShow(sc, zi, name, sub); });
+}
+function zoneShow(sc, zi, name, sub) {
+  const el = $('zcard'); el.querySelector('img').src = sc.url; el.querySelector('b').textContent = name; el.querySelector('i').textContent = sub || '';
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  FL.card = { t: 0, dur: 2.4, z: zi }; clearTimeout(FL.cardT); FL.cardT = setTimeout(zoneHide, 4000);   // the world's clock ends it; this is only a safety net
+  P.zc = (P.zc | 0) | (1 << zi); saveLocal();
+}
+function zoneHide() { clearTimeout(FL.cardT); FL.card = null; const el = $('zcard'); if (!el || el.hidden) return; el.classList.remove('show'); setTimeout(() => { if (!FL.card) el.hidden = true; }, 280); }
+// called at the top of the world update: true while a zone card holds the world still (nothing moves, nothing can hurt the hero)
+function zoneHold(dt) { const c = FL.card; if (!c) return false; c.t += dt; if (c.t >= c.dur) { zoneHide(); return false; } return true; }

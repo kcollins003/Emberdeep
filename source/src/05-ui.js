@@ -218,12 +218,15 @@ function powerHTML(st) { return `<div class="kv two"><span>Attack damage/s</span
 const TABS = {
   camp() {
     const f = UI.floor = clamp(UI.floor, 1, P.maxFloor), th = themeFor(f), boss = f % 5 === 0;
-    return `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    // 3.7: with the painting in, the tab opens on the camp itself, and Descend comes straight after it; without it the tab is exactly as before
+    const sc = document.body.classList.contains('camped') && !S.pixel, zf = Math.min(4, Math.floor((f - 1) / 5)), zs = sc && (P.zc & (1 << zf)) ? SCENES['zone' + zf] : null;
+    if (sc && (P.zc & (1 << zf)) && !zs) sceneLoad('zone' + zf, z => { if (z && UI.tab === 'camp' && G.mode === 'camp') renderPanel(); });
+    const head = `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>`;
+    const msgs = `${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
     ${P.note36 ? `<div class="pnote"><small>What is new</small><b>Your gear has been reforged</b><p>Loot follows simpler rules now. Every piece you own has fewer, bigger stat lines, and your gems are now Rubies, Sapphires and Emeralds.${P.note36 === 2 ? ' Plain magic drops now fall as scrap. You can change that in the Bag.' : ''}</p><button type="button" data-act="note36">Got it</button></div>` : ''}
-    ${unlockNotes()}
-    <p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. ${opened('forge') ? 'Sell and forge what you found' : 'Sort what you found'}, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>
-    ${descentHTML()}
-    <div class="slab">
+    ${unlockNotes()}`;
+    const why = `<p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. ${opened('forge') ? 'Sell and forge what you found' : 'Sort what you found'}, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>`;
+    const slab = `<div class="slab${zs && zs.ok ? ' zcbg' : ''}"${zs && zs.ok ? ` style="--zc:url(${zs.url})"` : ''}>
       <div class="floorsel">
         <button type="button" class="mini" data-act="floor" data-d="-5" ${f <= 1 ? 'disabled' : ''}>−5</button>
         <button type="button" class="mini" data-act="floor" data-d="-1" ${f <= 1 ? 'disabled' : ''}>−</button>
@@ -234,7 +237,8 @@ const TABS = {
       <button type="button" class="btn go" data-act="descend">Descend</button>
       ${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
-    </div>
+    </div>`;
+    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && tabsFor().some(t => t[0] === c[0])).map(c => `<button type="button" class="spot" data-act="tab" data-t="${c[0]}" aria-label="${c[1]}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}</span></button>`).join('')}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + slab + msgs + descentHTML() + why : head + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -739,7 +743,7 @@ function renderModal() {
     h = `<h4>Guide</h4><div class="gnav">${GUIDE.map((x, i) => `<button type="button" data-act="gsec" data-i="${i}" class="${i === M.page ? 'on' : ''}">${x[0]}</button>`).join('')}</div>${g[1]}<div class="mrow">${M.page < GUIDE.length - 1 ? `<button type="button" class="btn" data-act="gsec" data-i="${M.page + 1}">Next: ${GUIDE[M.page + 1][0]}</button>` : ''}<button type="button" class="btn" data-act="mclose">Close</button></div>`;
   } else if (M.kind === 'tour') {
     const t = TOUR[M.page], last = M.page >= TOUR.length - 1;
-    h = `<h4>${t[0]}</h4><p>${t[1]}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
+    h = `<h4>${t[0]}</h4><p>${t[1]}${M.page === 0 && document.body.classList.contains('camped') ? ' The picture is the camp: tap the pack, the chest or the book in it, or use the tabs.' : ''}</p><div class="pips">${TOUR.map((x, i) => `<i class="${i === M.page ? 'on' : ''}"></i>`).join('')}</div><div class="mrow">${last ? '' : '<button type="button" class="btn" data-act="mclose">Skip</button>'}<button type="button" class="btn go" data-act="${last ? 'mclose' : 'mnext'}">${last ? 'To the fire' : 'Next'}</button></div>`;
   } else if (M.kind === 'boon') {
     h = boonModalHTML();
   } else if (M.kind === 'codex') {
@@ -807,10 +811,21 @@ function enterCamp() {
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; $('title').hidden = true;
   UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); saveLocal(); cloudFlush();
+  { const zf = Math.min(4, Math.floor((UI.floor - 1) / 5)); zoneHide(); for (let z = 0; z < 5; z++) if (z !== zf) sceneDrop('zone' + z); campScene(); if (!S.pixel) sceneLoad('zone' + zf); }   // 3.7: keep only the card the floor picker shows (and the next descent may want)
   openPanel('camp');
   if (P.maxFloor > 1 && chargeDue()) { UI.afterCharge = 0; openModal('charge', 0); }   // a hero from before the story learns of it once
 }
-function announceFloor() { const boss = G.floor % 5 === 0; if (G.omen) { banner(G.omen.def.name, (G.omen.again ? 'An omen returns' : 'An omen') + ' · floor ' + G.floor); return; } if (G.fin) { banner('The First Flame', 'Floor ' + G.floor + ' · the bottom of the stair'); return; } banner(G.map.theme.name, P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : '')); }
+function announceFloor() {
+  const boss = G.floor % 5 === 0, zi = Math.max(0, THEMES.indexOf(G.map.theme)); let a, b;
+  if (G.omen) { a = G.omen.def.name; b = (G.omen.again ? 'An omen returns' : 'An omen') + ' · floor ' + G.floor; }
+  else if (G.fin) { a = 'The First Flame'; b = 'Floor ' + G.floor + ' · the bottom of the stair'; }
+  else { a = G.map.theme.name; b = P.kills === 0 ? 'Drag to move. You strike whatever comes in reach.' : 'Floor ' + G.floor + (boss ? ' · something waits below' : ''); }
+  // 3.7: a zone's first floor, or the first time this hero sets foot in it, gets its painted card (the omen keeps its words under the zone's name)
+  const first = G.floor <= 25 && (G.floor - 1) % 5 === 0, card = !S.pixel && juicy() && !G.tut && !G.rift && !G.fin && THEMES[zi] === G.map.theme && (first || !((P.zc | 0) & (1 << zi)));
+  if (boss && zi < 4 && !S.pixel) sceneLoad('zone' + (zi + 1));   // the next zone's card is fetched while the boss is fought
+  if (!card) { banner(a, b); return; }
+  zoneCard(zi, G.map.theme.name, G.omen ? a + ' · ' + b.toLowerCase() : P.kills === 0 ? b : G.floor <= 25 ? 'Floors ' + (zi * 5 + 1) + ' to ' + (zi * 5 + 5) + (G.floor > zi * 5 + 1 ? ' · floor ' + G.floor : '') : 'Floor ' + G.floor);
+}
 function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
 function refreshHud() {
   _hudDirty = false;
@@ -841,6 +856,7 @@ function bindInput() {
   $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { closeSheet(); } });
   $('closeP').addEventListener('click', closePanel);
   $('lore').addEventListener('pointerdown', e => { e.preventDefault(); hideLore(); });
+  $('zcard').addEventListener('pointerdown', e => { e.preventDefault(); zoneHide(); });   // a tap skips the zone card
   cv.addEventListener('pointerdown', e => {
     audioInit(); if (actx && actx.state === 'suspended') actx.resume();
     if (G.mode !== 'dungeon' || G.paused || joy.on) return;

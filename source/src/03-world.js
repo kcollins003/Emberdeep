@@ -109,10 +109,54 @@ function addVault(m) {
 }
 function openVault() {
   const m = G.map, c = m.crack; if (!c || c.open) return;
-  c.open = true; m.t[c.y * m.w + c.x] = 1;
+  c.open = true; m.t[c.y * m.w + c.x] = 1; m.cap = null;
   parts(c.x + 0.5, c.y + 0.5, 22, '#8a8a94', 5); sfx('boom'); G.shake = Math.max(G.shake, 0.3); banner('A hidden vault', 'The wall gives way'); P.cnt.vault++;
   for (let i = 0; i < 5; i++) dropGold(c.cx, c.cy, (10 + 6 * G.floor) * rnd(0.8, 1.5));
   updateVis(true); miniDirty = true;
+}
+/* ---- 3.7 Place: dress the rooms. Painted pieces only: nothing blocks, nothing holds loot. Its own random stream, so the layout, monsters and loot of every floor (and seeded rifts, the daily trial, the balance bot) are exactly as before. ---- */
+function dressFloor(m) {
+  m.dressG = []; m.dressS = []; m.kinds = []; const K = ROOMS[Math.max(0, THEMES.indexOf(m.theme))]; if (!K || !m.rooms.length) return;
+  const ti = Math.max(0, THEMES.indexOf(m.theme)), R = mulberry32((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) >>> 0), ri = n => Math.floor(R() * n), W = m.w, t = m.t;
+  const busy = [];   // [x, y, how far to keep]
+  for (const p of G.props) busy.push([p.x, p.y, 1.1]); for (const h of G.haz) busy.push([h.x, h.y, 1.1]); for (const tc of (m.torches || [])) busy.push([tc.x, tc.y + 1, 0.9]);
+  if (m.stairs) busy.push([m.stairs.x, m.stairs.y, 1.4]); busy.push([m.start.cx + 0.5, m.start.cy + 0.5, 1.5]); if (m.crack) busy.push([m.crack.x + 0.5, m.crack.y + 0.5, 1.6]);
+  const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
+  let prev = -1;
+  for (const r of m.rooms) {
+    if (r.boss) { // the lair: four tall pieces two tiles in from the corners, and the zone's mark under the boss
+      for (const [x, y] of [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3]]) if (clear(x + 0.5, y + 0.5)) S.push({ k: DRESS_TALL[ti], x: x + 0.5, y: y + 0.5, fl: x > r.cx });
+      if (DRESS_LAIR[ti]) Gd.push({ k: DRESS_LAIR[ti], x: r.cx + 0.5, y: r.cy + 0.5, rot: 0 });
+      continue;
+    }
+    let ki = ri(K.length); if (ki === prev && K.length > 1) ki = (ki + 1 + ri(K.length - 1)) % K.length; prev = ki; const kd = K[ki]; m.kinds.push(kd.k);
+    // the ring of tiles inside the room along its walls, less doorways and the tiles beside them
+    const ring = [], door = new Set(), edge = (x, y) => x === r.x || y === r.y || x === r.x + r.w - 1 || y === r.y + r.h - 1;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (edge(x, y)) {
+      const out = []; if (y === r.y) out.push((y - 1) * W + x); if (y === r.y + r.h - 1) out.push((y + 1) * W + x); if (x === r.x) out.push(y * W + x - 1); if (x === r.x + r.w - 1) out.push(y * W + x + 1);
+      if (out.some(i => t[i])) door.add(y * W + x); ring.push([x, y, y === r.y, (x === r.x || x === r.x + r.w - 1) && (y === r.y || y === r.y + r.h - 1)]);
+    }
+    const nearDoor = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (door.has((y + dy) * W + x + dx)) return true; return false; };
+    const cand = ring.filter(q => !nearDoor(q[0], q[1]) && clear(q[0] + 0.5, q[1] + 0.5));
+    let n = clamp(Math.round(ring.length / 10 * 2.2), 2, 7); if (r === m.start) n = Math.ceil(n / 2);
+    const mine = [];
+    for (let i = 0; i < n; i++) {
+      const k = kd.wall[ri(kd.wall.length)], D = DRESS[k] || {}, ok = cand.filter(q => mine.every(o => dist(o[0], o[1], q[0], q[1]) >= 2) && !(D.tall && q[1] === r.y + r.h - 1)); if (!ok.length) continue;   // a pillar never stands on the front row, where it would hide the room
+      const pref = ok.filter(q => D.top ? q[2] && !q[3] : D.corner ? q[3] : true), q = (pref.length ? pref : ok)[ri((pref.length ? pref : ok).length)];
+      const nx = q[0] === r.x ? -0.12 : q[0] === r.x + r.w - 1 ? 0.12 : 0, ny = q[2] ? -0.1 : q[1] === r.y + r.h - 1 ? 0.12 : 0;
+      mine.push(q); S.push({ k, x: q[0] + 0.5 + nx, y: q[1] + 0.5 + ny, fl: q[0] === r.x + r.w - 1 ? true : q[0] === r.x ? false : R() < 0.5 });
+    }
+    for (const q of mine) busy.push([q[0] + 0.5, q[1] + 0.5, 0.8]);
+    // the centre piece, only with room around it
+    if (kd.mid && r.w >= 6 && r.h >= 5 && clear(r.cx + 0.5, r.cy + 0.5, 1)) { const c = { k: kd.mid, x: r.cx + 0.5, y: r.cy + 0.5, rot: kd.mid === 'g_runner' && r.h > r.w ? 1 : 0 }; if (kd.mid[0] === 'd') S.push(c); else Gd.push(c); busy.push([c.x, c.y, 1.2]); }
+    // things on the floor: two to four, a tile apart; a web only in a corner, turned to fit it
+    const nd = 2 + ri(3), mineG = [];
+    for (let i = 0; i < nd; i++) {
+      const k = kd.floor[ri(kd.floor.length)];
+      if (k === 'g_web') { const cx = R() < 0.5, cy = R() < 0.5, x = cx ? r.x : r.x + r.w - 1, y = cy ? r.y : r.y + r.h - 1; if (nearDoor(x, y) || mineG.some(o => o.k === 'g_web' && o.x === x && o.y === y)) continue; const g = { k, x, y, web: 1, fx: !cx, fy: !cy }; mineG.push(g); Gd.push(g); continue; }
+      for (let tries = 0; tries < 6; tries++) { const x = r.x + 1 + ri(Math.max(1, r.w - 2)) + 0.5, y = r.y + 1 + ri(Math.max(1, r.h - 2)) + 0.5; if (!clear(x, y, -0.3) || mineG.some(o => !o.web && dist(o.x, o.y, x, y) < 1.6)) continue; const g = { k, x, y, rot: ri(4), fx: R() < 0.5 }; mineG.push(g); Gd.push(g); break; }
+    }
+  }
 }
 function makeMini(e) {
   e.mini = true; e.maxHp *= 2.6; e.hp = e.maxHp; e.dmg *= 1.15; e.scale *= 1.25; e.r *= 1.15;
@@ -171,6 +215,7 @@ function startFloor(f, rift, tut) {
   G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
   for (const a of G.allies) { const q = freeSpotNear(G.pl.x, G.pl.y, 0.8, 1.8); a.x = q[0]; a.y = q[1]; a.tgt = null; }
   storyLeave(); if (!rift && !tut) storyFloor(f);
+  if (!tut) dressFloor(m); else m.dressG = m.dressS = [];
   m.px = -1; updateVis(true);
   if (!rift) P.maxFloor = Math.max(P.maxFloor, f);
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else { tutHide(); unlockCheck(); }
@@ -1397,6 +1442,7 @@ function onStairs() { const s = G.map && G.map.stairs, pl = G.pl; return !!(s &&
 function update(dt) {
   G.time += dt;
   if (G.mode !== 'dungeon' || G.paused) return;
+  if (zoneHold(dt)) return;     // a zone card is up: the world waits
   unlockTick(dt);
   if (G.stop > 0) { G.stop -= dt; return; }
   if (flairIntro(dt)) return;     // a boss is making its entrance: the world waits

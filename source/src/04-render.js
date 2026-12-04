@@ -58,16 +58,28 @@ function heroPal() {
 }
 let heroSX = 0, heroSY = 0;
 function tilesFor(theme) {
-  const ti = Math.max(0, THEMES.indexOf(theme)), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), ck = theme.name + (art ? '|art' + TSC : '');
+  const ti = Math.max(0, THEMES.indexOf(theme)), ok = k => ART[k] && ART[k].ok, art = !S.pixel && ok('t' + ti + '_f0') && ok('t' + ti + '_w0'), calm = art && ok('t' + ti + '_c0'), caps = art && ok('t' + ti + '_k0') && ok('t' + ti + '_ke');
+  const ck = theme.name + (art ? '|art' + TSC + (calm ? 'c' : '') + (caps ? 'k' : '') : '');
   if (tileCache[ck]) return tileCache[ck];
   if (art) {
     // painted tiles, drawn once at the size they are shown; floors are turned and flipped for variety
     const mkA = (key, rot, flip, dark) => { const c = document.createElement('canvas'); c.width = c.height = TSC; const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.translate(TSC / 2, TSC / 2); x.rotate(rot * Math.PI / 2); if (flip) x.scale(-1, 1); x.drawImage(ART[key].f[0], -TSC / 2 - 0.5, -TSC / 2 - 0.5, TSC + 1, TSC + 1); if (dark) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(0,0,0,' + dark + ')'; x.fillRect(0, 0, TSC, TSC); } return c; };
-    const T = { floor: [], face: [], top: null, art: 1 }, f = n => ok('t' + ti + '_f' + n) ? 't' + ti + '_f' + n : 't' + ti + '_f0';
-    for (let v = 0; v < 8; v++) T.floor.push(mkA(f([0, 1, 0, 2, 1, 0, 2, 1][v]), v & 3, v >= 4, 0));
+    const T = { floor: [], face: [], top: null, art: 1, calm: calm ? 1 : 0, cap: null }, f = n => ok('t' + ti + '_f' + n) ? 't' + ti + '_f' + n : 't' + ti + '_f0', c = n => ok('t' + ti + '_c' + n) ? 't' + ti + '_c' + n : 't' + ti + '_c0';
+    // 3.7: calm floors are the everyday floor; the old busy tiles stay as accents (index 8 the zone's accent, 9 the old floor, about one tile in thirty)
+    for (let v = 0; v < 8; v++) T.floor.push(mkA(calm ? c([0, 1, 0, 2, 1, 0, 1, 0][v]) : f([0, 1, 0, 2, 1, 0, 2, 1][v]), v & 3, v >= 4, 0));
     T.floor.push(mkA(f(3), 0, false, 0));   // the zone's accent tile, used sparingly
+    if (calm) T.floor.push(mkA(f(0), 0, false, 0));
     T.face.push(mkA('t' + ti + '_w0', 0, false, 0), mkA(ok('t' + ti + '_w1') ? 't' + ti + '_w1' : 't' + ti + '_w0', 0, !ok('t' + ti + '_w1'), 0));
     T.top = mkA('t' + ti + '_w0', 0, false, 0.74);
+    if (caps) { // 3.7 wall caps: a painted wall top, with the lit front lip of t{z}_ke laid along every side that looks onto open floor. Built per open-sides mask on first use.
+      const lip = CAP_LIP[ti] || 0.22, ke = ART['t' + ti + '_ke'].f[0], ks = ke.width, kh = Math.round(ks * lip), sh = Math.max(2, Math.round(TSC * lip));
+      T.cap = []; T.capAt = (v, mask) => { const k = v * 16 + mask; if (T.cap[k]) return T.cap[k];
+        const C = mkA('t' + ti + (v & 1 ? '_k1' : '_k0'), (v >> 1) * 2, false, 0), x = C.getContext('2d'); x.imageSmoothingEnabled = true;
+        for (let b = 0; b < 4; b++) if (mask & (1 << b)) { x.setTransform(1, 0, 0, 1, TSC / 2, TSC / 2); x.rotate(b * Math.PI / 2); x.drawImage(ke, 0, ks - kh, ks, kh, -TSC / 2 - 0.5, TSC / 2 - sh, TSC + 1, sh + 0.5); x.globalCompositeOperation = 'lighter'; x.globalAlpha = 0.4; x.drawImage(ke, 0, ks - kh, ks, kh, -TSC / 2 - 0.5, TSC / 2 - sh, TSC + 1, sh + 0.5); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }   // the lip catches the light: 40% brighter than painted
+        return T.cap[k] = C; };
+      // the wall's shadow on the floor at its foot, with a hard dark line where the face meets the floor
+      const sd = T.shade = document.createElement('canvas'); sd.width = sd.height = TSC; const x = sd.getContext('2d'), g = x.createLinearGradient(0, 0, 0, TSC * 0.35); g.addColorStop(0, 'rgba(6,4,3,0.55)'); g.addColorStop(1, 'rgba(6,4,3,0)'); x.fillStyle = g; x.fillRect(0, 0, TSC, TSC * 0.35); x.fillStyle = 'rgba(4,3,2,0.7)'; x.fillRect(0, 0, TSC, Math.max(2, Math.round(TSC / 40)));
+    }
     return tileCache[ck] = T;
   }
   const mk = fn => { const c = document.createElement('canvas'); c.width = c.height = 8; fn(c.getContext('2d')); return c; };
@@ -104,10 +116,17 @@ function resize() {
 let camX = 0, camY = 0, miniDirty = true, miniCv = null, miniKey = '';
 const joy = { on: false, ax: 0, ay: 0, x: 0, y: 0, id: -1 };
 
+// which sides of a wall top look onto open ground (bit 0 south, 1 west, 2 north, 3 east), worked out once per tile; openVault clears it
+function capMask(m, x, y, i) {
+  const c = m.cap || (m.cap = new Uint8Array(m.w * m.h)); if (c[i]) return c[i] - 1;
+  const W = m.w, v = m.crack && !m.crack.open ? m.crack : null, t = j => m.t[j] && !(v && Math.abs(j % W + 0.5 - v.cx) < 2 && Math.abs(Math.floor(j / W) + 0.5 - v.cy) < 2);   // a hidden vault shows no lip until it is broken open
+  const k = (y < m.h - 2 && !m.t[i + W] && t(i + 2 * W) ? 1 : 0) | (x > 0 && t(i - 1) ? 2 : 0) | (y > 0 && t(i - W) ? 4 : 0) | (x < W - 1 && t(i + 1) ? 8 : 0);
+  c[i] = k + 1; return k;
+}
 function render() {
   const m = G.map;
   ctx.fillStyle = '#0a0706'; ctx.fillRect(0, 0, VW, VH);
-  if (!m) return;
+  if (!m || (G.mode === 'camp' && document.body.classList.contains('art') && !$('panel').hidden)) return;   // the painted camp panel is opaque: nothing behind it to draw
   const demo = G.mode === 'title' || G.mode === 'camp' || !G.pl;
   let fx, fy;
   if (demo) { fx = m.start.cx + 0.5 + Math.sin(G.time * 0.13) * 2.5; fy = m.start.cy + 0.5 + Math.cos(G.time * 0.1) * 2; }
@@ -129,14 +148,16 @@ function render() {
     const i = y * m.w + x;
     if (!demo && !m.seen[i]) continue;
     if (demo && !m.t[i] && !(m.t[i + m.w] || m.t[i - m.w] || m.t[i + 1] || m.t[i - 1])) continue;
-    const img = m.t[i] ? T.floor[T.art && m.vr[i] === 7 && (x * 7 + y * 13) % 3 === 0 ? 8 : m.vr[i]] : (y < m.h - 1 && m.t[i + m.w]) ? T.face[m.vr[i] & 1] : T.top;
+    const img = m.t[i] ? T.floor[T.art && m.vr[i] === 7 && (x * 7 + y * 13) % 3 === 0 ? 8 : T.calm && m.vr[i] === 6 && (x * 5 + y * 11) % 4 === 0 ? 9 : m.vr[i]] : (y < m.h - 1 && m.t[i + m.w]) ? T.face[m.vr[i] & 1] : T.cap ? T.capAt(m.vr[i] & 3, capMask(m, x, y, i)) : T.top;
     if (T.art && TS !== TSC) { ctx.imageSmoothingEnabled = true; ctx.drawImage(img, ox + x * TS, oy + y * TS, TS + 0.5, TS + 0.5); ctx.imageSmoothingEnabled = false; } else ctx.drawImage(img, ox + x * TS, oy + y * TS, TS, TS);
+    if (T.shade && m.t[i] && y > 0 && !m.t[i - m.w] && juicy()) ctx.drawImage(T.shade, ox + x * TS, oy + y * TS, TS + 0.5, TS + 0.5);
     if (!demo && !m.vis[i]) { ctx.fillStyle = 'rgba(8,6,6,0.62)'; ctx.fillRect(ox + x * TS, oy + y * TS, TS, TS); }
   }
   const sx = x => ox + x * TS, sy = y => oy + y * TS;
   if (!demo) flairTiles(m, Math.max(0, THEMES.indexOf(m.theme)), ox, oy, x0, x1, y0, y1);
   const seenAt = (x, y) => demo || m.seen[Math.floor(y) * m.w + Math.floor(x)];
   const lit = (x, y) => demo || visAt(x, y);
+  if (!demo) flairDressG(m, sx, sy, seenAt, lit);   // 3.7: rugs, webs, stains: under everything else
   const drawSpr = (img, x, y, sc, flip, lift) => {
     if (img.art) return drawSprX(img, x, y, sc, flip, lift, POSE0);
     const s0 = TS * (sc || 1), big = img.width === 18, s = big ? Math.round(s0 * 1.125) : s0, px = Math.round(sx(x) - s / 2), py = Math.round(sy(y) - s0 * 0.78 - (big ? s0 / 16 : 0) - (lift || 0) * TS);
@@ -230,8 +251,10 @@ function render() {
   const acts = [];
   for (const e of G.ens) if (!e.dead && (lit(e.x, e.y) || (e.aggro && dist(e.x, e.y, G.pl.x, G.pl.y) < 9 && los(G.pl.x, G.pl.y, e.x, e.y)))) acts.push(e);
   if (!demo) { acts.push(G.pl); for (const a of G.allies) if (!a.dead && lit(a.x, a.y)) acts.push(a); }
+  if (!demo && m.dressS && !S.pixel) { const px = VW / TS / 2 + 2, py = VH / TS / 2 + 3; for (const d of m.dressS) if (Math.abs(d.x - camX) < px && Math.abs(d.y - camY) < py && seenAt(d.x, d.y)) acts.push({ dress: d, x: d.x, y: d.y }); }
   acts.sort((a, b) => a.y - b.y);
   for (const a of acts) {
+    if (a.dress) { flairDressS(a.dress, drawSpr, shadow, lit); continue; }
     if (a === G.pl) { drawPlayer(a, drawSpr, shadow, sx, sy, drawSprX); continue; }
     if (a.kind) {
       const D = ALLY[a.kind];

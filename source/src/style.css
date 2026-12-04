@@ -479,3 +479,37 @@ li.care button { padding: 4px 12px; } li.care small { color: var(--dim); }
 /* 3.6: a system opening uses the tutorial card; toasts move below it */
 body.unlon #toasts { top: var(--tutb, 260px); }
 .pnote b + p + b { margin-top: 6px; }
+
+/* ---- 3.7 Place: the camp is a place. Only with the painting in (body.camped, never in pixel mode). ---- */
+body.camped #pbody[data-tab="camp"] { padding-top: 0; }
+.campscene ~ * { position: relative; }   /* what follows the picture sits over its faded foot */
+.campscene { position: relative; flex: none; align-self: center; margin-bottom: -44px; width: min(calc(100% + 32px), calc(60vh * 1.0588)); aspect-ratio: 720 / 680; background: #130e0c var(--camp) center top / cover no-repeat; }
+.campscene::before, .campscene::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; }
+.campscene::before { top: 0; height: 24%; background: linear-gradient(180deg, rgba(19, 14, 12, .92) 0, rgba(19, 14, 12, .55) 55%, rgba(19, 14, 12, 0) 100%); z-index: 1; }
+.campscene::after { bottom: -1px; height: 26%; background: linear-gradient(180deg, rgba(19, 14, 12, 0) 0, rgba(19, 14, 12, .75) 60%, #130e0c 100%); }
+.campscene h3 { position: absolute; top: 12px; left: 16px; right: 16px; margin: 0; z-index: 2; text-shadow: 0 2px 3px #000, 0 0 12px #000; }
+.campscene h3 small { color: #d8c8a8; }
+.spot { position: absolute; z-index: 3; min-width: 64px; min-height: 56px; display: block; padding: 0; background: none; border: 0; }
+.spot span { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 40%); display: flex; align-items: center; min-height: 44px; padding: 4px 12px 5px; font: 400 20px/1 var(--display); color: #f3c98a; text-shadow: 0 1px 2px #000; white-space: nowrap; border: 1px solid transparent; border-image: var(--ui-btn) 22 fill / 9px / 1px stretch; box-shadow: 0 3px 10px rgba(0, 0, 0, .55); }
+.spot:active span { filter: brightness(1.35); }
+.cfire { position: absolute; left: 51%; top: 43%; width: 46%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; background: radial-gradient(circle, rgba(255, 160, 70, .32) 0, rgba(255, 120, 40, .12) 34%, rgba(255, 120, 40, 0) 62%); mix-blend-mode: screen; animation: cfire 2.3s ease-in-out infinite alternate; }
+@keyframes cfire { 0% { opacity: .65; transform: translate(-50%, -50%) scale(.96); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } }
+.cemb { position: absolute; left: 51%; top: 40%; width: 0; height: 0; pointer-events: none; }
+.cemb b { position: absolute; left: 0; top: 0; width: 3px; height: 3px; border-radius: 50%; background: #ffc070; box-shadow: 0 0 5px 1px rgba(255, 130, 50, .8); opacity: 0; animation: cemb 3.2s linear infinite; }
+.cemb b:nth-child(2) { left: -14px; animation-delay: .5s; animation-duration: 2.7s; } .cemb b:nth-child(3) { left: 11px; animation-delay: 1.1s; }
+.cemb b:nth-child(4) { left: -5px; animation-delay: 1.7s; animation-duration: 3.6s; } .cemb b:nth-child(5) { left: 17px; animation-delay: 2.2s; animation-duration: 2.9s; } .cemb b:nth-child(6) { left: -20px; animation-delay: 2.8s; }
+@keyframes cemb { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(9px, -90px); } }
+body.art .slab.zcbg { position: relative; isolation: isolate; }
+body.art .slab.zcbg::before { content: ''; position: absolute; inset: 7px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(19, 14, 12, .6), rgba(19, 14, 12, .88)), var(--zc) center 35% / cover no-repeat; }
+/* zone arrival card: the painted vista as a band across the screen, the zone's name over its dark lower third */
+#zcard { position: fixed; inset: 0; --bw: min(100vw, 900px, 120vh); background: rgba(5, 3, 3, .78); opacity: 0; transition: opacity .28s ease-out; touch-action: none; }
+#zcard.show { opacity: 1; }
+#zcard .band { position: absolute; left: 50%; top: 38%; width: var(--bw); aspect-ratio: 3 / 2; transform: translate(-50%, -50%); overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 80%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 80%, transparent 100%); }
+#zcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 40%; }
+#zcard.show img { animation: zcz 2.8s ease-out forwards; }
+@keyframes zcz { from { transform: scale(1); } to { transform: scale(1.04); } }
+#zcard b, #zcard i { position: absolute; left: 12px; right: 12px; text-align: center; }
+#zcard b { top: calc(38% + var(--bw) * .07); font: 400 44px/1 var(--display); color: #f3d28a; text-shadow: 0 2px 0 #000, 0 0 16px #000, 0 0 30px rgba(226, 98, 43, .45); text-wrap: balance; }
+#zcard i { top: calc(38% + var(--bw) * .07 + 50px); font-style: normal; font-size: 17px; color: var(--bone); text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+#zcard.show b, #zcard.show i { animation: tutpop .5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cfire, .cemb b, #zcard.show img, #zcard.show b, #zcard.show i { animation: none; } .cemb { display: none; } }

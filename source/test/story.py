@@ -4,6 +4,8 @@ from playwright.sync_api import sync_playwright
 BOT = open('test/run.py').read().split("BOT = r'''")[1].split("'''")[0]
 H = r'''
 window.__errs = [];
+// 3.7: zone cards hold the world for 2.4 s of game time; the harness lays floors out for tests and the bot, so it uses the plain banner (test/place.py puts the card back)
+window.__zoneCard = window.__zoneCard || zoneCard; zoneCard = function(zi, a, b){ banner(a, b); };
 // a hero strong enough to test a floor's rule rather than its balance
 window.__hero = function(f, origin){
   if(!P || P.origin!==(origin||'warrior')) newCharacter(origin||'warrior');

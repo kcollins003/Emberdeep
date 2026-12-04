@@ -1,5 +1,5 @@
 // Emberdeep offline support. The page is fetched fresh when online and served from cache when not.
-const CACHE = 'emberdeep-3.6.0-b823dc66', SHELL = ["./", "index.html", "manifest.webmanifest", "fonts/pirata-one.woff2", "fonts/pt-sans-400.woff2", "fonts/pt-sans-700.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
+const CACHE = 'emberdeep-3.7.0-b60480cf', SHELL = ["./", "index.html", "manifest.webmanifest", "scene/camp.dcf7f5d6.webp", "fonts/pirata-one.woff2", "fonts/pt-sans-400.woff2", "fonts/pt-sans-700.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('emberdeep-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

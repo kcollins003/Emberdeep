@@ -1,0 +1,32 @@
+{
+ "camp": {
+  "src": "scene/camp.dcf7f5d6.webp",
+  "w": 720,
+  "h": 680
+ },
+ "zone0": {
+  "src": "scene/zone0.8fdab709.webp",
+  "w": 800,
+  "h": 533
+ },
+ "zone1": {
+  "src": "scene/zone1.4f6d306d.webp",
+  "w": 800,
+  "h": 533
+ },
+ "zone2": {
+  "src": "scene/zone2.99213027.webp",
+  "w": 800,
+  "h": 533
+ },
+ "zone3": {
+  "src": "scene/zone3.a0dcbf4f.webp",
+  "w": 800,
+  "h": 533
+ },
+ "zone4": {
+  "src": "scene/zone4.9ef68054.webp",
+  "w": 800,
+  "h": 533
+ }
+}
