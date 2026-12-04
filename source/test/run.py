@@ -50,10 +50,10 @@ window.__manage = function(){
   const main = ORIGINS[P.origin].attr; const mk = P.origin==='warrior'?'str':P.origin==='rogue'?'dex':P.origin==='conjurer'?'vit':'int';
   while(P.pts>0){ P.attr[P.pts%3===0?'vit':mk]++; P.pts--; }
   const ids=Object.keys(SKILLS).filter(k=>SKILLS[k].school===SKILLS[ORIGINS[P.origin].skill].school);
-  let g=0; while(P.sp>0 && g++<50){ const id=ids[Math.floor(Math.random()*ids.length)]; if(rank(id)<5){ P.sp--; P.skills[id]=rank(id)+1; if(SKILLS[id].active&&!P.bar.includes(id)){const i=P.bar.indexOf(null); if(i>=0)P.bar[i]=id;} } }
+  let g=0; while(P.sp>0 && (typeof opened!=='function' || opened('points')) && g++<50){ /* 3.6: skill points open on floor 3 */ const id=ids[Math.floor(Math.random()*ids.length)]; if((P.skills[id]||0)<5){ P.sp--; P.skills[id]=(P.skills[id]||0)+1; if(SKILLS[id].active&&!P.bar.includes(id)){const i=P.bar.indexOf(null); if(i>=0)P.bar[i]=id;} } }
   for(const it of P.inv.slice()){ if(upgradeScore(it)>0.03){ const sl=slotFor(it), prev=P.equip[sl]; P.inv.splice(P.inv.indexOf(it),1); P.equip[sl]=it; if(prev)P.inv.push(prev); } }
   if(P.inv.length>30){ P.inv=P.inv.filter(it=>{ if(it.rar<3){ addMats(salvageYield(it)); return false;} return true; }); }
-  if(opts_temper && P.equip.weapon){ let n=0; while(P.equip.weapon.plus<10 && canPay(temperCost(P.equip.weapon)) && n++<10){ pay(temperCost(P.equip.weapon)); P.equip.weapon.plus++; } }
+  if(opts_temper && P.equip.weapon && (typeof opened!=='function' || opened('forge'))){ /* the forge opens on floor 8 */ let n=0; while(P.equip.weapon.plus<10 && canPay(temperCost(P.equip.weapon)) && n++<10){ pay(temperCost(P.equip.weapon)); P.equip.weapon.plus++; } }
   recalc(); hudDirty();
 };
 window.opts_temper = true;

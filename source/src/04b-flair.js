@@ -231,6 +231,8 @@ function flairDrop(it, x, y) {
   fxPush({ k: 'pillar', x, y, col: RAR[it.rar].col, dur: 0.7, w: 0.45 }); fxPush({ k: 'shock', x, y, r: 1.6, col: RAR[it.rar].col, dur: 0.5 }); burst('star', x, y, 10, [RAR[it.rar].col, '#ffffff'], 3);
   if (juicy()) { FL.slowT = Math.max(FL.slowT, 0.4); screenFlash(RAR[it.rar].col, 0.18); }
 }
+// an Ember-touched piece lands with a lick of flame
+function flairEmber(x, y) { if (!G.pl || G.mode !== 'dungeon') return; fxPush({ k: 'pillar', x, y, col: '#ff8b2b', dur: 0.6, w: 0.3 }); burst('ember', x, y, 12, ['#ff7a2f', '#ffd23a'], 3, { up: 1.2, life: 1.3 }); light(x, y, 2.4, '#ff8b2b', 0.6); }
 function flairSlow(dt) { if (FL.slowT > 0) { FL.slowT -= dt; return 0.3; } return 1; }
 
 /* ---- per-frame upkeep: called with real time while the dungeon runs ---- */
@@ -270,7 +272,7 @@ function flairUpdate(dt) {
     else if (p.big || p.own === 'e') fp('mote', p.x, p.y, { z: 0.25, vz: 0.1, col: p.col, dur: 0.25, s: 0.8 });
   }
   // loot that vanished next to the hero was picked up: it streaks home
-  if (FL.it.length) { const now = new Set(G.items); for (const g of FL.it) if (!now.has(g) && dist(g.x, g.y, pl.x, pl.y) < 2.2) { const col = g.k === 'gold' ? '#f4d24a' : g.k === 'gem' ? GEMS[g.gem.k].col : RAR[g.item.rar].col; for (let i = 0; i < (g.k === 'gold' ? 2 : 4); i++) fp('zip', g.x + rnd(-0.2, 0.2), g.y + rnd(-0.2, 0.2), { col, dur: rnd(0.2, 0.34), s: g.k === 'gold' ? 0.8 : 1.2 }); } }
+  if (FL.it.length) { const now = new Set(G.items); for (const g of FL.it) if (!now.has(g) && dist(g.x, g.y, pl.x, pl.y) < 2.2) { const col = g.k === 'gold' ? '#f4d24a' : g.k === 'gem' ? GEMS[g.gem.k].col : g.k === 'scrap' ? '#b9b3a5' : RAR[g.item.rar].col; for (let i = 0; i < (g.k === 'gold' ? 2 : 4); i++) fp('zip', g.x + rnd(-0.2, 0.2), g.y + rnd(-0.2, 0.2), { col, dur: rnd(0.2, 0.34), s: g.k === 'gold' ? 0.8 : 1.2 }); } }
   FL.it = G.items.slice();
   // props: chests burst open, shrines answer, barrels fly apart
   for (const b of FL.bar) if (b.gone) { burst('shard', b.x, b.y, 9, b.k === 'tnt' ? ['#a8261d', '#ffd23a', '#3a2a20'] : ['#8a5a30', '#5a3a20', '#3a2a20'], 4.5, { up: 1.2, life: 1.6 }); burst('smoke', b.x, b.y, 2, '#3a2f28', 1.5); }
@@ -426,6 +428,11 @@ function flairLoot(g, sx, sy) {
   if (g.k !== 'item' || g.item.rar < 1) return;
   const X = sx(g.x), Y = sy(g.y), rar = g.item.rar, col = RAR[rar].col, t = G.time, grow = Math.min(1, g.t / 0.35), pulse = 0.85 + Math.sin(t * 3 + g.x * 5) * 0.15;
   ctx.globalCompositeOperation = 'lighter';
+  if (isEmber(g.item)) for (let i = 0; i < 3; i++) { // the flame mark: three tongues of fire licking up from the piece
+    const ph = t * 5 + i * 2.1 + g.x, h = TS * (0.42 + 0.14 * Math.sin(ph)) * grow, w = TS * 0.11, fx0 = X + (i - 1) * TS * 0.16, fy = Y - TS * 0.05;
+    const fg = ctx.createLinearGradient(0, fy - h, 0, fy); fg.addColorStop(0, 'rgba(255,210,58,0)'); fg.addColorStop(0.5, 'rgba(255,139,43,0.75)'); fg.addColorStop(1, 'rgba(255,90,30,0.2)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(fx0 - w, fy); ctx.quadraticCurveTo(fx0 - w * 1.2, fy - h * 0.5, fx0 + Math.sin(ph * 1.3) * w * 0.6, fy - h); ctx.quadraticCurveTo(fx0 + w * 1.2, fy - h * 0.5, fx0 + w, fy); ctx.closePath(); ctx.fill();
+  }
   { // glow pooled on the floor
     const rw = TS * (0.5 + rar * 0.16) * grow, gg = ctx.createRadialGradient(0, 0, 0, 0, 0, rw); gg.addColorStop(0, hexA(col, (0.2 + rar * 0.09) * pulse)); gg.addColorStop(1, hexA(col, 0));
     ctx.save(); ctx.translate(X, Y + TS * 0.1); ctx.scale(1, 0.45); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, rw, 0, 6.283); ctx.fill(); ctx.restore();

@@ -7,13 +7,13 @@ with sync_playwright() as p:
     page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
     # phase-3 save migration (no daily, old settings)
     page.evaluate("newCharacter('warrior'); delete P.daily; P.v=3; localStorage.setItem(SAVE_KEY, JSON.stringify({t:Date.now(),P,S:{auto:true,salv:-1,sfx:true,nums:true}}));")
-    page.reload(); page.wait_for_timeout(400); page.evaluate(BOT)
+    page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); page.wait_for_timeout(100); page.evaluate(BOT)
     print('migrated', page.evaluate("JSON.stringify([P.daily, S.music, S.juice])"))
     page.tap('[data-act="cont"]'); page.wait_for_timeout(300)
     # music scheduling
     page.wait_for_timeout(900)
     print('music', page.evaluate("JSON.stringify({ctx:actx&&actx.state, gain:!!music.gain, steps:music.step})"))
-    page.evaluate("P.level=20; P.attr.vit+=60; P.attr.str+=70; P.maxFloor=12; for(const k of ['cleave','leap','warcry','whirl'])P.skills[k]=4; P.bar=['cleave','leap','warcry','whirl']; for(const sl of ['weapon','offhand','helm','chest','gloves','boots']){ const b={weapon:'sword',offhand:'shield'}[sl]||sl; P.equip[sl]=makeItem(13,{base:b,rar:2}); } P.equip.weapon=makeItem(13,{base:'sword',rar:3}); recalc(); UI.tab='camp'; renderPanel(); document.getElementById('pbody').scrollTop=330;")
+    page.evaluate("P.level=26; P.attr.vit+=120; P.attr.str+=140; P.maxFloor=20; unlockCheck(true); for(const k of ['cleave','leap','warcry','whirl'])P.skills[k]=4; P.bar=['cleave','leap','warcry','whirl']; for(const sl of ['weapon','offhand','helm','chest','gloves','boots']){ const b={weapon:'sword',offhand:'shield'}[sl]||sl; P.equip[sl]=makeItem(21,{base:b,rar:2}); } P.equip.weapon=makeItem(21,{base:'sword',rar:3}); recalc(); UI.tab='camp'; renderPanel(); document.getElementById('pbody').scrollTop=330;")
     page.wait_for_timeout(150); page.screenshot(path='test/50-daily-camp.png')
     info=page.evaluate("JSON.stringify(dailyInfo())"); print('daily info', info)
     # same seed -> same layout

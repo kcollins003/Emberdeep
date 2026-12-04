@@ -13,6 +13,6 @@ git add -A
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$1
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01YVQxfk66ZGK4Zybrmg6y3C"
+Claude-Session: https://claude.ai/code/session_01YVQxfk26xKQeYsPKWfdwkp"
 git -c push.negotiate=true push origin main 2>&1 | tail -1
 git -c push.negotiate=true push origin main:gh-pages 2>&1 | tail -1

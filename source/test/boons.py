@@ -12,7 +12,7 @@ with sync_playwright() as p:
     page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(700)
     page.evaluate(BOT); page.evaluate(H); ev = page.evaluate
     page.click('[data-k="warrior"]'); page.wait_for_timeout(300)
-    ev("__hero(9,'warrior'); if(G.mode!=='camp') enterCamp(); UI.floor=9; openPanel('camp')"); page.wait_for_timeout(200)
+    ev("__hero(9,'warrior'); P.maxFloor=20; unlockCheck(true); if(G.mode!=='camp') enterCamp(); UI.floor=9; openPanel('camp')"); page.wait_for_timeout(200)
     page.tap('[data-act="descend"]'); page.wait_for_timeout(400); page.screenshot(path='shots/boon-1.png')
     print('modal', ev("UI.modal&&UI.modal.kind"), 'opts', ev("JSON.stringify(UI.boon.opts)"), 'mode', ev("G.mode"))
     hp0 = ev("computeStats().maxHp"); d0 = ev("computeStats().dps")

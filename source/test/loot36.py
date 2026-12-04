@@ -90,17 +90,17 @@ with sync_playwright() as p:
     page.screenshot(path='shots/l36-3-bag.png')
 
     # forge: single-line reroll, no reforge
-    r = json.loads(ev("""(()=>{ const it=makeItem(12,{base:'chest',rar:2,smart:true}); P.inv.push(it); openSheet(it.id); const before=JSON.stringify(it.aff), l1=JSON.stringify(it.aff[1]); const btn=!!document.querySelector('#card [data-act="reforge"]'), n=document.querySelectorAll('#card [data-act="ench"]').length, txt=$('card').textContent;
+    r = json.loads(ev("""(()=>{ const it=makeItem(12,{base:'chest',rar:2,smart:true}); P.inv.push(it); openSheet(it.id); UI.det=true; renderSheet(); const before=JSON.stringify(it.aff), l1=JSON.stringify(it.aff[1]); const btn=!!document.querySelector('#card [data-act="reforge"]'), n=document.querySelectorAll('#card [data-act="ench"]').length, txt=$('card').textContent;
       ACT.ench({i:0}); renderSheet(); const fam=it.aff.map(a=>AFFIXES[a.a].fam); const r={btn, act:typeof ACT.reforge, n, lines:it.aff.length, changed:JSON.stringify(it.aff)!==before, otherSame:JSON.stringify(it.aff[1])===l1, uniq:new Set(fam).size===fam.length, bound:it.ench===0, n2:document.querySelectorAll('#card [data-act="ench"]').length, word:/Reroll one stat line/.test(txt), noReforge:!/Reforge/i.test(txt)}; closeSheet(); P.inv.pop(); return JSON.stringify(r); })()"""))
     check('forge: no Reforge button or action', r['btn'] is False and r['act'] == 'undefined' and r['noReforge'])
     check('forge: "Reroll one stat line" rerolls one line only', r['word'] and r['n'] == 2 and r['changed'] and r['otherSame'] and r['uniq'] and r['bound'] and r['n2'] == 1, r)
 
     # gambling: dust, a chosen slot, few legendaries, no pity reset
-    ev("UI.tab='trade'; renderPanel()"); page.wait_for_timeout(150); page.screenshot(path='shots/l36-4-trade.png')
+    ev("window.__mf=P.maxFloor; P.maxFloor=17; UI.tab='trade'; renderPanel()"); page.wait_for_timeout(150); page.screenshot(path='shots/l36-4-trade.png')   # the gambler opens on floor 17 (3.6 pacing)
     r = json.loads(ev("""(()=>{ const g0=P.gold, d0=P.mats.dust; P.legDry=3; const btn=document.querySelector('[data-act="gamble"][data-k="boots"]'), cost=gambleCost('boots'); ACT.gamble({k:'boots'}); const it=P.inv[P.inv.length-1]; closeSheet();
       const by=[0,0,0,0,0], slots={}; let wrong=0; for(const k of GAMBLE) for(let i=0;i<400;i++){ const x=gambleRoll(k[0]); by[x.rar]++; if(BASES[x.base].slot!==k[0]) wrong++; }
       return JSON.stringify({btns:document.querySelectorAll('[data-act="gamble"]').length, label:btn.textContent, cost, gold:P.gold===g0, dust:d0-P.mats.dust, base:it.base, by, wrong, legDry:P.legDry}); })()"""))
-    print('  gambler, 3200 rolls C/M/R/L/S', r['by'])
+    ev("P.maxFloor=__mf"); print('  gambler, 3200 rolls C/M/R/L/S', r['by'])
     check('gambling: costs Arcane Dust, not gold', 'dust' in r['cost'] and 'gold' not in r['cost'] and r['gold'] and r['dust'] == r['cost']['dust'] and 'Arcane Dust' in r['label'])
     check('gambling: the player picks the slot (8 slots)', r['btns'] == 8 and r['base'] == 'boots' and r['wrong'] == 0)
     check('gambling: legendaries 1% at most, no sets, mostly magic and rare', r['by'][3] / 3200 <= 0.016 and r['by'][4] == 0 and r['by'][0] == 0 and r['by'][1] > r['by'][2] > 0, round(r['by'][3] / 32, 2))
@@ -244,6 +244,106 @@ with sync_playwright() as p:
     check('legendaries: about one per 3 to 5 floors after', 2.8 <= lA[0] <= 5.3, round(lA[0], 2))
     check('legendaries: pity fires in play and no run goes past 5 dry floors', pit >= 1 and dry <= 5, (pit, dry))
     ev("Math.random=mulberry32(1)")
+    page.close()
+
+    # ---------- 5. Part C: what opens when ----------
+    page = ctx_page(INIT); page.goto(NEW); page.wait_for_timeout(500); page.tap('[data-k="sorcerer"]'); page.wait_for_timeout(200); ev = page.evaluate
+    KEYS = ['skill2','card','points','asMagic','runes','forge','trade','codex','schools','sock','shop','talents','sets','cx2','ember','gamble','rifts','boons','daily','cx3']
+    r = json.loads(ev("""(()=>{ Math.random=mulberry32(7); const out={}; const tabs=()=>{ const m=G.mode; G.mode='camp'; const t=tabsFor().map(x=>x[0]); G.mode=m; return t; };
+      for(const f of [1,2,3,5,6,8,10,11,15,25]){ startFloor(f); const o=UNLOCKS.filter(u=>!u[4]&&opened(u[0])).map(u=>u[0]); out[f]={open:o, tabs:tabs(), q:P.unq.slice(), cx:CODEX_SLOTS.filter((c,i)=>cxOpen(i)).length}; P.unq=[]; }
+      return JSON.stringify(out); })()"""))
+    exp = {1: [], 2: ['skill2','card'], 3: ['points'], 5: ['asMagic'], 6: ['runes'], 8: ['forge','trade'], 10: ['codex','schools'], 11: ['sock'], 15: ['shop','talents','sets','cx2'], 25: ['ember','gamble','rifts','boons','daily','cx3']}
+    have = []
+    for f in [1, 2, 3, 5, 6, 8, 10, 11, 15, 25]:
+        have += exp[f]; row = r[str(f)]
+        print('  floor %2d open: %s · camp tabs %s · codex slots %d' % (f, ', '.join(row['open']) or 'nothing yet', ' '.join(row['tabs']), row['cx']))
+        check(f'unlock: floor {f} opens exactly the table', sorted(row['open']) == sorted(have), sorted(set(row['open']) ^ set(have)))
+    check('unlock: Forge, Trade, Gems tabs appear at 8, 8, 11', 'forge' not in r['6']['tabs'] and 'trade' not in r['6']['tabs'] and 'forge' in r['8']['tabs'] and 'trade' in r['8']['tabs'] and 'gems' not in r['10']['tabs'] and 'gems' in r['11']['tabs'])
+    check('unlock: Codex slots 0/1/2/3 at floors 5/10/15/25', r['5']['cx'] == 0 and r['10']['cx'] == 1 and r['15']['cx'] == 2 and r['25']['cx'] == 3)
+    check('unlock: a step of one floor queues its cards; a jump of several floors stays quiet', r['2']['q'] == ['skill2', 'card'] and r['8']['q'] == ['forge', 'trade'] and r['15']['q'] == ['sets', 'cx2'] and 'gamble' not in r['25']['q'], (r['2']['q'], r['15']['q'], r['25']['q']))
+
+    # the card: one sentence on the tutorial parchment, once
+    ev("newCharacter('rogue'); P.tut=1; P.story.intro=1; G.run={k:0,g:0,f:0,l:0}; closeSheet(); $('panel').hidden=true; $('hud').hidden=false; startFloor(1); for(let i=0;i<30;i++) update(1/30)")
+    check('unlock: floor 1 shows no card and the hero has one skill', ev("$('tut').hidden && P.unq.length===0 && Object.keys(P.skills).length===1 && P.bar.filter(Boolean).length===1"))
+    ev("startFloor(2); hideLore(true); for(let i=0;i<60;i++) update(1/30)"); page.wait_for_timeout(250); page.screenshot(path='shots/c36-unlock-card.png')
+    r = json.loads(ev("JSON.stringify({vis:!$('tut').hidden, cls:$('tut').className, txt:$('tut').textContent, k:UI.unl&&UI.unl.k, bar:P.bar, skills:P.skills})"))
+    check('unlock: floor 2 gives the second skill, on the bar', r['skills'] == {'dash': 1, 'knives': 1} and r['bar'][:2] == ['dash', 'knives'], r['bar'])
+    check('unlock: its one sentence shows on the parchment card', r['vis'] and 'unl' in r['cls'] and 'A second skill' in r['txt'] and r['txt'].count('.') <= 3, r['txt'])
+    page.tap('#tut [data-act="unlok"]'); ev("for(let i=0;i<60;i++) update(1/30)")
+    check('unlock: Got it moves on to the next card', ev("UI.unl && UI.unl.k==='card' && !P.unq.includes('skill2')"))
+    ev("for(let i=0;i<400;i++) update(1/30)")
+    check('unlock: a card goes by itself after a while', ev("!UI.unl && P.unq.length===0 && $('tut').hidden"))
+    ev("startFloor(2); startFloor(1); startFloor(2); enterCamp()")
+    check('unlock: each card shows once only', ev("P.unq.length===0 && !document.querySelector('#pbody .pnote')"))
+    ev("startFloor(3); enterCamp()"); page.wait_for_timeout(150); page.screenshot(path='shots/c36-unlock-camp.png')
+    check('unlock: a card not yet seen waits on the Camp tab', 'Skill points' in (page.inner_text('#pbody .pnote') if page.locator('#pbody .pnote').count() else ''))
+    page.tap('#pbody [data-act="unlokall"]'); page.wait_for_timeout(100); check('unlock: Got it clears the camp note', ev("P.unq.length===0") and page.locator('#pbody .pnote').count() == 0)
+
+    # banked: points and picks earned early are kept; gems wait for floor 11
+    r = json.loads(ev("""(()=>{ newCharacter('warrior'); P.tut=1; P.story.intro=1; P.level=10; P.sp=10; P.maxFloor=2; unlockCheck(); const a={sp:P.sp, learn:(ACT.learn({id:'whirl'}), P.sp), dot:!opened('points'), tal:talentsOpen(), rune:(ACT.rune({id:'cleave',i:'0'}), P.runes.cleave===undefined?'none':P.runes.cleave)};
+      P.maxFloor=3; unlockCheck(); ACT.learn({id:'whirl'}); a.sp3=P.sp; a.whirl=P.skills.whirl; ACT.learn({id:'dash'}); a.other=P.skills.dash||0;
+      P.maxFloor=6; unlockCheck(); ACT.rune({id:'cleave',i:'1'}); a.rune6=P.runes.cleave; a.rn=rn('cleave'); P.maxFloor=10; ACT.learn({id:'dash'}); a.other10=P.skills.dash||0;
+      a.tal12=(P.maxFloor=12, talentsOpen()); a.tal13=(P.maxFloor=13, talentsOpen());
+      G.items=[]; P.maxFloor=10; startFloor(10); G.items=[]; dropGem(G.pl.x,G.pl.y,10); a.gem10=G.items.map(g=>g.k); P.maxFloor=11; G.items=[]; dropGem(G.pl.x,G.pl.y,11); a.gem11=G.items.map(g=>g.k); return JSON.stringify(a); })()"""))
+    check('banked: skill points earned before floor 3 are kept, and cannot be spent yet', r['sp'] == 10 and r['learn'] == 10 and r['dot'])
+    check('banked: from floor 3 they spend, own school only until floor 10', r['sp3'] == 9 and r['whirl'] == 1 and r['other'] == 0 and r['other10'] == 1)
+    check('runes: closed before floor 6, then any learned skill (rank 1) takes one', r['rune'] == 'none' and r['rune6'] == 1 and r['rn'] == 'wave', r)
+    check('talents: picks earned at level 10 wait for floor 13', r['tal'] == 0 and r['tal12'] == 0 and r['tal13'] == 2)
+    check('gems: none drop before floor 11 (gold instead), then they do', r['gem10'] == ['gold'] and r['gem11'] == ['gem'], (r['gem10'], r['gem11']))
+
+    # floor 1 drops Magic at most; floor 2 always a Rare
+    r = json.loads(ev("""(()=>{ const by1=[0,0,0,0,0]; let rare2=0, runs=0;
+      for(let s=1;s<=8;s++){ Math.random=mulberry32(900+s); newCharacter('warrior'); P.tut=1; P.story.intro=1; G.run={k:0,g:0,f:0,l:0}; S.filt=0;
+        for(const f of [1,2]){ startFloor(f); G.pl.hp=1e9; for(const e of G.ens.slice()) if(!e.minion) killEnemy(e,{}); for(const p of G.props) if(p.k==='chest'){ G.pl.x=p.x; G.pl.y=p.y; updateProps(); }
+          if(f===1) G.loot.by.forEach((n,i)=>by1[i]+=n); else { runs++; if(G.loot.rare) rare2++; } } }
+      return JSON.stringify({by1, rare2, runs}); })()"""))
+    check('drops: floor 1 gives Magic pieces at best', r['by1'][2] + r['by1'][3] + r['by1'][4] == 0 and r['by1'][1] > 0, r['by1'])
+    check('drops: floor 2 always gives a Rare', r['rare2'] == r['runs'], (r['rare2'], r['runs']))
+
+    # the floor 5 boss: a Legendary whose power changes a skill the hero has
+    r = json.loads(ev("""(()=>{ const out=[];
+      for(const o of ['warrior','rogue','sorcerer','conjurer']) for(let s=1;s<=3;s++){ Math.random=mulberry32(50+s); newCharacter(o); P.tut=1; P.story.intro=1; G.run={k:0,g:0,f:0,l:0}; S.filt=0; P.maxFloor=4; unlockCheck(true); P.unl={}; unlockCheck(); P.unq=[]; P.level=7;
+        startFloor(5); G.pl.hp=1e9; const b=G.ens.find(e=>e.boss); G.items=[]; killEnemy(b,{}); const L=G.items.filter(g=>g.k==='item'&&g.item.rar===3).map(g=>LEGEND_BY_POWER[g.item.power]);
+        out.push({o, sk:Object.keys(P.skills), leg:L.map(l=>l.name+':'+l.sk), ok:L.length>=1 && L.every(l=>l.sk && P.skills[l.sk]>0)}); }
+      return JSON.stringify(out); })()"""))
+    for x in r[::3]: print('  floor 5 boss,', x['o'], 'with', x['sk'], '->', x['leg'])
+    check('drops: the floor 5 boss gives a Legendary that changes a skill the hero has (4 origins, 3 runs each)', all(x['ok'] for x in r), [x for x in r if not x['ok']])
+
+    # free respec at camp
+    r = json.loads(ev("""(()=>{ newCharacter('sorcerer'); P.tut=1; P.story.intro=1; P.level=12; P.maxFloor=12; P.sp=11; unlockCheck(true); P.gold=777; ACT.learn({id:'chain'}); ACT.learn({id:'chain'}); ACT.learn({id:'meteor'}); P.runes={fireball:1};
+      P.codex={split:1}; P.relics=[null,null,null]; enterCamp(); UI.cx='W'; ACT.cxset({p:'split'}); const bound=P.relics[0]; ACT.cxset({p:''}); const unb=P.relics[0];
+      UI.prevConfirm=null; ACT.respec(); UI.prevConfirm='respec'; ACT.respec(); return JSON.stringify({gold:P.gold, sp:P.sp, skills:P.skills, runes:P.runes, bound, unb, txt:(UI.tab='hero', renderPanel(), document.querySelector('[data-act="respec"]').textContent)}); })()"""))
+    check('respec: free at camp, every skill point back, runes cleared, second skill kept', r['gold'] == 777 and r['sp'] == 12 and r['skills'] == {'fireball': 1, 'nova': 1} and r['runes'] == {} and 'free' in r['txt'], r)
+    check('respec: Codex binding and unbinding cost nothing', r['bound'] == 'split' and r['unb'] is None and r['gold'] == 777)
+
+    # the tidy card: the main card holds only the essentials; the rest is under Details
+    ev("""(()=>{ Math.random=mulberry32(3); newCharacter('warrior'); P.tut=1; P.story.intro=1; P.level=20; P.maxFloor=20; unlockCheck(true); P.gold=9e5; P.mats={scrap:99,dust:99,crystal:99,ember:9}; const it=makeItem(18,{base:'axe',rar:2}); it.sock=[null]; P.inv.push(it); window.__it=it.id; P.gems={ruby1:1}; enterCamp(); UI.tab='bag'; renderPanel(); openSheet(it.id); })()""")
+    page.wait_for_timeout(300); page.screenshot(path='shots/c36-card-main.png')
+    main = json.loads(ev("""JSON.stringify([...document.querySelectorAll('#card [data-act]')].filter(e=>!e.closest('.det')).map(e=>e.dataset.act))"""))
+    check('card: main card is Equip, Salvage, Sell, Details, Close', main == ['equip', 'salvage', 'sell', 'details', 'closeSheet'], main)
+    check('card: main card has no Reroll, Forge, Lock, stash or ranges', not page.locator('#card h5').count() and 'item level' not in page.inner_text('#card') and 'Reroll' not in page.inner_text('#card'))
+    page.tap('#card [data-act="details"]'); page.wait_for_timeout(200); ev("$('card').scrollTop=9999"); page.wait_for_timeout(100); page.screenshot(path='shots/c36-card-details.png')
+    det = json.loads(ev("""JSON.stringify([...document.querySelectorAll('#card .det [data-act]')].map(e=>e.dataset.act))"""))
+    check('card: Details holds Reroll, Lock, Move to stash, Socket a gem and the Forge', all(k in det for k in ['ench', 'lock', 'stash', 'gempick', 'temper']) and 'item level' in page.inner_text('#card .det'), det)
+    ev("""(()=>{ newCharacter('warrior'); P.tut=1; P.story.intro=1; unlockCheck(true); const it=makeItem(1,{base:'sword',rar:1}); P.inv.push(it); enterCamp(); UI.tab='bag'; renderPanel(); openSheet(it.id); })()""")
+    page.wait_for_timeout(250); page.screenshot(path='shots/c36-card-floor1.png')
+    f1 = json.loads(ev("""JSON.stringify({acts:[...document.querySelectorAll('#card [data-act]')].map(e=>e.dataset.act), dl:!!document.querySelector('#card .dl'), lines:!!document.querySelector('#card .lines'), chip:!!document.querySelector('#card .chip')})"""))
+    check('card: on floor 1 only the verdict (no numbers, no lines, no Details, no Sell)', f1['chip'] and not f1['dl'] and not f1['lines'] and f1['acts'] == ['equip', 'salvage', 'closeSheet'], f1)
+    page.close()
+
+    # an old save from 3.5.0 at floor 20: everything up to there is open, with no pile of cards
+    page = ctx_page(INIT); page.goto(OLD); page.wait_for_timeout(500); page.tap('[data-k="rogue"]'); page.wait_for_timeout(200)
+    sv = json.loads(page.evaluate("""(()=>{ P.level=22; P.maxFloor=20; P.skills.knives=3; P.sp=4; recalc(); saveLocal(); return JSON.stringify({save:localStorage.getItem('emberdeep.save.v1'), set:localStorage.getItem('emberdeep.settings')}); })()"""))
+    page.close()
+    page = ctx_page(INIT + ";try{if(!localStorage.getItem('emberdeep.save.v1')){localStorage.setItem('emberdeep.save.v1'," + json.dumps(sv['save']) + ");localStorage.setItem('emberdeep.settings'," + json.dumps(sv['set']) + ");}}catch(e){}")
+    page.goto(NEW); page.wait_for_timeout(600); ev = page.evaluate; page.tap('[data-act="cont"]'); page.wait_for_timeout(300)
+    if page.locator('[data-act="note36"]').count(): page.tap('[data-act="note36"]'); page.wait_for_timeout(100)
+    page.screenshot(path='shots/c36-oldsave-camp.png')
+    r = json.loads(ev("""(()=>{ const a={unq:P.unq.slice(), notes:document.querySelectorAll('#pbody .pnote').length, open:UNLOCKS.filter(u=>!u[4]&&opened(u[0])).length, seen:Object.keys(P.unl).length, tabs:tabsFor().map(t=>t[0]), skills:P.skills};
+      ACT.descend({}); for(let i=0;i<200;i++) update(1/30); a.card=!$('tut').hidden; a.unq2=P.unq.slice(); return JSON.stringify(a); })()"""))
+    check('old save at floor 20: everything up to floor 20 open, no cards waiting, none shown', r['unq'] == [] and r['notes'] == 0 and r['open'] == 19 and r['seen'] == 19 and not r['card'] and r['unq2'] == [] and 'forge' in r['tabs'] and 'gems' in r['tabs'], r)
+    check('old save at floor 20: no free skill added, skills as they were', r['skills'].get('knives') == 3 and len(r['skills']) == 2, r['skills'])
+    page.close()
     print('ERRORS', errs)
     print('FAILED', fails)
     b.close()

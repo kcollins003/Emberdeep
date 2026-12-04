@@ -425,7 +425,7 @@ function finChoose(id) {
 function sweepLoot() {
   let n = 0;
   for (const g of G.items) {
-    if (g.k === 'gold') P.gold += g.amt; else if (g.k === 'gem') addGem(g.gem.k, g.gem.t);
+    if (g.k === 'gold') P.gold += g.amt; else if (g.k === 'gem') addGem(g.gem.k, g.gem.t); else if (g.k === 'scrap') addMats(g.mat);
     else if (P.inv.length < INV_MAX) { g.item.nw = 1; P.inv.push(g.item); n++; } else continue;
     g.gone = true;
   }

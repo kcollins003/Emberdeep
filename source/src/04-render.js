@@ -219,6 +219,7 @@ function render() {
     const bob = Math.sin(G.time * 4 + g.x * 3) * 0.05, pop = g.t < 0.3 ? Math.sin(g.t / 0.3 * 3.14) * 0.5 : 0;
     if (g.k === 'gold') { const Q = poseReset(); Q.sx = Math.cos(G.time * 5 + g.x * 9) * 0.85 || 0.05; drawSprX(pic('p_coin') || hd('coin'), g.x, g.y + 0.2, 0.5, false, pop + Math.abs(Math.sin(G.time * 3 + g.x * 5)) * 0.04, Q); }
     else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
+    else if (g.k === 'scrap') drawSpr(pic('i_scrap') || hd('gem', { g: '#8d877b' }), g.x, g.y + 0.2, 0.42, false, pop);
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
       { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic(itemKey(g.item)) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
@@ -309,7 +310,7 @@ function render() {
   storyOverlay();
   flairOverlay();
   // loot labels
-  for (const g of G.items) if (g.k === 'item' && lit(g.x, g.y)) { const mk = g.v === 'up' || g.v === 'swap'; if (g.item.rar >= 1 || mk) label(itemName(g.item), sx(g.x), sy(g.y) - TS * 0.75, RAR[g.item.rar].col, g.item.rar >= 3 ? 12 : 10); if (mk) label(g.v === 'up' ? '▲ upgrade' : '◆ swap?', sx(g.x), sy(g.y) - TS * 0.75 - DPR * 17, g.v === 'up' ? '#8fdc4a' : '#e0b23c', 10); }
+  for (const g of G.items) if (g.k === 'item' && lit(g.x, g.y)) { const mk = g.v === 'up' || g.v === 'diff', nm = g.item.rar >= 1 || mk, em = isEmber(g.item); if (nm) label(itemName(g.item), sx(g.x), sy(g.y) - TS * 0.75, RAR[g.item.rar].col, g.item.rar >= 3 ? 12 : 10); if (g.v && nm) label((g.v === 'up' ? '▲ ' : g.v === 'diff' ? '◆ ' : '▼ ') + VD_WORD[g.v], sx(g.x), sy(g.y) - TS * 0.75 - DPR * 17, VD_COL[g.v], 10); if (em) label('Ember-touched', sx(g.x), sy(g.y) - TS * 0.75 - DPR * (g.v && nm ? 34 : 17), '#ff8b2b', 10); }
   for (const p of G.props) if (!p.used && lit(p.x, p.y)) { if (p.k === 'shrine') label(SHRINES[p.kind].name, sx(p.x), sy(p.y) - TS * 1.1, SHRINES[p.kind].col, 10); else if (p.k === 'cursed') label('Cursed chest', sx(p.x), sy(p.y) - TS * 0.9, '#b46cff', 10); }
   storyLabels(sx, sy, lit);
   // numbers
@@ -405,14 +406,14 @@ function drawHud() {
   orb(90 * DPR, top + 38 * DPR, r, pl.mp / st.maxMp, '#4a7dff', '#1a2a7a', fmt(Math.floor(pl.mp)));
   ctx.textAlign = 'left'; ctx.font = `${Math.round((12 * DPR) * 1.12)}px ${FB}`;
   ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706';
-  const anyPts = P.pts || P.sp || P.pg.pts;
+  const anyPts = P.pts || (P.sp && opened('points')) || P.pg.pts;
   const t1 = 'Level ' + P.level + (P.pg.lvl ? ' · P' + P.pg.lvl : '') + (P.hc ? ' · HC' : '') + (anyPts ? ' +' : ''), t2 = G.rift ? (G.rift.daily ? 'Daily trial · ' : 'Rift ' + G.rift.L + ' · ') + G.map.theme.name : G.map.theme.name + ' · ' + G.floor + (G.dread ? ' · Dread ' + ROMAN[G.dread] : '');
   ctx.strokeText(t1, 122 * DPR, top + 28 * DPR); ctx.fillStyle = anyPts ? '#f4d24a' : '#e8dcc0'; ctx.fillText(t1, 122 * DPR, top + 28 * DPR);
   ctx.strokeText(t2, 122 * DPR, top + 44 * DPR); ctx.fillStyle = '#a89a80'; ctx.fillText(t2, 122 * DPR, top + 44 * DPR);
   // buffs
   let bx = 122 * DPR; const by = top + 52 * DPR;
   const chip = (txt, col) => { ctx.font = `${Math.round((10 * DPR) * 1.12)}px ${FB}`; const w = ctx.measureText(txt).width + 8 * DPR; ctx.fillStyle = 'rgba(10,7,6,0.75)'; ctx.fillRect(bx, by, w, 14 * DPR); ctx.fillStyle = col; ctx.fillRect(bx, by + 12 * DPR, w, 2 * DPR); ctx.fillText(txt, bx + 4 * DPR, by + 10 * DPR); bx += w + 4 * DPR; };
-  const BN = { pact: ['Pact', '#a878e8'], feast: ['Feast', '#a878e8'], backstab: ['Backstab', '#fff3b0'], rime: ['Rime', '#7fd4ff'], tempest: ['Tempest', '#ffe95c'], warcry: ['Cry', '#ff8b2b'], flurry: ['Flurry', '#8fdc4a'], wind: ['Wind', '#8fdc4a'], power: ['Fury', '#ff5a3a'], guard: ['Stone', '#b9b3a5'], fortune: ['Fortune', '#f4d24a'], haste: ['Gales', '#8fdc4a'], wisdom: ['Lore', '#6f9bff'] };
+  const BN = { ironskin: ['Iron Skin', '#c9d2dc'], emberpact: ['Ember Pact', '#ff7a2f'], storm: ['Storm', '#ffe95c'], round: ['Whirling', '#8fdc4a'], pact: ['Pact', '#a878e8'], feast: ['Feast', '#a878e8'], backstab: ['Backstab', '#fff3b0'], rime: ['Rime', '#7fd4ff'], tempest: ['Tempest', '#ffe95c'], warcry: ['Cry', '#ff8b2b'], flurry: ['Flurry', '#8fdc4a'], wind: ['Wind', '#8fdc4a'], power: ['Fury', '#ff5a3a'], guard: ['Stone', '#b9b3a5'], fortune: ['Fortune', '#f4d24a'], haste: ['Gales', '#8fdc4a'], wisdom: ['Lore', '#6f9bff'] };
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && BN[k]) chip(BN[k][0] + ' ' + Math.ceil(pl.buffs[k].t), BN[k][1]);
   if (pl.thirstT > 0) chip('Thirst x' + pl.thirstN, '#d8352f');
   if (G.allies.length) chip('Minions ' + G.allies.length, '#a878e8');

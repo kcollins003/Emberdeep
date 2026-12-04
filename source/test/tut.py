@@ -58,7 +58,11 @@ def main():
             if r['h']=='Drink' and r.get('wait'): page.tap('#bFlask'); page.wait_for_timeout(80)
             if r['h']=='Grow stronger' and r.get('wait'):
                 page.tap('#bMenu'); page.wait_for_timeout(150); page.screenshot(path='shots/t8-hero.png')
-                page.tap('[data-act="attr"] >> nth=0'); page.wait_for_timeout(80); page.tap('#closeP'); page.wait_for_timeout(100)
+                if page.evaluate("!!P.autoAttr"):
+                    page.tap('[data-act="tab"][data-t="skills"]'); page.wait_for_timeout(120); page.screenshot(path='shots/t8-skills.png')
+                    if page.locator('[data-act="learn"]:not([disabled])').count(): page.tap('[data-act="learn"]:not([disabled]) >> nth=0')   # skill points open on floor 3 (3.6), so usually none here
+                else: page.tap('[data-act="attr"] >> nth=0')
+                page.wait_for_timeout(80); page.tap('#closeP'); page.wait_for_timeout(100)
             if r.get('stairs'):
                 page.tap('#bDescend'); page.wait_for_timeout(300); break
         print('after', page.evaluate("JSON.stringify({mode:G.mode, tut:G.tut, ptut:P.tut, ls:localStorage.getItem('emberdeep.tut'), modal:UI.modal, gold:P.gold, gems:P.gems, lvl:P.level, deaths:P.deaths, feats:Object.keys(P.feats)})"))

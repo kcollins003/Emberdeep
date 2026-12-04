@@ -157,6 +157,22 @@ h3 small { font: 16px var(--body); color: var(--dim); margin-left: 8px; }
 #card li.inn { color: var(--bone); } #card li.gem { color: #c9f0d0; } #card li.empty { color: var(--dim); }
 #card li button { border: 1px solid var(--edge); padding: 3px 8px; font-size: 15px; color: var(--bone); background: var(--slab); white-space: nowrap; }
 #card .pow { color: #ff9a4a; margin: 0; }
+/* the verdict: one word in a chip, a short reason, then the two numbers that matter */
+#card .vrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#card .chip { flex: none; padding: 3px 12px; font: 400 21px/1.2 var(--display); letter-spacing: .5px; border: 1px solid; border-radius: 3px; }
+#card .chip.up { color: #10210a; background: var(--good); border-color: var(--good); }
+#card .chip.down { color: #2a0906; background: #e8584a; border-color: #e8584a; }
+#card .chip.diff { color: #241803; background: #e0b23c; border-color: #e0b23c; }
+#card .chip.worn { color: var(--bone); background: transparent; border-color: var(--edge); }
+#card .why { color: var(--dim); font-size: 16px; }
+#card .dl { display: flex; gap: 8px; }
+#card .dl span { flex: 1; text-align: center; padding: 5px 6px; font-size: 18px; background: rgba(255, 255, 255, .04); border: 1px solid #2c221b; }
+#card ul.lines li { font-size: 18px; }
+#card .embt { font-style: normal; color: #ff8b2b; font-size: 15px; white-space: nowrap; }
+#card .embt::before { content: ''; display: inline-block; width: 8px; height: 11px; margin: 0 4px 0 2px; vertical-align: -1px; background: #ff8b2b; clip-path: polygon(50% 0, 78% 34%, 100% 66%, 82% 100%, 18% 100%, 0 66%, 22% 40%, 34% 52%); }
+#card .dtl { color: var(--dim); }
+#card .det { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #2c221b; padding-top: 8px; }
+.row.gmb { flex-wrap: wrap; } .row.gmb .btn { flex: 1 1 22%; min-width: 0; padding-left: 4px; padding-right: 4px; }
 #card .cmp { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 16px; border-top: 1px solid #2c221b; border-bottom: 1px solid #2c221b; padding: 6px 0; }
 .upc { color: var(--good); } .dnc { color: var(--bad); } .eqc { color: var(--dim); }
 #card .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -226,9 +242,12 @@ body.lefty #pad > * { transform: scaleX(-1); }
 .cell .up small { font-size: 13px; }
 .cell .sw { position: absolute; right: 3px; top: -1px; font-size: 14px; line-height: 1.1; color: var(--gold); text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .cell.v-up { box-shadow: 0 0 0 2px var(--good), 0 0 12px rgba(143, 220, 74, .45); }
-.cell.v-swap { box-shadow: 0 0 0 1px var(--gold); }
-.cell.v-less img { opacity: .42; filter: saturate(.5); }
-.cell.v-less { border-style: dashed; }
+.cell.v-diff { box-shadow: 0 0 0 1px var(--gold); }
+.cell.v-down img { opacity: .5; filter: saturate(.6); }
+.cell .dn { position: absolute; right: 3px; top: -1px; font-size: 13px; line-height: 1.1; color: var(--bad); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+/* Ember-touched: a small flame in the corner of the cell */
+.cell .emb { position: absolute; right: 3px; bottom: 3px; width: 10px; height: 13px; background: radial-gradient(ellipse at 50% 80%, #ffe27a 0 25%, #ff8b2b 55%, #c2360f 100%); border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; clip-path: polygon(50% 0, 78% 34%, 100% 66%, 82% 100%, 18% 100%, 0 66%, 22% 40%, 34% 52%); filter: drop-shadow(0 0 3px #ff8b2b); }
+.cell .nw + .emb, .cell .emb + .nw { right: 14px; }
 .cell .lock { position: absolute; left: 0; top: 0; width: 0; height: 0; border-top: 13px solid var(--gold); border-right: 13px solid transparent; }
 .cell.lk .pl { left: 13px; }
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; flex: none; }
@@ -237,7 +256,7 @@ body.lefty #pad > * { transform: scaleX(-1); }
 .chips button.on { color: #1a0d06; background: var(--gold); border-color: var(--gold); }
 .chips button b { font-weight: 400; color: var(--good); } .chips button.on b { color: #1a0d06; }
 .bagsum { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 16px; margin: 0; color: var(--dim); }
-.bagsum .u { color: var(--good); } .bagsum .s { color: var(--gold); }
+.bagsum .u { color: var(--good); } .bagsum .s { color: var(--gold); } .bagsum .d { color: var(--bad); }
 .btn.up { background: #1c3312; border-color: var(--good); color: #d8ffb8; flex: none; padding: 9px 12px; }
 .btn.up small { color: #9fc48a; }
 .vd { margin: 0; padding: 6px 10px; font-size: 17px; border-left: 3px solid var(--dim); background: rgba(255, 255, 255, .04); color: var(--bone); }
@@ -450,3 +469,13 @@ li.offh { color: #d9cdb4; } li.offh.kept { color: #f3c98a; } li.offh.lost { colo
 li.care { display: flex; align-items: center; gap: 8px; margin-top: 4px; } li.care span { min-width: 64px; color: var(--bone); }
 li.care i { flex: 1; height: 8px; background: #1a1310; border: 1px solid #4a3523; border-radius: 4px; overflow: hidden; display: block; } li.care i b { display: block; height: 100%; background: linear-gradient(#f3c98a, #b9832f); }
 li.care button { padding: 4px 12px; } li.care small { color: var(--dim); }
+
+/* a one-time note at camp, in the tutorial card's parchment */
+.pnote { background: #e9dcc0; border: 2px solid #c9a04a; border-left-width: 6px; border-radius: 6px; padding: 9px 12px 10px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 3px; }
+.pnote small { color: #8a5a12; font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+.pnote b { font: 400 25px/1 var(--display); color: #2a1a0c; }
+.pnote p { margin: 0; color: #2e2217; font-size: 18px; line-height: 1.25; font-weight: 500; }
+.pnote button { align-self: flex-start; margin-top: 4px; padding: 6px 14px; font-size: 16px; color: #2a1a0c; background: #d9c08a; border: 1px solid #a8843a; border-radius: 4px; }
+/* 3.6: a system opening uses the tutorial card; toasts move below it */
+body.unlon #toasts { top: var(--tutb, 260px); }
+.pnote b + p + b { margin-top: 6px; }

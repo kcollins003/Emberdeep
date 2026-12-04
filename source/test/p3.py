@@ -7,7 +7,7 @@ with sync_playwright() as p:
     page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1')}catch(e){}"); page.goto('file:///home/claude/game/dist/index.html'); page.wait_for_timeout(500); page.evaluate(BOT)
     # v2 save migration
     page.evaluate("newCharacter('warrior'); delete P.pg; delete P.keys; delete P.shards; delete P.lgems; delete P.dread; delete P.dreadMax; delete P.riftMax; delete P.hc; P.v=2; localStorage.setItem(SAVE_KEY, JSON.stringify({t:Date.now(),P,S}));")
-    page.reload(); page.wait_for_timeout(400); page.evaluate(BOT)
+    page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); page.wait_for_timeout(100); page.evaluate(BOT)
     print('migrated', page.evaluate("JSON.stringify([P.v,P.pg,P.keys,P.shards,P.lgems,P.dread,P.dreadMax,P.riftMax])"))
     page.tap('[data-act="cont"]'); page.wait_for_timeout(200)
     # strong hero
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.locator('[data-act="lbuy"][data-id="hunt"]').tap(); page.wait_for_timeout(60); page.locator('[data-act="lbuy"][data-id="mountain"]').tap(); page.wait_for_timeout(60)
     page.locator('[data-act="lup"][data-id="mountain"]').tap(); page.wait_for_timeout(60)
     hp0=page.evaluate("G.st.maxHp")
-    cid=page.evaluate("P.equip.chest.id"); page.evaluate(f"openSheet({cid})"); page.wait_for_timeout(60)
+    cid=page.evaluate("P.equip.chest.id"); page.evaluate(f"openSheet({cid}); UI.det=true; renderSheet()"); page.wait_for_timeout(60)
     page.locator('#card [data-act="gempick"]').tap(); page.wait_for_timeout(60); page.locator('#card [data-act="pickgem"][data-l="mountain"]').tap(); page.wait_for_timeout(80)
     print('lgem socketed', page.evaluate("JSON.stringify({sock:P.equip.chest.sock, lg:P.lgems, pw:G.st.pw.lg_mountain})"), 'hp', hp0, '->', page.evaluate("G.st.maxHp"))
     page.screenshot(path='test/45-lgem-sheet.png')

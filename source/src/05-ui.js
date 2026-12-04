@@ -93,6 +93,7 @@ function sfx(n) {
       case 'coin': tone(1320, 0.05, 'square', 0.03); tone(1760, 0.08, 'square', 0.03, 0, 0.05); break;
       case 'gem': tone(1568, 0.1, 'sine', 0.06); tone(2093, 0.16, 'sine', 0.05, 0, 0.08); break;
       case 'pick': tone(520, 0.06, 'square', 0.04, 780); break;
+      case 'ember': noise(0.22, 0.07, 3200); [330, 495, 742].forEach((f, i) => tone(f, 0.16, 'sawtooth', 0.05, f * 1.5, i * 0.06)); break;
       case 'rare': [660, 880, 1100].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, 0, i * 0.07)); break;
       case 'legend': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, 0, i * 0.09)); break;
       case 'level': [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'square', 0.05, 0, i * 0.08)); break;
@@ -130,36 +131,53 @@ function cellHTML(it, o) {
   if (!it) return `<div class="cell"><span class="gh">${o.ghost || ''}</span></div>`;
   let x = '';
   if (it.plus) x += `<i class="pl">+${it.plus}</i>`;
-  const v = o.v, vk = v ? (v.k === 'less' && (it.lk || it.rar > 2) ? 'keep' : v.k) : '';
-  if (vk === 'up') x += `<span class="up">▲<small>${v.empty ? '' : Math.min(99, Math.max(1, Math.round(v.score * 100)))}</small></span>`;
-  else if (vk === 'swap') x += `<span class="sw">◆</span>`;
+  const v = o.v, vk = v ? v.k : '';
+  if (vk === 'up') x += `<span class="up">▲<small>${v.empty ? '' : Math.min(99, Math.max(1, Math.round((v.off + v.tough) * 100)))}</small></span>`;
+  else if (vk === 'diff') x += `<span class="sw">◆</span>`;
+  else if (vk === 'down') x += `<span class="dn">▼</span>`;
   else if (o.up) x += `<span class="up">▲</span>`;
   if (it.lk) x += `<span class="lock"></span>`;
+  if (isEmber(it)) x += `<span class="emb" title="Ember-touched"></span>`;
   if (it.nw) x += `<span class="nw"></span>`;
   if (it.sock.length) x += `<span class="sk2">${it.sock.map(g => `<i${g ? ` style="background:${g.L ? LGEMS[g.L].col : GEMS[g.k].col}"` : ''}></i>`).join('')}</span>`;
   if (o.lbl) x += `<span class="lbl">${o.lbl}</span>`;
-  return `<button type="button" class="cell r${it.rar}${vk ? ' v-' + vk : ''}${it.lk ? ' lk' : ''}" data-act="item" data-id="${it.id}" aria-label="${esc(itemName(it))}${vk === 'up' ? ', upgrade' : vk === 'swap' ? ', possible swap' : vk === 'less' ? ', lesser' : ''}${it.lk ? ', locked' : ''}"><img src="${iconOf(it)}" alt="">${x}</button>`;
+  return `<button type="button" class="cell r${it.rar}${vk ? ' v-' + vk : ''}${it.lk ? ' lk' : ''}" data-act="item" data-id="${it.id}" aria-label="${esc(itemName(it))}${vk ? ', ' + VD_WORD[vk] : ''}${isEmber(it) ? ', Ember-touched' : ''}${it.lk ? ', locked' : ''}"><img src="${iconOf(it)}" alt="">${x}</button>`;
 }
-const SALV_NAMES = ['Off', 'Common', 'Magic and below', 'Rare and below'];
+const FILT_NAMES = ['Show all', 'Upgrades and rares', 'Legendaries and sets'];
+// the three loot switches, shown in the Bag and in Options
+function lootOptRows() {
+  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] ? 'On' : 'Off'}</button></div>`;
+  return tg('autoEq', 'Auto-equip sure upgrades', 'Puts a piece on by itself only when it is no worse on Damage and on Toughness, and better on one. It never costs you a power, a set piece or a locked piece.') +
+    (lootGate('asMagic') ? tg('asMagic', 'Auto-salvage magic', 'Magic pieces that are not an Upgrade turn into materials as you pick them up.') : '') +
+    (P && P.maxFloor < FILTER_FLOOR ? '' : `<div class="tog"><div>Loot filter<small>${['Every piece drops.', 'Magic pieces drop only when they are an Upgrade. The rest fall as scrap.', 'Only Legendary and Set pieces drop. The rest fall as scrap.'][S.filt | 0]}</small></div><button type="button" class="mini" data-act="filt">${FILT_NAMES[S.filt | 0]}</button></div>`);
+}
 function buyPrice(it) { return itemValue(it) * 4; }
 function enchCost(it) { const c = { gold: Math.round(60 * (1 + it.ilvl * 0.2) * (1 + (it.enchN || 0) * 0.4)), dust: 2 }; if (it.rar >= 2) c.crystal = 1; return c; }
-function reforgeCost(it) { return it.rar === 1 ? { gold: 30 + it.ilvl * 8, dust: 3 } : { gold: 60 + it.ilvl * 14, dust: 3, crystal: 2 }; }
+
 function sockCost(it) { return { gold: 100 + it.ilvl * 20, crystal: 2 * (it.sock.length + 1) }; }
 function upCost(it) { return it.rar === 0 ? { gold: 20 + it.ilvl * 5, dust: 2 } : { gold: 80 + it.ilvl * 15, dust: 6, crystal: 4 }; }
-function gambleCost(kind) { return Math.round(40 * (1 + P.maxFloor * 0.5) * (kind === 'amulet' || kind === 'ring' ? 2.5 : 1)); }
-function restock() { P.shop = []; for (let i = 0; i < 10; i++) P.shop.push(makeItem(Math.max(1, lootCap() - rint(0, 2)), { rar: Math.max(1, rollRarityX(0, 1)) })); }
+// The gambler takes Arcane Dust for a piece of the slot you name. Mostly Magic and Rare; a Legendary is 1 in 100, well below drops, and it never touches the dry-floor count.
+const GAMBLE = [['weapon', 'Weapon'], ['offhand', 'Off-hand'], ['helm', 'Helm'], ['chest', 'Chest'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Amulet'], ['ring', 'Ring']];
+function gambleCost(kind) { return { dust: Math.round((4 + Math.floor(P.maxFloor / 6)) * (kind === 'amulet' || kind === 'ring' ? 1.5 : 1)) }; }
+function gambleRoll(kind) {
+  const wa = heroBias().wa, base = kind === 'weapon' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'weapon' && BASES[k].attr === wa)) : kind === 'offhand' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'offhand')) : kind;
+  const r = Math.random(), rar = r < 0.01 && LEGENDS.some(l => l.base === base && !l.old) ? 3 : r < 0.3 ? 2 : 1;
+  return makeItem(lootCap(), { base, rar, smart: true });
+}
+function restock() { P.shop = []; for (let i = 0; i < 10; i++) P.shop.push(makeItem(Math.max(1, lootCap() - rint(0, 2)), { rar: chance(0.3) ? 2 : 1 })); }
 function returnGems(it) { it.sock.forEach((g, i) => { if (g) { if (g.L) { if (P.lgems[g.L]) P.lgems[g.L].in = false; } else addGem(g.k, g.t); it.sock[i] = null; } }); }
 function gemCount() { let n = 0; for (const k in P.gems) n += P.gems[k]; for (const k in P.lgems) if (!P.lgems[k].in) n++; return n; }
 
 /* ---- panel ---- */
 function tabsFor() {
-  return G.mode === 'camp'
+  const T = G.mode === 'camp'
     ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['chron', 'Chronicle'], ['system', 'System']]
     : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['chron', 'Chronicle'], ['system', 'System']];
+  return T.filter(t => t[0] === 'forge' ? opened('forge') : t[0] === 'trade' ? opened('trade') : t[0] === 'gems' ? opened('sock') : true);   // a tab appears when its system opens
 }
 function openPanel(tab) { UI.undo = []; UI.undoSk = [];
   if (G.mode === 'dungeon') G.paused = true;
-  if (G.tut) { G.tut.opened = true; $('tut').hidden = true; }
+  if (G.tut) { G.tut.opened = true; $('tut').hidden = true; } else if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }   // an open card comes back after the menu closes
   input.mx = input.my = 0; input.attack = false; joy.on = false;
   if (tab) UI.tab = tab;
   if (!tabsFor().some(t => t[0] === UI.tab)) UI.tab = tabsFor()[0][0];
@@ -171,7 +189,7 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && P.sp) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && storyNew()) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && storyNew()) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
@@ -181,16 +199,17 @@ function renderPanel() {
 }
 /* ---- the Codex ---- */
 function codexSlab() {
-  const n = codexCount(), set = P.relics.filter(k => k && P.codex[k]).length, open = Math.min(3, n) - set;
-  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' of ' + LEGENDS.length + ' powers known · ' + set + ' of 3 bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
+  if (!opened('codex') && !CODEX_SLOTS.some((c, i) => cxOpen(i))) return '';
+  const n = codexCount(), set = P.relics.filter((k, i) => k && P.codex[k] && cxOpen(i)).length, slots = CODEX_SLOTS.filter((c, i) => cxOpen(i)).length, open = Math.min(slots, n) - set;
+  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' powers known · ' + set + ' of ' + slots + ' bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
 }
 function codexHTML() {
-  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }[L.sch] : 'Any hero';
-  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} of ${LEGENDS.length} known.${camp ? '' : ' Powers can be changed at camp.'}</p>`;
-  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null; return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
-  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power]);
-  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.</p>`;
-  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on ? '<span class="sub">Bound</span>' : ''}</div>`; }
+  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), N = { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }, tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? N[L.sch] + (L.sch2 ? ' and ' + N[L.sch2] : '') : 'Any hero';
+  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} known.${camp ? ' Binding is free.' : ' Powers can be changed at camp.'}</p>`;
+  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null, op = cxOpen(i); return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L && op ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${!op ? 'Floor ' + c[3] : L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
+  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power] && !L.old), op = cxOpen(i);
+  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.${op ? '' : ' <b style="color:var(--gold)">This slot opens when you reach floor ' + CODEX_SLOTS[i][3] + '.</b>'}</p>`;
+  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}${L.old ? ' · no longer found' : ''}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp && op ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on && op ? '<span class="sub">Bound</span>' : ''}</div>`; }
   if (!known.length) h += '<p class="hint">None of these found yet.</p>';
   if (unk.length) h += `<p class="sub" style="margin-top:10px">Still out there: ${unk.map(L => { const k = BASES[L.base].kind.toLowerCase(), a = /^[aeiou]/.test(k) ? 'an ' : 'a '; return a + k + (L.sk ? ' that bends ' + SKILLS[L.sk].name : L.sch ? ' for ' + tag(L) : ''); }).join(' · ')}</p>`;
   return h + '<button type="button" class="btn" data-act="mclose">Close</button>';
@@ -200,7 +219,9 @@ const TABS = {
   camp() {
     const f = UI.floor = clamp(UI.floor, 1, P.maxFloor), th = themeFor(f), boss = f % 5 === 0;
     return `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
-    <p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. Sell and forge what you found, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>
+    ${P.note36 ? `<div class="pnote"><small>What is new</small><b>Your gear has been reforged</b><p>Loot follows simpler rules now. Every piece you own has fewer, bigger stat lines, and your gems are now Rubies, Sapphires and Emeralds.${P.note36 === 2 ? ' Plain magic drops now fall as scrap. You can change that in the Bag.' : ''}</p><button type="button" data-act="note36">Got it</button></div>` : ''}
+    ${unlockNotes()}
+    <p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. ${opened('forge') ? 'Sell and forge what you found' : 'Sort what you found'}, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>
     ${descentHTML()}
     <div class="slab">
       <div class="floorsel">
@@ -218,32 +239,30 @@ const TABS = {
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
     <div class="slab"><div class="kv two"><span>Kills</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deaths</span><b>${P.deaths}</b><span>Bag</span><b>${P.inv.length}/${INV_MAX}</b></div></div>
-    <p class="hint">Forge tempers, rerolls and sockets gear. Trade sells, buys and gambles. ${P.pts ? `<b style="color:var(--gold)">${P.pts} attribute points</b> to spend in Hero. ` : ''}${P.sp ? `<b style="color:var(--gold)">${P.sp} skill points</b> to spend in Skills.` : ''}</p>`;
+    <p class="hint">${opened('forge') ? 'Forge tempers and rerolls gear. ' : ''}${opened('trade') ? (opened('shop') ? 'Trade sells and buys. ' : 'Trade buys what you do not need. ') : ''}${P.pts ? `<b style="color:var(--gold)">${P.pts} attribute points</b> to spend in Hero. ` : ''}${P.sp && opened('points') ? `<b style="color:var(--gold)">${P.sp} skill points</b> to spend in Skills.` : ''}</p>`;
   },
   bag() {
     const vs = bagVerdicts(); sortInv(vs);
-    const n = { up: 0, swap: 0, less: 0 }, grp = it => { const sl = BASES[it.base].slot; return sl === 'weapon' || sl === 'offhand' ? 'wep' : sl === 'amulet' || sl === 'ring' ? 'jew' : 'arm'; };
-    for (const it of P.inv) { const v = vs.get(it.id); if (v.k === 'up') n.up++; else if (v.k === 'swap') n.swap++; else if (isLesser(it, v)) n.less++; }
+    const n = { up: 0, diff: 0, down: 0 }, grp = it => { const sl = BASES[it.base].slot; return sl === 'weapon' || sl === 'offhand' ? 'wep' : sl === 'amulet' || sl === 'ring' ? 'jew' : 'arm'; };
+    for (const it of P.inv) n[vs.get(it.id).k]++;
     G.bagUp = n.up;
-    const F = UI.bagF || 'all', hit = it => { const v = vs.get(it.id); return F === 'all' || (F === 'up' ? v.k === 'up' || v.k === 'swap' : F === 'less' ? isLesser(it, v) : grp(it) === F); };
+    const F = UI.bagF || 'all', hit = it => { const v = vs.get(it.id); return F === 'all' || (F === 'up' ? v.k === 'up' : F === 'diff' ? v.k === 'diff' : grp(it) === F); };
     const shown = P.inv.filter(hit), cells = shown.map(it => cellHTML(it, { v: vs.get(it.id) }));
     if (F === 'all') for (let i = P.inv.length; i < Math.max(20, Math.ceil(P.inv.length / 5) * 5); i++) cells.push('<div class="cell"></div>');
     const chip = (k, nm, c) => `<button type="button" data-act="bagf" data-k="${k}" class="${F === k ? 'on' : ''}">${nm}${c ? ' <b>' + c + '</b>' : ''}</button>`;
-    const camp = G.mode === 'camp', lessGold = P.inv.reduce((a, it) => a + (isLesser(it, vs.get(it.id)) ? itemValue(it) : 0), 0);
+    // Salvage all of one grade: one confirm, with a warning when a piece in it is an Upgrade. Locked, Legendary and Set pieces are never touched.
+    const sa = r => { const Ls = P.inv.filter(it => it.rar === r && !it.lk), ups = Ls.filter(it => vs.get(it.id).k === 'up').length, cf = UI.confirm === 'salvall' + r; return r === 0 && !Ls.length ? '' : `<button type="button" class="btn${cf && ups ? ' warn' : ''}" data-act="salvall" data-r="${r}" ${Ls.length ? '' : 'disabled'}>${cf ? 'Tap again: salvage ' + Ls.length + `<small>${ups ? 'Careful: ' + ups + (ups > 1 ? ' are Upgrades' : ' is an Upgrade') : 'none is an Upgrade'}</small>` : 'Salvage all ' + RAR[r].name + ' (' + Ls.length + ')'}</button>`; };
     return heroDollHTML(true) + `<h3>Worn</h3><div class="grid">${SLOTS.map(s => cellHTML(P.equip[s], { ghost: SLOTNAME[s] })).join('')}</div>
     ${powerHTML(G.st)}
     <div class="row sp"><h3>Bag <small>${P.inv.length}/${INV_MAX}</small></h3><button type="button" class="btn" data-act="sort">Sort: ${(SORTS.find(x => x[0] === (S.sort || 'best')) || SORTS[0])[1]}</button></div>
-    <p class="bagsum"><span class="${n.up ? 'u' : ''}">▲ ${n.up} upgrade${n.up === 1 ? '' : 's'}</span><span class="${n.swap ? 's' : ''}">◆ ${n.swap} possible swap${n.swap === 1 ? '' : 's'}</span><span>${n.less} lesser</span></p>
-    <div class="chips">${chip('all', 'All')}${chip('up', 'Worth a look', n.up + n.swap)}${chip('wep', 'Weapons')}${chip('arm', 'Armor')}${chip('jew', 'Jewelry')}${chip('less', 'Lesser', n.less)}</div>
+    <p class="bagsum"><span class="${n.up ? 'u' : ''}">▲ ${n.up} Upgrade${n.up === 1 ? '' : 's'}</span><span class="${n.diff ? 's' : ''}">◆ ${n.diff} Different</span><span class="${n.down ? 'd' : ''}">▼ ${n.down} Downgrade${n.down === 1 ? '' : 's'}</span></p>
+    <div class="chips">${chip('all', 'All')}${chip('up', 'Upgrades', n.up)}${chip('diff', 'Different', n.diff)}${chip('wep', 'Weapons')}${chip('arm', 'Armor')}${chip('jew', 'Jewelry')}</div>
     <div class="grid">${cells.join('') || '<p class="hint" style="grid-column:1/-1">Nothing here.</p>'}</div>
-    ${n.up ? `<button type="button" class="btn up" data-act="equipups">Equip ${n.up === 1 ? 'the upgrade' : 'all ' + n.up + ' upgrades'}<small>only pieces that give nothing up</small></button>` : ''}
-    <div class="row"><button type="button" class="btn" data-act="salvless" ${n.less ? '' : 'disabled'}>${UI.confirm === 'salvless' ? 'Tap again to salvage ' + n.less : 'Salvage lesser (' + n.less + ')'}</button>${camp ? `<button type="button" class="btn" data-act="sellless" ${n.less ? '' : 'disabled'}>${UI.confirm === 'sellless' ? 'Tap again to sell ' + n.less : 'Sell lesser · ' + fmt(lessGold) + ' gold'}</button>` : ''}</div>
-    <p class="legend"><i><span style="color:var(--good)">▲</span> upgrade: better, nothing given up</i><i><span style="color:var(--gold)">◆</span> trade-off: your call</i><i>dimmed: lesser</i><i><span style="color:var(--gold)">◤</span> locked</i></p>
-    <div class="slab"><b>Automatic on pickup</b>
-    <div class="tog"><div>Auto-equip upgrades<small>Green-arrow pieces go straight on and their gems move across. Never replaces a legendary, set or locked piece. The piece it replaces goes to your bag, or is scrapped if auto-scrap covers its grade.</small></div><button type="button" class="mini" data-act="toggle" data-k="autoEq">${S.autoEq ? 'On' : 'Off'}</button></div>
-    <div class="tog"><div>Scrap lesser gear<small>Drops of this grade or below become materials the moment you touch them.</small></div><button type="button" class="mini" data-act="salv">${SALV_NAMES[S.salv + 1]}</button></div>
-    <div class="tog"><div>Keep anything worth a look<small>Upgrades and trade-offs always reach your bag, whatever their grade.</small></div><button type="button" class="mini" data-act="toggle" data-k="keepUp">${S.keepUp !== false ? 'On' : 'Off'}</button></div>
-    <p class="hint">Verdicts weigh damage and toughness against what you wear, with your socketed gems carried over.${P.mix && P.mix.n >= 300 ? ' Lately ' + Math.round(offWeight() * 100) + '% of your damage has come from skills and minions, so offense is weighed to match.' : ''} A piece that would cost you magic find, gold find, experience, speed, cooldowns or mana is a trade-off, never an upgrade. Legendary, set and locked pieces are never scrapped. Lock a bag piece to keep it, or a worn piece to pin it.</p></div>`;
+    ${n.up ? `<button type="button" class="btn up" data-act="equipups">Equip ${n.up === 1 ? 'the Upgrade' : 'all ' + n.up + ' Upgrades'}</button>` : ''}
+    <div class="row">${sa(0)}${sa(1)}${sa(2)}</div>
+    <p class="legend"><i><span style="color:var(--good)">▲</span> Upgrade</i><i><span style="color:var(--gold)">◆</span> Different: your call</i><i><span style="color:var(--bad)">▼</span> Downgrade</i><i><span style="color:var(--gold)">◤</span> locked</i></p>
+    <div class="slab"><b>Loot</b>${lootOptRows()}
+    <p class="hint">Each piece is weighed on Damage and Toughness against what you wear.${P.mix && P.mix.n >= 300 ? ' Lately ' + Math.round(offWeight() * 100) + '% of your damage has come from skills and minions, so Damage is weighed to match.' : ''} Legendary, Set and locked pieces are never salvaged for you. Lock a piece from its card to keep it.</p></div>`;
   },
   hero() {
     const st = G.st, a = (k, nm, d) => `<div>${nm}<small>${d}</small></div><b>${st[k]}</b><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="1" ${P.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="attr" data-k="${k}" data-n="5" ${P.pts < 5 ? 'disabled' : ''}>+5</button>`;
@@ -251,6 +270,7 @@ const TABS = {
     const pc = v => Math.round(v) + '%';
     return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
     <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points${UI.undo && UI.undo.length ? ` <button type="button" class="mini undo" data-act="attrundo">Undo +${UI.undo[UI.undo.length - 1].n}</button>` : ''}</span></div>
+    <div class="row sp"><span class="hint" style="margin:0">${P.autoAttr ? 'Points are spent for you as you level, on ' + { str: 'Strength', dex: 'Dexterity', int: 'Intellect', vit: 'Vitality' }[autoMain()] + ' and ' + (autoMain() === 'vit' ? 'Intellect' : 'Vitality') + '.' : 'You spend points yourself.'}</span><button type="button" class="mini${P.autoAttr ? ' on' : ''}" data-act="autoattr">Auto ${P.autoAttr ? 'on' : 'off'}</button></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
     <div class="attr">${Object.keys(PARAGON).map(k => `<div>${PARAGON[k][0]}<small>${PARAGON[k][1]}</small></div><b>${P.pg[k]}</b><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="1" ${P.pg.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="5" ${P.pg.pts < 5 ? 'disabled' : ''}>+5</button>`).join('')}</div>
@@ -259,45 +279,49 @@ const TABS = {
     <div class="slab"><b>Defense</b>${kv([['Toughness', fmt(st.tough)], ['Life', st.maxHp], ['Mana', st.maxMp], ['Armor', st.armor + ' (' + pc(armorDR(st.armor, Math.max(G.floor, 1)) * 100) + ')'], ['Dodge', pc(st.dodge)], ['Close quarters', st.melee ? '-15% damage' : 'ranged: none'], ['Block', pc(st.block)], ['Thorns', st.thorns], ['Fire resist', pc(st.res.fire)], ['Cold resist', pc(st.res.cold)], ['Lightning resist', pc(st.res.light)], ['Poison resist', pc(st.res.pois)], ['Life regen/s', st.hpRegen.toFixed(1)], ['Mana regen/s', st.mpRegen.toFixed(1)]])}</div>
     <p class="hint">Tap any stat, here or on an item, for what it means.</p>
     <div class="slab"><b>Fortune</b>${kv([['Magic find', pc(st.mf)], ['Gold find', pc(st.gf)], ['Move speed', '+' + pc(st.move)], ['Experience', '+' + pc(st.xp)], ['Sparks', sparkCount() + ' of ' + SPARK_MAX]])}</div>
-    ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
+    ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec">${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>free at camp: every point comes back</small></button>` : ''}`;
   },
   skills() {
-    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points${UI.undoSk && UI.undoSk.length ? ` <button type="button" class="mini undo" data-act="learnundo">Undo ${SKILLS[UI.undoSk[UI.undoSk.length - 1]].name}</button>` : ''}</span></div>
+    const pts = opened('points');
+    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3>${!pts ? `<span class="hint" style="margin:0">Skill points open on floor ${unlockFloor('points')}${P.sp ? ' · ' + P.sp + ' kept for you' : ''}</span>` : `<span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points${UI.undoSk && UI.undoSk.length ? ` <button type="button" class="mini undo" data-act="learnundo">Undo ${SKILLS[UI.undoSk[UI.undoSk.length - 1]].name}</button>` : ''}</span>`}</div>
     <div class="bar">${P.bar.map((id, i) => `<div>${id ? `${skillPic(id, 'bar') || `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>`}${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
     const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null;   // your own school first
     for (const sc of Object.keys(SCHOOLS).sort((a, b) => (b === mine) - (a === mine))) {
       const S_ = SCHOOLS[sc];
+      if (sc !== mine && !opened('schools')) { s += `<div class="slab"><div class="row sp"><b style="color:${S_.col};font:400 22px var(--display);opacity:.6">${S_.name}</b><span class="hint">${lockText('schools')}</span></div></div>`; continue; }
       s += `<div class="slab"><div class="row sp"><b style="color:${S_.col};font:400 22px var(--display)">${S_.name}${sc === mine ? ' <small style="font:13px var(--body, inherit);color:var(--gold)">your class</small>' : ''}</b><span class="hint">${S_.blurb}</span></div>`;
       for (const id in SKILLS) {
         const k = SKILLS[id]; if (k.school !== sc) continue;
-        const r = rank(id), show = Math.max(1, r);
+        const r = baseRank(id), er = rank(id), show = Math.max(1, er);   // r = points spent, er = with +ranks from gear
         s += `<div class="skill"><div class="rune" style="color:${S_.col};border-color:${r ? S_.col : '#33281f'};${k.active ? '' : 'border-radius:50%'}">${skillPic(id, r ? '' : 'off') || k.ab}</div>
-        <div><b>${k.name}</b> <span class="pips">${'●'.repeat(r)}${'○'.repeat(MAX_RANK - r)}</span>
+        <div><b>${k.name}</b> <span class="pips">${'●'.repeat(r)}${'○'.repeat(MAX_RANK - r)}</span>${er > r ? ` <span style="color:var(--good)">+${er - r} from gear</span>` : ''}
         <p>${k.desc(show)}${k.active ? ` <span style="color:#7a9ad8">${k.cost} mana · ${k.cd}s</span>` : ''}</p>
-        ${r && r < MAX_RANK ? `<p style="color:#6a8a5a">Next: ${k.desc(r + 1)}</p>` : ''}
-        ${k.active && r ? `<div class="slots">Slot ${[0, 1, 2, 3].map(i => `<button type="button" data-act="assign" data-id="${id}" data-i="${i}" class="${P.bar[i] === id ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` : ''}${k.active ? runeHTML(id, r) : ''}</div>
-        <button type="button" class="mini" data-act="learn" data-id="${id}" ${P.sp < 1 || r >= MAX_RANK ? 'disabled' : ''}>${r ? '+1' : 'Learn'}</button></div>`;
+        ${r && r < MAX_RANK && pts ? `<p style="color:#6a8a5a">Next: ${k.desc(er + 1)}</p>` : ''}
+        ${k.active && r ? `<div class="slots">Slot ${[0, 1, 2, 3].map(i => `<button type="button" data-act="assign" data-id="${id}" data-i="${i}" class="${P.bar[i] === id ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` : ''}${k.active ? runeHTML(id, er) : ''}</div>
+        ${pts ? `<button type="button" class="mini" data-act="learn" data-id="${id}" ${P.sp < 1 || r >= MAX_RANK ? 'disabled' : ''}>${r ? '+1' : 'Learn'}</button>` : '<span></span>'}</div>`;
       }
       s += '</div>';
     }
-    return s + `<p class="hint">Squares are active skills for your bar. Circles are passives, always on. Every skill uses your weapon's damage. At rank 3 an active skill takes one of two runes; you can swap freely.</p>`;
+    return s + `<p class="hint">Squares are active skills for your bar. Circles are passives, always on. Every skill uses your weapon's damage. ${opened('runes') ? 'Every active skill you know takes one of three runes that change its shape; swap freely out of a fight.' : 'Runes open on floor ' + unlockFloor('runes') + '.'}${opened('talents') ? '' : ' Talents open on floor ' + unlockFloor('talents') + '.'}</p>`;
   },
   forge() {
     const all = SLOTS.map(s => P.equip[s]).filter(Boolean);
-    return `<h3>The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reforge rerolls every affix. Enchant rerolls one. Sockets take gems.</p>
+    return `<h3>The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reroll one stat line if it does not suit you. Sockets take gems.</p>
     <b>Worn</b><div class="grid">${all.map(it => cellHTML(it)).join('') || '<p class="hint">Nothing equipped.</p>'}</div>
     <b>Bag</b><div class="grid">${P.inv.map(it => cellHTML(it)).join('') || ''}</div>${P.inv.length ? '' : '<p class="hint">Your bag is empty.</p>'}`;
   },
   trade() {
-    const gb = (k, nm) => `<button type="button" class="btn" data-act="gamble" data-k="${k}" ${P.gold < gambleCost(k) || P.inv.length >= INV_MAX ? 'disabled' : ''}>${nm}<small>${fmt(gambleCost(k))} gold</small></button>`;
+    const gb = (k, nm) => `<button type="button" class="btn" data-act="gamble" data-k="${k}" ${!canPay(gambleCost(k)) || P.inv.length >= INV_MAX ? 'disabled' : ''}>${nm}<small>${costText(gambleCost(k))}</small></button>`;
     const fc = 250 * Math.pow(P.flask.max - 2, 2), pc = 200 * Math.pow(P.flask.pot + 1, 2);
-    return `<h3>Merchant <small>new stock after each descent</small></h3>
-    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v: v.k === 'less' ? null : v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>
-    <h3>Gambler</h3><p class="hint">Pay for a mystery item of your deepest floor. Always magic or better.</p>
-    <div class="row">${gb('weapon', 'Weapon')}${gb('offhand', 'Off-hand')}${gb('armor', 'Armor')}${gb('amulet', 'Amulet')}${gb('ring', 'Ring')}</div>
-    <h3>Flask</h3>
+    const shop = opened('shop');
+    return (shop ? `<h3>Merchant <small>new stock after each descent</small></h3>
+    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>` : `<h3>Trader</h3><p class="hint">For now the trader only buys. He sells gear and flask upgrades from floor ${unlockFloor('shop')}.</p>`) + `
+    ${lootGate('gamble') ? `<h3>Gambler <small>${P.mats.dust || 0} Arcane Dust</small></h3><p class="hint">Name a slot and pay in Arcane Dust for a mystery piece. Mostly Magic and Rare. Monsters drop Legendaries far more often than he does.</p>
+    <div class="row gmb">${GAMBLE.map(g => gb(g[0], g[1])).join('')}</div>` : ''}
+
+    ${shop ? `<h3>Flask</h3>
     <div class="row"><button type="button" class="btn" data-act="flask" data-k="max" ${P.flask.max >= 6 || P.gold < fc ? 'disabled' : ''}>${P.flask.max >= 6 ? 'Charges maxed' : 'Add a charge'}<small>${P.flask.max} charges${P.flask.max < 6 ? ' · ' + fmt(fc) + ' gold' : ''}</small></button>
-    <button type="button" class="btn" data-act="flask" data-k="pot" ${P.flask.pot >= 5 || P.gold < pc ? 'disabled' : ''}>${P.flask.pot >= 5 ? 'Potency maxed' : 'Stronger brew'}<small>heals ${45 + P.flask.pot * 5}%${P.flask.pot < 5 ? ' · ' + fmt(pc) + ' gold' : ''}</small></button></div>
+    <button type="button" class="btn" data-act="flask" data-k="pot" ${P.flask.pot >= 5 || P.gold < pc ? 'disabled' : ''}>${P.flask.pot >= 5 ? 'Potency maxed' : 'Stronger brew'}<small>heals ${45 + P.flask.pot * 5}%${P.flask.pot < 5 ? ' · ' + fmt(pc) + ' gold' : ''}</small></button></div>` : ''}
     <div class="row sp"><h3>Sell</h3><div class="row"><button type="button" class="btn" data-act="sellall" data-r="0">${UI.confirm === 'sellall0' ? 'Tap again' : 'Sell commons'}</button><button type="button" class="btn" data-act="sellall" data-r="1">${UI.confirm === 'sellall1' ? 'Tap again' : 'Sell magic'}</button></div></div>
     <div class="grid">${P.inv.map(it => cellHTML(it, { lbl: fmt(itemValue(it)) })).join('')}</div>${P.inv.length ? '' : '<p class="hint">Nothing to sell.</p>'}`;
   },
@@ -305,18 +329,17 @@ const TABS = {
     const cur = computeStats();
     const pad = n => { let x = ''; for (let i = n; i < Math.max(10, Math.ceil(n / 5) * 5); i++) x += '<div class="cell"></div>'; return x; };
     return `<h3>Stash <small>${P.stash.length}/${STASH_MAX}</small></h3><p class="hint">Gear kept here is safe and out of your bag. Tap a piece to move it either way.</p>
-    <div class="grid">${P.stash.map(it => { const v = verdict(it, cur); return cellHTML(it, { v: v.k === 'less' ? null : v }); }).join('')}${pad(P.stash.length)}</div>
+    <div class="grid">${P.stash.map(it => { const v = verdict(it, cur); return cellHTML(it, { v }); }).join('')}${pad(P.stash.length)}</div>
     <h3>Bag <small>${P.inv.length}/${INV_MAX}</small></h3><div class="grid">${P.inv.map(it => cellHTML(it, { v: verdict(it, cur) })).join('')}${pad(P.inv.length)}</div>`;
   },
   bounties() { return `<h3>Bounties</h3><p class="hint">Progress counts on any floor. Claim rewards at camp.</p>${bountyHTML()}`; },
   gems() {
     const keys = Object.keys(P.gems).sort();
-    let s = `<h3>Gem pouch</h3><p class="hint">Socket a gem from any item with an open socket. In a weapon it adds damage; in armor it protects. Three of a kind combine into the next grade.</p>`;
+    let s = `<h3>Gem pouch</h3><p class="hint">Socket a gem from any item with an open socket. A Ruby adds damage, a Sapphire adds life and an Emerald adds recovery, whatever it sits in. Three of a kind join into the next grade on their own.</p>`;
     if (!keys.length) s += '<p class="hint">No gems yet. Elites, chests and bosses drop them.</p>';
     for (const key of keys) {
       const k = key.slice(0, -1), t = +key.slice(-1), g = GEMS[k], n = P.gems[key];
-      s += `<div class="gemrow"><img src="${artURL('i_gem', g.col) || iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${GEM_TIERS[t]} ${g.name}</b> × ${n}<small>Weapon: ${STAT_FMT[g.w[0]](g.w[1][t])} · Armor: ${STAT_FMT[g.a[0]](g.a[1][t])}</small></div>
-      <button type="button" class="mini" data-act="combine" data-k="${k}" data-t="${t}" ${n < 3 || t >= 4 ? 'disabled' : ''}>${t >= 4 ? 'Max' : 'Combine 3'}</button></div>`;
+      s += `<div class="gemrow"><img src="${artURL('i_gem', g.col) || iconURL('gem', { g: g.col })}" alt=""><div><b style="color:${g.col}">${GEM_TIERS[t]} ${g.name}</b> × ${n}<small>${STAT_FMT[g.s[0]](g.s[1][t])}</small></div></div>`;
     }
     s += `<h3>Legendary gems <small>${P.shards} rift shards</small></h3><p class="hint">Bought and ranked up with rift shards. Each fits any socket, and you hold one of each.</p>`;
     for (const id in LGEMS) {
@@ -342,7 +365,7 @@ const TABS = {
 
 function runeHTML(id, r) {
   const rs = RUNES[id];
-  if (r < 3) return `<p class="rhint">Rank 3 unlocks a rune: ${rs[0][1]} or ${rs[1][1]}.</p>`;
+  if (!rs || r < 1 || !opened('runes')) return '';
   return `<div class="runes">${rs.map((x, i) => `<button type="button" data-act="rune" data-id="${id}" data-i="${i}" class="${P.runes[id] === i ? 'on' : ''}"><b>${x[1]}</b>${x[2]}</button>`).join('')}</div>`;
 }
 function endgameHTML() {
@@ -352,13 +375,14 @@ function endgameHTML() {
       <div><b style="color:#ff7a5a">${dr ? 'Dread ' + ROMAN[dr] : 'No Dread'}</b><small>${dr ? `Monsters have ${Math.round(Math.pow(1.45, dr) * 100)}% life and ${Math.round(Math.pow(1.22, dr) * 100)}% damage. You gain +${25 * dr}% experience, +${30 * dr}% gold, +${20 * dr}% magic find, and loot is ${3 * dr} levels higher.` : 'Raise the Dread for harder monsters and richer loot.'}</small></div>
       <button type="button" class="mini" data-act="dread" data-d="1" ${dr >= P.dreadMax ? 'disabled' : ''}>+</button></div>
       <p class="hint">${P.dreadMax < 10 ? 'Slay a boss on floor 20 or deeper at your highest Dread to unlock the next.' : 'Every Dread tier is unlocked.'}</p></div>`
-    : `<p class="hint">Slay the boss of floor 20 to unlock Dread: the same dungeon, far crueler, with richer loot.</p>`;
+    : P.maxFloor >= 15 ? `<p class="hint">Slay the boss of floor 20 to unlock Dread: the same dungeon, far crueler, with richer loot.</p>` : '';
   const di = dailyInfo(), D = P.daily, today = D.day === di.day && D.done, live = D.last === di.day || D.last === dayKey(-1);
   let df = Math.max(4, P.maxFloor); if (df % 5 === 0) df++;
   const daily = `<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#8fdc4a">Daily trial</b><span class="hint">${today ? 'Cleared today in ' + clock(D.best) : 'Not cleared today'}${live && D.streak ? ' · streak ' + D.streak : ''}</span></div>
     <p class="hint"><b style="color:#8fdc4a">${MUTS[di.mut][0]}.</b> ${MUTS[di.mut][1]} Purge every elite on a floor laid out the same for everyone today. The first clear each day pays a keystone, a rift shard and rare gear; after that you race your own best time.</p>
     <button type="button" class="btn go" data-act="daily">Enter the trial<small>monsters of floor ${df}</small></button></div>`;
-  return `${dread}${daily}<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#6fd0ff">Rifts</b><span class="hint">Keystones <b style="color:#6fd0ff">${P.keys}</b> · Shards <b style="color:#6fd0ff">${P.shards}</b></span></div>
+  if (!opened('rifts')) return dread + (opened('daily') ? daily : '');
+  return `${dread}${opened('daily') ? daily : ''}<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#6fd0ff">Rifts</b><span class="hint">Keystones <b style="color:#6fd0ff">${P.keys}</b> · Shards <b style="color:#6fd0ff">${P.shards}</b></span></div>
     <div class="floorsel">
       <button type="button" class="mini" data-act="riftsel" data-d="-5" ${R <= 1 ? 'disabled' : ''}>−5</button><button type="button" class="mini" data-act="riftsel" data-d="-1" ${R <= 1 ? 'disabled' : ''}>−</button>
       <div><b style="color:#6fd0ff">Rank ${R}</b><small>monsters of floor ${6 + 2 * R} · 4 minutes</small></div>
@@ -377,68 +401,85 @@ function bountyHTML() {
 function wornPiece(set, base) { return SLOTS.some(sl => P.equip[sl] && P.equip[sl].set === set && P.equip[sl].base === base); }
 
 /* ---- item sheet ---- */
-function openSheet(id) { const f0 = findItem(id); if (f0) delete f0.it.nw; UI.sheet = { id }; UI.gemPick = false; UI.confirm = null; $('sheet').hidden = false; renderSheet(); $('card').scrollTop = 0; }
+// one short reason beside the verdict word
+function vdWhy(v, it) {
+  if (v.empty) return v.bend ? 'Its power changes how you fight. Read it first.' : 'Nothing worn there.';
+  if (v.style) return BASES[it.base].proj ? 'It moves you to ranged.' : 'It moves you into melee.';
+  if (v.loses.length) return 'It would cost you ' + v.loses[0] + (v.gains ? ' for a new one.' : '.');
+  if (v.gains) return it.set ? 'A set piece.' : 'Its power changes how you play.';
+  return v.k === 'up' ? 'Better than what you wear.' : v.k === 'down' ? 'Weaker than what you wear.' : Math.max(Math.abs(v.off), Math.abs(v.tough)) >= 0.03 ? 'Better one way, worse the other.' : 'About the same.';
+}
+function openSheet(id) { const f0 = findItem(id); if (f0) delete f0.it.nw; UI.sheet = { id }; UI.det = false; UI.gemPick = false; UI.confirm = null; $('sheet').hidden = false; renderSheet(); $('card').scrollTop = 0; }
 function renderSheet() {
   const f = UI.sheet && findItem(UI.sheet.id);
   if (!f) { closeSheet(); return; }
   const it = f.it, b = BASES[it.base], col = RAR[it.rar].col, camp = G.mode === 'camp', own = f.where !== 'shop';
   const tm = 1 + 0.08 * it.plus;
-  let s = `<h4 style="color:${col}">${esc(itemName(it))}</h4><p class="sub">${RAR[it.rar].name} ${b.kind}${it.rar >= 2 ? ' · ' + baseName(it) : ''} · item level ${it.ilvl}${f.where === 'equip' ? ' · equipped' : ''}</p>`;
-  if (it.dmg) s += `<div class="base">${Math.round(it.dmg[0] * tm)}–${Math.round(it.dmg[1] * tm)} damage · ${b.aps.toFixed(1)} attacks/s<br><span class="sub">${{ str: 'Strength', dex: 'Dexterity', int: 'Intellect' }[b.attr]} weapon${b.proj ? ' · ranged' : ''}</span></div>`;
-  if (it.armor) s += `<div class="base">${Math.round(it.armor * tm)} armor</div>`;
-  s += '<ul>';
-  if (b.innate) for (const k in b.innate) s += `<li class="inn">${STAT_FMT[k](b.innate[k])}</li>`;
-  if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li>`; }
-  const canEnch = camp && own && it.aff.length;
-  it.aff.forEach((a, i) => { s += `<li><span>${affText(a)}</span>${canEnch && (it.ench === undefined || it.ench === i) ? `<button type="button" data-act="ench" data-i="${i}" ${canPay(enchCost(it)) ? '' : 'disabled'}>Reroll</button>` : ''}</li>`; });
-  it.sock.forEach(g => { if (g && g.L) { const lg = P.lgems[g.L]; s += `<li class="gem"><span style="color:${LGEMS[g.L].col}">◆ ${LGEMS[g.L].name}${lg ? ' · rank ' + lg.r : ''}: ${LGEMS[g.L].desc(lg ? lg.r : 1)}</span></li>`; } else if (g) { const gs = gemStat(g, it.base); s += `<li class="gem"><span>◆ ${gemName(g)}: ${STAT_FMT[gs[0]](gs[1])}</span></li>`; } else s += `<li class="empty">◇ Empty socket</li>`; });
-  s += '</ul>';
-  if (canEnch) s += `<p class="sub">Reroll one affix: ${costText(enchCost(it))}.${it.ench !== undefined ? ' This item is bound to that one affix.' : ' The first affix you reroll is the only one you can reroll again.'}</p>`;
-  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p><p class="hint" style="margin-top:-4px">${P.codex && P.codex[it.power] ? 'This power is already in your Codex.' : 'Salvage it to keep this power in your Codex for good.'}</p>`;
-  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
-  if (f.where !== 'equip') {
-    const v = verdict(it), sl = v.slot, c = v, cur = P.equip[sl];
-    const gain = [['Attack', v.dps], ['Skills', v.skill], ['Toughness', v.tough]], ups = gain.filter(g => g[1] > 0.005).map(g => g[0]), dns = gain.filter(g => g[1] < -0.005).map(g => g[0]);
-    s += v.k === 'up' ? `<p class="vd up">▲ Upgrade${v.empty ? ': that slot is empty.' : ': better, and nothing given up.'}</p>` : v.k === 'swap' ? `<p class="vd swap">◆ Trade-off: more ${ups.join(' and ')}${dns.length ? ', less ' + dns.join(' and ') : ''}.${v.loses.length ? ' Gives up ' + v.loses.join(', ') + '.' : ''}${v.bend ? ' Its power changes how you fight: read it before you put it on.' : ''}${v.style ? (BASES[it.base].proj ? ' It also moves you to ranged.' : ' It also moves you into melee.') : ''} Your call.</p>` : v.k === 'keep' ? `<p class="vd">No stronger on paper, but its power may suit another build.</p>` : `<p class="vd less">Lesser: ${ups.length ? 'not enough gained for what it costs' : 'weaker than what you wear'}${v.loses.length ? ', and it gives up ' + v.loses.join(', ') : ''}${it.lk ? '. Locked' : ''}.</p>`;
-    const d = (nm, v) => `<span class="${v > 0.005 ? 'upc' : v < -0.005 ? 'dnc' : 'eqc'}">${nm} ${v > 0.005 ? '▲' : v < -0.005 ? '▼' : '='} ${Math.abs(v) > 9.99 ? '999+' : Math.round(Math.abs(v) * 100)}%</span>`;
-    s += `<div class="cmp"><span class="eqc">${cur ? 'Replacing ' + esc(itemName(cur)) + ':' : 'Empty slot:'}</span>${d('Attack', c.dps)}${d('Skills', c.skill)}${d('Toughness', c.tough)}${v.gems ? '<span class="eqc">counting your gems moved across</span>' : ''}</div>`;
-  }
+  // Top to bottom: name, verdict, the two deltas, what it does (power, set, off-hand job), its stat lines, the buttons. Everything else waits behind Details.
+  const v = f.where === 'equip' ? null : verdict(it), cur = v ? P.equip[v.slot] : null, full = lootGate('card');
+  const d = (nm, x) => `<span class="${x > 0.005 ? 'upc' : x < -0.005 ? 'dnc' : 'eqc'}">${pct(x, nm)}</span>`;
+  let s = `<h4 style="color:${col}">${esc(itemName(it))}</h4><p class="sub">${kindLine(it)}</p>`;
+  if (!v) s += `<div class="vrow"><span class="chip worn">Worn</span></div>`;
+  else s += `<div class="vrow"><span class="chip ${v.k}">${VD_WORD[v.k]}</span><span class="why">${vdWhy(v, it)}</span></div>${full ? `<div class="dl">${d('Damage', v.off)}${d('Toughness', v.tough)}</div>` : ''}`;
+  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p>`;
+  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${S2.sch ? S2.sch.map(k => SCHOOLS[k].name).join(' and ') + ' · ' : ''}${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
+  if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<ul><li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li></ul>`; }
+  if (it.aff.length && full) s += '<ul class="lines">' + it.aff.map(a => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span></li>`).join('') + '</ul>';
+  // the main card: Equip, Salvage, Sell. Everything else (forge work, Lock, stash, sockets) waits behind Details.
   s += '<div class="acts">';
   if (UI.gemPick) {
     const keys = Object.keys(P.gems).sort();
-    s += keys.map(key => { const g = { k: key.slice(0, -1), t: +key.slice(-1) }, gs = gemStat(g, it.base); return `<button type="button" class="btn wide" data-act="pickgem" data-k="${g.k}" data-t="${g.t}"><span style="color:${GEMS[g.k].col}">${gemName(g)}</span> × ${P.gems[key]}<small>${STAT_FMT[gs[0]](gs[1])}</small></button>`; }).join('');
+    s += keys.map(key => { const g = { k: key.slice(0, -1), t: +key.slice(-1) }, gs = gemStat(g); return `<button type="button" class="btn wide" data-act="pickgem" data-k="${g.k}" data-t="${g.t}"><span style="color:${GEMS[g.k].col}">${gemName(g)}</span> × ${P.gems[key]}<small>${STAT_FMT[gs[0]](gs[1])}</small></button>`; }).join('');
     s += Object.keys(P.lgems).filter(id => !P.lgems[id].in).map(id => `<button type="button" class="btn wide" data-act="pickgem" data-l="${id}"><span style="color:${LGEMS[id].col}">${LGEMS[id].name}</span> · rank ${P.lgems[id].r}<small>${LGEMS[id].desc(P.lgems[id].r)}</small></button>`).join('');
     s += `<button type="button" class="btn wide" data-act="gemback">Back</button>`;
   } else if (f.where === 'shop') {
     s += `<button type="button" class="btn go wide" data-act="buy" ${P.gold < buyPrice(it) || P.inv.length >= INV_MAX ? 'disabled' : ''}>Buy<small>${fmt(buyPrice(it))} gold</small></button>`;
   } else if (f.where === 'stash') {
     s += `<button type="button" class="btn go wide" data-act="take" ${P.inv.length >= INV_MAX ? 'disabled' : ''}>Take to bag</button>`;
-  } else {
-    if (f.where === 'inv') {
-      if (it.base === 'ring' && P.equip.ring1 && P.equip.ring2) s += `<button type="button" class="btn go" data-act="equip" data-slot="ring1">Equip left</button><button type="button" class="btn go" data-act="equip" data-slot="ring2">Equip right</button>`;
-      else s += `<button type="button" class="btn go wide" data-act="equip">Equip</button>`;
-    } else s += `<button type="button" class="btn" data-act="unequip" ${P.inv.length >= INV_MAX ? 'disabled' : ''}>Unequip</button><button type="button" class="btn" data-act="lock">${it.lk ? 'Unlock' : 'Lock'}<small>${it.lk ? 'auto-equip may replace it' : 'auto-equip never replaces it'}</small></button>`;
-    if (it.sock.some(g => !g)) s += `<button type="button" class="btn wide" data-act="gempick" ${gemCount() ? '' : 'disabled'}>Socket a gem${gemCount() ? '' : '<small>no gems in pouch</small>'}</button>`;
-    if (f.where === 'inv') {
-      const y = salvageYield(it);
-      s += `<button type="button" class="btn" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}<small>${it.power && !(P.codex && P.codex[it.power]) ? 'learn its power' : it.rar >= 2 ? 'rare materials' : Object.keys(y).map(k => MATS[k].name).join(', ')}</small></button>`;
-      s += camp ? `<button type="button" class="btn" data-act="sell" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'sell' ? 'Tap again' : 'Sell'}<small>${fmt(itemValue(it))} gold</small></button>` : `<button type="button" class="btn" disabled>Sell<small>at camp</small></button>`;
-      s += `<button type="button" class="btn wide" data-act="lock">${it.lk ? 'Unlock' : 'Lock'}<small>${it.lk ? 'allow salvage and sale again' : 'never scrapped, salvaged or sold'}</small></button>`;
-      if (camp) s += `<button type="button" class="btn wide" data-act="stash" ${P.stash.length >= STASH_MAX ? 'disabled' : ''}>Move to stash</button>`;
+  } else if (f.where === 'inv') {
+    if (it.base === 'ring' && P.equip.ring1 && P.equip.ring2) s += `<button type="button" class="btn go" data-act="equip" data-slot="ring1">Equip left</button><button type="button" class="btn go" data-act="equip" data-slot="ring2">Equip right</button>`;
+    else s += `<button type="button" class="btn go wide" data-act="equip">Equip</button>`;
+    s += `<button type="button" class="btn${opened('trade') ? '' : ' wide'}" data-act="salvage" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'salvage' ? 'Tap again' : 'Salvage'}${it.lk ? '<small>locked</small>' : it.power && opened('codex') && !(P.codex && P.codex[it.power]) ? '<small>learn its power</small>' : ''}</button>`;
+    if (opened('trade')) s += camp ? `<button type="button" class="btn" data-act="sell" ${it.lk ? 'disabled' : ''}>${UI.confirm === 'sell' ? 'Tap again' : 'Sell'}<small>${it.lk ? 'locked' : fmt(itemValue(it)) + ' gold'}</small></button>` : `<button type="button" class="btn" disabled>Sell<small>at camp</small></button>`;
+  } else s += `<button type="button" class="btn wide" data-act="unequip" ${P.inv.length >= INV_MAX ? 'disabled' : ''}>Unequip</button>`;
+  s += '</div>';
+  // Details: the numbers behind the verdict, then the rarer jobs
+  let det = '';
+  if (UI.det && full && !UI.gemPick) {
+    det += `<div class="det"><p class="sub">${it.rar >= 2 ? baseName(it) + ' · ' : ''}item level ${it.ilvl}</p>`;
+    if (it.dmg) det += `<div class="base">${Math.round(it.dmg[0] * tm)}–${Math.round(it.dmg[1] * tm)} damage · ${b.aps.toFixed(1)} attacks/s<br><span class="sub">${{ str: 'Strength', dex: 'Dexterity', int: 'Intellect' }[b.attr]} weapon${b.proj ? ' · ranged' : ''}</span></div>`;
+    if (it.armor) det += `<div class="base">${Math.round(it.armor * tm)} armor</div>`;
+    det += '<ul>';
+    if (b.innate) for (const k in b.innate) det += `<li class="inn">${STAT_FMT[k](b.innate[k])}</li>`;
+    it.sock.forEach(g => { if (g && g.L) { const lg = P.lgems[g.L]; det += `<li class="gem"><span style="color:${LGEMS[g.L].col}">◆ ${LGEMS[g.L].name}${lg ? ' · rank ' + lg.r : ''}: ${LGEMS[g.L].desc(lg ? lg.r : 1)}</span></li>`; } else if (g) { const gs = gemStat(g); det += `<li class="gem"><span>◆ ${gemName(g)}: ${STAT_FMT[gs[0]](gs[1])}</span></li>`; } else det += `<li class="empty">◇ Empty socket</li>`; });
+    det += '</ul>';
+    if (it.power && opened('codex')) det += `<p class="hint">${P.codex && P.codex[it.power] ? 'This power is already in your Codex.' : 'Salvage it to keep this power in your Codex for good.'}</p>`;
+    if (own) { const y = salvageYield(it); det += `<p class="sub">${opened('trade') ? 'Sells for ' + fmt(itemValue(it)) + ' gold. ' : ''}Salvages into ${it.rar >= 3 ? 'Veiled Crystals and a Soul Ember' : Object.keys(y).map(k => MATS[k].name).join(' and ')}.</p>`; }
+    if (v) det += `<div class="cmp"><span class="eqc">${cur ? 'Against ' + esc(itemName(cur)) + ':' : 'Nothing worn there:'}</span>${d('Attack', v.dps)}${d('Skills', v.skill)}${d('Toughness', v.tough)}${v.gems ? '<span class="eqc">counting your gems moved across</span>' : ''}</div>`;
+    const forge = camp && own && f.where !== 'stash' && opened('forge');
+    // reroll one stat line, the forge's per-line job
+    if (forge && it.aff.length) det += `<h5>Reroll one stat line</h5><ul class="lines">${it.aff.map((a, i) => `<li><span>${affText(a)}</span>${it.ench === undefined || it.ench === i ? `<button type="button" data-act="ench" data-i="${i}" ${canPay(enchCost(it)) ? '' : 'disabled'}>Reroll</button>` : ''}</li>`).join('')}</ul><p class="sub">${costText(enchCost(it))} a reroll.${it.ench !== undefined ? ' This piece is bound to that one line.' : ' The first line you reroll is the only one you can reroll again.'}</p>`;
+    if (f.where === 'inv' || f.where === 'equip') {
+      det += '<div class="acts">';
+      det += `<button type="button" class="btn${f.where === 'inv' && !camp ? ' wide' : ''}" data-act="lock">${it.lk ? 'Unlock' : 'Lock'}<small>${f.where === 'equip' ? (it.lk ? 'auto-equip may replace it' : 'auto-equip never replaces it') : it.lk ? 'allow salvage and sale again' : 'never salvaged or sold'}</small></button>`;
+      if (f.where === 'inv' && camp) det += `<button type="button" class="btn" data-act="stash" ${P.stash.length >= STASH_MAX ? 'disabled' : ''}>Move to stash</button>`;
+      if (it.sock.some(g => !g) && opened('sock')) det += `<button type="button" class="btn wide" data-act="gempick" ${gemCount() ? '' : 'disabled'}>Socket a gem${gemCount() ? '' : '<small>no gems in pouch</small>'}</button>`;
+      if (camp && it.sock.some(g => g)) det += `<button type="button" class="btn wide" data-act="pull">Pull gems<small>returns them to the pouch</small></button>`;
+      det += '</div>';
     }
-    if (camp && f.where !== 'stash') {
+    if (forge) {
       const tc = temperCost(it), bt = (act, nm, c, dis, extra) => `<button type="button" class="btn" data-act="${act}" ${dis || !canPay(c) ? 'disabled' : ''}>${nm}<small>${extra || costText(c)}</small></button>`;
-      s += `</div><h5>Forge</h5><div class="acts">`;
-      if (it.dmg || it.armor) s += bt('temper', it.plus >= 10 ? 'Fully tempered' : 'Temper to +' + (it.plus + 1), tc, it.plus >= 10, it.plus >= 10 ? 'maximum' : '');
-      if (it.rar === 1 || it.rar === 2) s += bt('reforge', UI.confirm === 'reforge' ? 'Tap again' : 'Reforge affixes', reforgeCost(it));
-      if (it.rar < 2) s += bt('uprar', it.rar === 0 ? 'Imbue to Magic' : 'Raise to Rare', upCost(it));
-      if (it.sock.length < b.maxSock) s += bt('addsock', 'Add a socket', sockCost(it));
-      if (it.rar >= 3 && it.ilvl < lootCap()) s += bt('reawaken', 'Reawaken to level ' + lootCap(), reawakenCost(it));
-      if (it.set && f.where === 'inv') s += bt('recast', UI.confirm === 'recast' ? 'Tap again' : 'Recast set piece', recastCost(it));
-      if (it.sock.some(g => g)) s += `<button type="button" class="btn" data-act="pull">Pull gems<small>returns them to the pouch</small></button>`;
+      let fb = '';
+      if (it.dmg || it.armor) fb += bt('temper', it.plus >= 10 ? 'Fully tempered' : 'Temper to +' + (it.plus + 1), tc, it.plus >= 10, it.plus >= 10 ? 'maximum' : '');
+      if (it.rar < 2) fb += bt('uprar', it.rar === 0 ? 'Imbue to Magic' : 'Raise to Rare', upCost(it));
+      if (it.sock.length < b.maxSock && opened('sock')) fb += bt('addsock', 'Add a socket', sockCost(it));
+      if (it.rar >= 3 && it.ilvl < lootCap()) fb += bt('reawaken', 'Reawaken to level ' + lootCap(), reawakenCost(it));
+      if (it.set && f.where === 'inv') fb += bt('recast', UI.confirm === 'recast' ? 'Tap again' : 'Recast set piece', recastCost(it));
+      if (fb) det += `<h5>Forge</h5><div class="acts">${fb}</div>`;
     }
+    det += '</div>';
   }
-  s += `</div><button type="button" class="btn" data-act="closeSheet">Close</button>`;
+  s += `${UI.gemPick || !full ? '' : `<button type="button" class="btn dtl" data-act="details" aria-expanded="${UI.det ? 'true' : 'false'}">${UI.det ? 'Hide details' : 'Details'}</button>` + det}<button type="button" class="btn" data-act="closeSheet">Close</button>`;
   $('card').innerHTML = s;
 }
 function confirmTap(key) { if (UI.prevConfirm === key) return true; UI.confirm = key; return false; }
@@ -462,32 +503,39 @@ const ACT = {
     returnGems(f.it); codexLearn(f.it); addMats(salvageYield(f.it)); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
   },
   sell() {
-    const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv') return;
+    const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv' || !opened('trade') || G.mode !== 'camp') return;
     if (f.it.lk) return;
     if (f.it.rar >= 2 && !confirmTap('sell')) return;
     returnGems(f.it); P.gold += itemValue(f.it); P.inv.splice(f.i, 1); sfx('coin'); closeSheet();
   },
-  buy() { const f = findItem(UI.sheet.id); if (!f || f.where !== 'shop' || P.gold < buyPrice(f.it) || P.inv.length >= INV_MAX) return; P.gold -= buyPrice(f.it); P.shop.splice(f.i, 1); P.inv.push(f.it); sfx('coin'); },
-  gempick() { UI.gemPick = true; },
+  buy() { const f = findItem(UI.sheet.id); if (!opened('shop') || !f || f.where !== 'shop' || P.gold < buyPrice(f.it) || P.inv.length >= INV_MAX) return; P.gold -= buyPrice(f.it); P.shop.splice(f.i, 1); P.inv.push(f.it); sfx('coin'); },
+  gempick() { if (opened('sock')) UI.gemPick = true; },
   gemback() { UI.gemPick = false; },
   pickgem(d) { const f = findItem(UI.sheet.id), i = f ? f.it.sock.findIndex(g => !g) : -1; if (i < 0) return; if (d.l) { const lg = P.lgems[d.l]; if (!lg || lg.in) return; f.it.sock[i] = { L: d.l }; lg.in = true; UI.gemPick = false; sfx('gem'); return; } if (!P.gems[d.k + d.t]) return; f.it.sock[i] = { k: d.k, t: +d.t }; addGem(d.k, +d.t, -1); UI.gemPick = false; sfx('gem'); },
-  temper() { const it = findItem(UI.sheet.id).it, c = temperCost(it); if (it.plus >= 10 || !canPay(c)) return; pay(c); it.plus++; sfx('block'); },
-  reforge() { const it = findItem(UI.sheet.id).it, c = reforgeCost(it); if (!canPay(c)) return; if (!confirmTap('reforge')) return; pay(c); const n = it.aff.length; it.aff = []; delete it.ench; it.enchN = 0; rollAffixes(it, n); sfx('block'); },
+  temper() { const it = findItem(UI.sheet.id).it, c = temperCost(it); if (!opened('forge') || it.plus >= 10 || !canPay(c)) return; pay(c); it.plus++; sfx('block'); },
+  details() { UI.det = !UI.det; },
+  note36() { delete P.note36; },
+  unlok() { unlockDone(); return 'none'; },
+  unlokall() { P.unq = []; },
+  // Reroll one stat line: another family than the piece already carries, drawn the way a drop for this hero is.
   ench(d) {
-    const it = findItem(UI.sheet.id).it, c = enchCost(it), i = +d.i; if (!canPay(c) || (it.ench !== undefined && it.ench !== i)) return;
-    pay(c); const pool = affixPool(it.base), used = {}; it.aff.forEach((a, j) => { if (j !== i) used[AFFIXES[a.a].stat] = 1; });
-    const old = it.aff[i].a; let def, g = 0; do { def = pick(pool); } while ((used[def.stat] || def.id === old) && g++ < 100);
-    it.aff[i] = { a: def.id, v: rollAffix(def, it.ilvl, it.rar >= 3) }; it.ench = i; it.enchN = (it.enchN || 0) + 1; sfx('gem');
+    const it = findItem(UI.sheet.id).it, c = enchCost(it), i = +d.i; if (!opened('forge') || !canPay(c) || (it.ench !== undefined && it.ench !== i) || !it.aff[i]) return;
+    const old = it.aff[i], used = {}; it.aff.forEach((a, j) => { if (j !== i) used[AFFIXES[a.a].fam] = 1; });
+    const pool = affixPool(it.base, it.ilvl).filter(x => x.id !== old.a && !(old.e && x.fam === 'rk')), w = affWeights(pool, used, heroBias());
+    if (!Object.keys(w).length) return;
+    pay(c); const def = AFFIXES[+wpick(w)];
+    it.aff[i] = { a: def.id, v: rollAffix(def, it.ilvl, it.rar >= 3) }; if (old.e) emberLine(it.aff[i]);
+    it.ench = i; it.enchN = (it.enchN || 0) + 1; sfx('gem');
   },
-  uprar() { const it = findItem(UI.sheet.id).it, c = upCost(it); if (it.rar >= 2 || !canPay(c)) return; pay(c); if (it.rar === 0) { it.rar = 1; rollAffixes(it, rint(1, 2)); } else { it.rar = 2; rollAffixes(it, 4 - it.aff.length); it.rname = pick(RARE_A) + ' ' + pick(RARE_B); } sfx('rare'); },
-  addsock() { const it = findItem(UI.sheet.id).it, c = sockCost(it); if (it.sock.length >= BASES[it.base].maxSock || !canPay(c)) return; pay(c); it.sock.push(null); sfx('block'); },
+  uprar() { const it = findItem(UI.sheet.id).it, c = upCost(it); if (!opened('forge') || it.rar >= 2 || !canPay(c)) return; pay(c); wflatAdd(it, it.rar, it.rar + 1); if (it.rar === 0) { it.rar = 1; rollAffixes(it, 1, false, heroBias()); } else { it.rar = 2; rollAffixes(it, affCount(2, it.ilvl) - it.aff.length, false, heroBias()); it.rname = pick(RARE_A) + ' ' + pick(RARE_B); } sfx('rare'); },
+  addsock() { const it = findItem(UI.sheet.id).it, c = sockCost(it); if (!opened('forge') || !opened('sock') || it.sock.length >= BASES[it.base].maxSock || !canPay(c)) return; pay(c); it.sock.push(null); sfx('block'); },
   pull() { returnGems(findItem(UI.sheet.id).it); sfx('gem'); },
   reawaken() {
     const it = findItem(UI.sheet.id).it, T = lootCap(), c = reawakenCost(it); if (it.rar < 3 || it.ilvl >= T || !canPay(c)) return;
     pay(c);
     if (it.dmg) { const k = wscale(T) / wscale(it.ilvl); it.dmg = [Math.round(it.dmg[0] * k), Math.round(it.dmg[1] * k)]; }
     if (it.armor) it.armor = Math.round(it.armor * ascale(T) / ascale(it.ilvl));
-    it.aff = it.aff.map(a => ({ a: a.a, v: Math.max(a.v, rollAffix(AFFIXES[a.a], T, true)) })); it.ilvl = T; sfx('legend');
+    it.aff = it.aff.map(a => { const n = { a: a.a, v: rollAffix(AFFIXES[a.a], T, true) }; if (a.e) emberLine(n); n.v = Math.max(a.v, n.v); return n; }); it.ilvl = T; sfx('legend');
   },
   recast() {
     const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv' || !f.it.set) return; const it = f.it, c = recastCost(it); if (!canPay(c)) return;
@@ -495,7 +543,7 @@ const ACT = {
     const own = ownedSets()[it.set] || {}, all = Object.keys(SETS[it.set].pieces).filter(b => b !== it.base), fresh = all.filter(b => !own[b]), nb = pick(fresh.length ? fresh : all);
     pay(c); returnGems(it); it.base = nb; it.lname = SETS[it.set].pieces[nb]; it.sock = []; it.aff = []; delete it.ench; it.enchN = 0; delete it.dmg;
     if (BASES[nb].armor) it.armor = Math.max(1, Math.round(BASES[nb].armor * ascale(it.ilvl) * 1.12)); else delete it.armor;
-    rollAffixes(it, 3, true); sfx('legend');
+    rollAffixes(it, affCount(4, it.ilvl), true, heroBias()); sfx('legend');
   },
   sort() { const ix = SORTS.findIndex(x => x[0] === (S.sort || 'best')); S.sort = SORTS[(ix + 1) % SORTS.length][0]; saveSettings(); },
   bagf(d) { UI.bagF = d.k; },
@@ -512,21 +560,21 @@ const ACT = {
     for (const it of P.inv) delete it.skipEq;
     if (n) { sfx('level'); toast(n + ' upgrade' + (n > 1 ? 's' : '') + ' equipped', '#8fdc4a'); } else toast('The pieces they would replace are locked', '#b9b3a5');
   },
-  salvless() { const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('salvless')) return; for (const it of L) { returnGems(it); codexLearn(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); if (UI.bagF === 'less') UI.bagF = 'all'; },
-  sellless() { if (G.mode !== 'camp') return; const vs = bagVerdicts(), L = P.inv.filter(it => isLesser(it, vs.get(it.id))); if (!L.length || !confirmTap('sellless')) return; let g = 0; for (const it of L) { returnGems(it); g += itemValue(it); } P.gold += g; P.inv = P.inv.filter(it => !L.includes(it)); sfx('coin'); toast(L.length + ' lesser piece' + (L.length > 1 ? 's' : '') + ' sold for ' + fmt(g) + ' gold', '#e0b23c'); if (UI.bagF === 'less') UI.bagF = 'all'; },
-  sellall(d) { const r = +d.r; if (!P.inv.some(it => it.rar === r)) return; if (!confirmTap('sellall' + r)) return; P.inv = P.inv.filter(it => { if (it.rar !== r) return true; returnGems(it); P.gold += itemValue(it); return false; }); sfx('coin'); },
+  salvall(d) { const r = +d.r; if (!(r >= 0 && r <= 2)) return; const Ls = P.inv.filter(it => it.rar === r && !it.lk); if (!Ls.length || !confirmTap('salvall' + r)) return; for (const it of Ls) { returnGems(it); addMats(salvageYield(it)); } P.inv = P.inv.filter(it => !Ls.includes(it)); sfx('coin'); toast(Ls.length + ' ' + RAR[r].name + ' piece' + (Ls.length > 1 ? 's' : '') + ' salvaged', '#b9b3a5'); },
+
+  sellall(d) { const r = +d.r; if (!opened('trade') || !P.inv.some(it => it.rar === r)) return; if (!confirmTap('sellall' + r)) return; P.inv = P.inv.filter(it => { if (it.rar !== r) return true; returnGems(it); P.gold += itemValue(it); return false; }); sfx('coin'); },
   pg(d) { const n = Math.min(+d.n, P.pg.pts); if (n <= 0 || !PARAGON[d.k]) return; P.pg[d.k] += n; P.pg.pts -= n; },
   pgreset() { for (const k in PARAGON) { P.pg.pts += P.pg[k]; P.pg[k] = 0; } },
   dread(d) { P.dread = clamp((P.dread || 0) + (+d.d), 0, P.dreadMax); },
   riftsel(d) { UI.rift = clamp((UI.rift || 1) + (+d.d), 1, (P.riftMax || 0) + 1); },
-  rift() { if (P.keys < 1) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
-  daily() { logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
+  rift() { if (P.keys < 1 || !opened('rifts')) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
+  daily() { if (!opened('daily')) return; logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
   lbuy(d) { if (P.lgems[d.id] || !LGEMS[d.id] || P.shards < 3) return; P.shards -= 3; P.lgems[d.id] = { r: 1, in: false }; sfx('legend'); },
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
   clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
   cxclass(d) { UI.cx = d.k; },
-  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
+  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0 || !cxOpen(i)) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
   copylog() {
     const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -547,7 +595,7 @@ const ACT = {
     document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); $('title').hidden = true; $('hud').hidden = true; G.mode = 'title'; enterCamp(); cloudFlush();
     toast('Loaded your level ' + P.level + ' ' + ORIGINS[P.origin].name, '#8fdc4a', 6500); sfx('level'); return 'none';
   },
-  talent(d) { const i = +d.i, t = TALENTS[i]; if (!t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; logChoice('talent'); P.talents[i] = d.k; sfx('level'); },
+  talent(d) { const i = +d.i, t = TALENTS[i]; if (!opened('talents') || !t || P.level < t.lvl || !t.opts.some(o => o[0] === d.k)) return; if (P.talents[i] === d.k || (P.talents[i] && G.mode !== 'camp')) return; logChoice('talent'); P.talents[i] = d.k; sfx('level'); },
   tuttoggle() { UI.noTut = !UI.noTut; showTitle(); return 'none'; },
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
@@ -565,33 +613,34 @@ const ACT = {
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; (UI.undo = UI.undo || []).push({ k: d.k, n }); },
   care() { const f = findItem(UI.sheet.id); if (!f || !OFFH[f.it.base] || G.mode !== 'camp') return; f.it.care = 100; sfx('gem'); toast(OFFH[f.it.base].done, '#f3c98a'); recalc(); },
+  autoattr() { P.autoAttr = !P.autoAttr; if (P.autoAttr && autoAttr()) { UI.undo = []; recalc(); } sfx('pick'); saveLocal(); },
   attrundo() { const u = UI.undo && UI.undo.pop(); if (!u || P.attr[u.k] - u.n < 0) return; P.attr[u.k] -= u.n; P.pts += u.n; },
   learnundo() { const id = UI.undoSk && UI.undoSk.pop(); if (!id || !P.skills[id]) return; P.skills[id]--; P.sp++; if (!P.skills[id]) { delete P.skills[id]; const i = P.bar.indexOf(id); if (i >= 0) P.bar[i] = null; } },
-  learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
+  learn(d) { const id = d.id; if (!opened('points') || !SKILLS[id] || (!opened('schools') && SKILLS[id].school !== SKILLS[ORIGINS[P.origin].skill].school) || P.sp < 1 || baseRank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = baseRank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
-  combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
-  toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
-  salv() { S.salv = S.salv >= 2 ? -1 : S.salv + 1; saveSettings(); },
+
+  toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
+  filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
   descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
   boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
-    const c = gambleCost(d.k); if (P.gold < c || P.inv.length >= INV_MAX) return;
-    P.gold -= c;
-    const base = d.k === 'weapon' ? pick(['sword', 'axe', 'mace', 'dagger', 'spear', 'staff']) : d.k === 'offhand' ? pick(['shield', 'tome']) : d.k === 'armor' ? pick(['helm', 'chest', 'gloves', 'boots']) : d.k;
-    const it = makeItem(lootCap(), { base, rar: Math.max(1, rollRarityX(0, 2)) }); P.inv.push(it); sfx(it.rar >= 3 ? 'legend' : it.rar === 2 ? 'rare' : 'pick'); openSheet(it.id);
+    const c = gambleCost(d.k); if (!lootGate('gamble') || !GAMBLE.some(g => g[0] === d.k) || !canPay(c) || P.inv.length >= INV_MAX) return;
+    pay(c); const it = gambleRoll(d.k); it.nw = 1; P.inv.push(it); sfx(it.rar >= 3 ? 'legend' : it.rar === 2 ? 'rare' : 'pick'); openSheet(it.id);
   },
   flask(d) {
+    if (!opened('shop')) return;
     if (d.k === 'max') { const c = 250 * Math.pow(P.flask.max - 2, 2); if (P.flask.max >= 6 || P.gold < c) return; P.gold -= c; P.flask.max++; }
     else { const c = 200 * Math.pow(P.flask.pot + 1, 2); if (P.flask.pot >= 5 || P.gold < c) return; P.gold -= c; P.flask.pot++; }
     sfx('drink');
   },
+  // free at camp (3.6): attributes, skill points and runes all come back; Codex bindings are changed freely in the Codex
   respec() {
-    const c = 50 * P.level; if (P.gold < c) return; if (!confirmTap('respec')) return;
-    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; UI.undo = []; UI.undoSk = []; sfx('level');
+    if (G.mode !== 'camp' || !confirmTap('respec')) return;
+    const o = ORIGINS[P.origin]; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; if (opened('skill2')) grantSkill2(); UI.undo = []; UI.undoSk = []; if (P.autoAttr) autoAttr(); sfx('level');
   },
   abandon() { if (!confirmTap('abandon')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } if (cloud.doc) cloud.doc.delete().catch(() => { }); P = null; G.pl = null; $('panel').hidden = true; $('hud').hidden = true; closeSheet(); showTitle(); return 'none'; },
-  rune(d) { const i = +d.i; P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },
+  rune(d) { const i = +d.i; if (!opened('runes') || !RUNES[d.id] || !RUNES[d.id][i] || rank(d.id) < 1) return; if (G.mode === 'dungeon' && G.pl && !(G.pl.ooc > 3)) { toast('Not in the middle of a fight. Step away first.', '#f3c98a'); return; } P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },
   stash() { const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv' || P.stash.length >= STASH_MAX) return; P.inv.splice(f.i, 1); P.stash.push(f.it); sfx('pick'); closeSheet(); },
   take() { const f = findItem(UI.sheet.id); if (!f || f.where !== 'stash' || P.inv.length >= INV_MAX) return; P.stash.splice(f.i, 1); P.inv.push(f.it); sfx('pick'); closeSheet(); },
   claim(d) {
@@ -608,13 +657,14 @@ const ACT = {
 };
 /* ---- tutorial card ---- */
 function talentHTML() {
+  if (!opened('talents')) return '';
   const open = talentsOpen(); let h = `<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Talents</b><span class="hint" style="${open ? 'color:var(--gold)' : ''}">${open ? open + ' to choose' : 'one of three, every five levels'}</span></div>`;
   TALENTS.forEach((t, i) => {
     const cur = P.talents[i];
     if (P.level < t.lvl) { h += `<p class="tierlock"><small>Level ${t.lvl}</small> ${t.opts.map(o => o[1]).join(' · ')}</p>`; return; }
     h += `<div class="tier"><small>Level ${t.lvl}${cur ? '' : ' · choose one'}</small><div class="topts">${t.opts.map(o => `<button type="button" class="tal${cur === o[0] ? ' on' : ''}" data-act="talent" data-i="${i}" data-k="${o[0]}" ${cur && cur !== o[0] && G.mode !== 'camp' ? 'disabled' : ''}><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>`;
   });
-  return h + `<p class="hint">Swap any talent freely at camp.</p></div>`;
+  return h + `<p class="hint">Each talent has an upside and a cost. Swap freely at camp.</p></div>`;
 }
 /* ---- tap to explain ---- */
 function tipLookup(txt) {
@@ -645,10 +695,27 @@ function tutShow() {
   el.hidden = false; document.body.classList.add('tuton'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); tutHL();
   document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px');
 }
-function tutHide() { $('tut').hidden = true; document.body.classList.remove('tuton'); document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl')); }
+function tutHide() { UI.unl = null; $('tut').classList.remove('unl'); $('tut').hidden = true; document.body.classList.remove('tuton'); document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl')); }
+/* ---- a system opens: its one sentence on the tutorial's parchment, at the top of the dungeon or on the Camp tab ---- */
+function unlockTick(dt) {
+  if (G.tut || !P || !P.unq) return;
+  if (UI.unl) { UI.unl.t -= dt; if (UI.unl.t <= 0) unlockDone(); return; }
+  if (!P.unq.length || !$('lore').hidden || !$('tut').hidden) return;
+  UI.unlGap = (UI.unlGap || 0) - dt; if (UI.unlGap > 0) return;
+  const k = P.unq[0], I = unlockInfo(k); if (!I) { P.unq.shift(); return; }
+  UI.unl = { k, t: 11 }; const el = $('tut');
+  el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><button type="button" data-act="unlok">Got it</button>`;
+  el.classList.add('unl'); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx('rare');
+  document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px');
+}
+function unlockDone() { const U = UI.unl; if (U && P && P.unq) { const i = P.unq.indexOf(U.k); if (i >= 0) P.unq.splice(i, 1); } tutHide(); document.body.classList.remove('unlon'); UI.unlGap = 1.2; }
+function unlockNotes() {
+  if (!P.unq || !P.unq.length) return '';
+  return `<div class="pnote"><small>Now open</small>${P.unq.map(k => { const I = unlockInfo(k); return I ? `<b>${esc(I[0])}</b><p>${esc(I[1])}</p>` : ''; }).join('')}<button type="button" data-act="unlokall">Got it</button></div>`;
+}
 function tutPanelHint() {
   const T = G.tut, s0 = T && TUT[T.step]; if (!s0) return '';
-  const h = s0.h === 'Loot' ? (T.item ? 'Tap the weapon with the green arrow, then Equip. Close the bag when you are done.' : 'Close the bag and open the chest first.') : s0.h === 'Grow stronger' ? 'Tap + beside an attribute in Hero, or rank up a skill in Skills. Then close this.' : 'The dungeon is paused while this is open. Close it to carry on: ' + s0.h + '.';
+  const h = s0.h === 'Loot' ? (T.item ? 'Tap the weapon with the green arrow, then Equip. Close the bag when you are done.' : 'Close the bag and open the chest first.') : s0.h === 'Grow stronger' ? (P.autoAttr ? 'Look around, then close this to carry on.' : 'Tap + beside an attribute in Hero. Then close this.') : 'The dungeon is paused while this is open. Close it to carry on: ' + s0.h + '.';
   return `<p class="tuthint">${h}</p>`;
 }
 function beginTutorial() {
@@ -659,9 +726,9 @@ function beginTutorial() {
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
 function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon'; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); }
 function optRows(all) {
-  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || ((k === 'keepUp' || k === 'log') && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
+  const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
-    (all ? `<div class="tog"><div>Auto-scrap lesser gear<small>Drops of this grade or below become materials on pickup.</small></div><button type="button" class="mini" data-act="salv">${SALV_NAMES[S.salv + 1]}</button></div>` + tg('keepUp', 'Keep anything worth a look', 'Auto-scrap never takes an upgrade or a trade-off.') + tg('autoEq', 'Auto-equip upgrades', 'Put on green-arrow pieces as you pick them up.') : '') + (all ? tg('pixel', 'Classic pixel sprites', 'Show the original pixel heroes, monsters and plain panels in place of the painted ones.') + tg('still', 'Four-pose monsters', 'Turn off the painted animation frames and use the older four poses moved by code.') + tg('far', 'Wider view', 'Pull the view back to where it sat before 2.9. You see more of the room; everything is smaller.') : '');
+    (all ? lootOptRows() : '') + (all ? tg('pixel', 'Classic pixel sprites', 'Show the original pixel heroes, monsters and plain panels in place of the painted ones.') + tg('still', 'Four-pose monsters', 'Turn off the painted animation frames and use the older four poses moved by code.') + tg('far', 'Wider view', 'Pull the view back to where it sat before 2.9. You see more of the room; everything is smaller.') : '');
 }
 function optLog() { return `<div class="tog"><div>Record the play log<small>Turn off to stop recording. What is already recorded stays until you erase it.</small></div><button type="button" class="mini" data-act="toggle" data-k="log">${logOn() ? 'On' : 'Off'}</button></div>`; }
 function playTime() { const t = Math.floor((P.time || 0) / 60); return t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm'; }
@@ -732,13 +799,14 @@ function showTitle() {
   $('ver').innerHTML = `<span id="sndHint" hidden>Tap anywhere for sound<br></span>Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
 }
 function enterCamp() {
-  if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' lesser piece' + (R.s > 1 ? 's' : '') + ' auto-scrapped' : '') + '.'; G.run = null; }
+  if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' magic piece' + (R.s > 1 ? 's' : '') + ' auto-salvaged' : '') + '.'; G.run = null; }
   const came = G.mode === 'dungeon' || G.mode === 'dead'; if (G.run) G.run.boons = null; UI.boon = null;
+  if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }
   G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; $('title').hidden = true;
-  UI.floor = P.maxFloor; recalc(); checkFeats(); saveLocal(); cloudFlush();
+  UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); saveLocal(); cloudFlush();
   openPanel('camp');
   if (P.maxFloor > 1 && chargeDue()) { UI.afterCharge = 0; openModal('charge', 0); }   // a hero from before the story learns of it once
 }
@@ -747,7 +815,7 @@ function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the da
 function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);
-  $('ptsDot').hidden = !(P.pts || P.sp || P.pg.pts || talentsOpen());
+  $('ptsDot').hidden = !(P.pts || (P.sp && opened('points')) || P.pg.pts || talentsOpen());
   for (let i = 0; i < 4; i++) { const id = P.bar[i], el = $('sk' + i); el.className = 'pb sk' + (id ? '' : ' none'); el.innerHTML = id ? `${skillPic(id, 'hud') || `<span style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</span>`}<i class="key">${i + 1}</i><div class="cd" style="height:0"></div>` : `<i class="key">${i + 1}</i>`; el.setAttribute('aria-label', id ? SKILLS[id].name : 'Empty skill slot'); }
   if (G.pl) { $('flaskN').textContent = G.pl.flask; $('bFlask').classList.toggle('empty', G.pl.flask <= 0); }
   tutHL();
@@ -790,7 +858,7 @@ function bindInput() {
   hold($('bRoll'), () => { if (G.mode === 'dungeon' && !G.paused) evade(); });
   hold($('bFlask'), () => { if (G.mode === 'dungeon' && !G.paused) useFlask(); });
   $('bBag').addEventListener('click', () => openPanel('bag'));
-  $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts ? 'skills' : 'hero'));
+  $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts && opened('points') ? 'skills' : 'hero'));
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Go to camp?'; banner('Return to camp?', G.tut ? 'Tap Camp again to leave the Threshold.' : 'You keep all you carry. This floor starts over when you come back. Tap again to go.'); portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
   $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
