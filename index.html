@@ -452,6 +452,19 @@ body.art #toasts div { border-radius: 3px; }
 .sk .cd { z-index: 1; } .sk .key { z-index: 2; text-shadow: 0 1px 2px #000, 0 0 3px #000; color: #f1ead8; }
 .rune:has(.sic) { padding: 0; overflow: hidden; background: #0c0908; } .rune .sic.off { filter: grayscale(1) brightness(.55); }
 .sic.bar { width: 30px; height: 30px; margin: 0 auto 3px; border-radius: 4px; }
+/* undo for a mis-tapped point */
+.mini.undo { margin-left: 8px; padding: 3px 9px; font-size: 14px; color: var(--bone); border-color: var(--gold); }
+/* the strip at the foot of the hero menu stays clear of a rounded screen's corners and the home bar */
+#pfoot, body.art #pfoot { justify-content: center; padding-left: max(26px, calc(env(safe-area-inset-left, 0px) + 18px)); padding-right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px)); }
+/* the tutorial card looks like nothing else on screen: pale parchment, dark ink, a lantern-gold edge */
+#tut { background: #e9dcc0; border: 2px solid #c9a04a; border-left-width: 6px; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6), 0 0 0 1px #2a1c10; padding: 9px 12px 10px; }
+#tut small { color: #8a5a12; font-weight: 700; }
+#tut small::before { content: 'Guide · '; }
+#tut b { color: #2a1a0c; font-size: 25px; }
+#tut p { color: #2e2217; font-size: 18px; line-height: 1.25; font-weight: 500; }
+#tut button { color: #6b5a44; }
+body.tuton #banner, body.tuton #toasts { display: none; }
+body.art #tut { border: 1px solid transparent; border-image: var(--ui-parch) 26 fill / 13px / 1px stretch; background: none; box-shadow: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .75)); padding: 16px 19px 16px; }
 
 </style>
 </head>
@@ -895,7 +908,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.4.0';
+const VERSION = '3.4.1';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -1878,6 +1891,7 @@ function buffOn(k) { const b = G.pl.buffs[k]; return b && b.t > 0 ? b : null; }
 function setBuff(k, t, v) { G.pl.buffs[k] = { t, max: t, v }; }
 function playerHit(e, coeff, o) {
   o = o || {}; const st = G.st, pl = G.pl;
+  pl.ooc = 0; if (o.basic && !pl.dead) pl.mp = Math.min(st.maxMp, pl.mp + 1 + st.maxMp * 0.025);     // every basic hit gives a little mana back, so an empty pool is never a wait
   const rp = rnd(st.wmin, st.wmax) + st.addPhys * rnd(0.6, 1.4);
   const re = { fire: st.addFire * rnd(0.6, 1.4), cold: st.addCold * rnd(0.6, 1.4), light: st.addLight * rnd(0.6, 1.4), pois: st.addPois * rnd(0.6, 1.4) };
   let d = { phys: 0, fire: 0, cold: 0, light: 0, pois: 0 };
@@ -1970,8 +1984,9 @@ function breakProps(x, y, r) {
   const c = G.map.crack; if (c && !c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) openVault();
   for (const p of G.props) {
     if ((p.k !== 'barrel' && p.k !== 'tnt') || p.gone || dist(x, y, p.x, p.y) >= r + 0.3) continue;
+    // an explosive barrel hisses for a moment first, with its reach drawn on the floor: time to step back. One set off by another blast goes at once.
+    if (p.k === 'tnt') { if (p.fuse) continue; p.fuse = 1; const bx = p.x, by = p.y, chain = r > 1.5, wait = chain ? 0.12 : 0.8; if (!chain) { G.zones.push({ k: 'tele', x: bx, y: by, r: 2, t: 0, delay: wait, dur: wait, col: ELCOL.fire, safe: 1 }); sfx('cast'); } later(wait, () => { p.gone = true; explodeTnt(bx, by); }); continue; }
     p.gone = true;
-    if (p.k === 'tnt') { const bx = p.x, by = p.y; later(0.12, () => explodeTnt(bx, by)); continue; }
     parts(p.x, p.y, 8, '#7a5a3a', 3); sfx('hit');
     if (chance(0.4)) dropGold(p.x, p.y, (2 + G.floor) * rnd(0.5, 1.5));
     if (chance(0.05)) dropItem(p.x, p.y, makeItem(G.floor, { mf: G.st.mf }));
@@ -2159,6 +2174,7 @@ function tryPickup(dt) {
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
+  pl.ooc = 0;
   if (!o.dot) G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
   if (!o.dot && !o.aoe) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); if (st.pw.wind) setBuff('wind', 3); return; }
@@ -2387,11 +2403,12 @@ function updatePlayer(dt) {
   const pl = G.pl, st = G.st;
   // timers
   for (const k in pl.cds) if (pl.cds[k] > 0) pl.cds[k] -= dt;
-  for (const k in pl.buffs) if (pl.buffs[k].t > 0) pl.buffs[k].t -= dt;
+  pl.ooc = (pl.ooc || 0) + dt;      // seconds since the hero last struck or was struck
+  for (const k in pl.buffs) if (pl.buffs[k].t > 0 && !(SHRINES[k] && pl.ooc > 4)) pl.buffs[k].t -= dt;      // a shrine's blessing only burns down while there is fighting
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }
   if (pl.chillT > 0) pl.chillT -= dt;
-  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt);
+  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 ? 4 : 1));      // out of a fight, mana comes back four times as fast
   if (pl.healT > 0) { pl.healT -= dt; heal(pl.healR * dt); }
   let dot = 0; if (pl.burnT > 0) { pl.burnT -= dt; dot += pl.burnD; } if (pl.poisT > 0) { pl.poisT -= dt; dot += pl.poisD; }
   if (dot > 0) { pl.hp -= dot * dt; if (pl.hp <= 0) { G.slain = pl.poisT > 0 ? 'poison' : 'the flames'; hurtPlayer(1, 'phys', null, { dot: 1 }); if (pl.dead) return; } }
@@ -2445,8 +2462,9 @@ function updatePlayer(dt) {
     let tgt = null;
     if (input.attack || S.auto) tgt = nearestEnemy(reach, true);
     if (tgt && st.proj && !los(pl.x, pl.y, tgt.x, tgt.y)) tgt = null;
+    // nothing to fight: aim at a barrel instead. Plain ones are struck on their own; the explosive kind only when the attack button is held, and from as far as the weapon reaches.
     let barrel = null;
-    if (!tgt && !st.proj) for (const p of G.props) if (p.k === 'barrel' && dist(pl.x, pl.y, p.x, p.y) < st.range + 0.2) { barrel = p; break; }
+    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } }
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
@@ -2743,7 +2761,7 @@ function updateZones(dt) {
   for (const z of G.zones) {
     z.t += dt;
     if (z.follow && !z.follow.dead) { z.x = z.follow.x; z.y = z.follow.y; }
-    if (z.k === 'tele') { if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col); parts(z.x, z.y, 14, z.col, 5); sfx('boom'); G.shake = Math.max(G.shake, 0.15); if (!pl.dead && dist(z.x, z.y, pl.x, pl.y) < z.r + pl.r * 0.5) hurtPlayer(z.dmg, z.el, null, { aoe: 1 }); } }
+    if (z.k === 'tele') { if (z.t >= z.delay && z.safe) z.dead = true; else if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col); parts(z.x, z.y, 14, z.col, 5); sfx('boom'); G.shake = Math.max(G.shake, 0.15); if (!pl.dead && dist(z.x, z.y, pl.x, pl.y) < z.r + pl.r * 0.5) hurtPlayer(z.dmg, z.el, null, { aoe: 1 }); } }
     else if (z.k === 'meteor') { if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col, 0.5); parts(z.x, z.y, 30, z.col, 8); sfx('boom'); G.shake = 0.3; aoe(z.x, z.y, z.r, e => playerHit(e, z.coeff, { school: 'sorcery', conv: z.conv || 'fire', freeze: z.freeze || 0 })); } }
     else if (z.k === 'trap') {
       if (z.t > z.delay && G.ens.some(e => !e.dead && dist(e.x, e.y, z.x, z.y) < z.r + e.r)) {
@@ -2769,7 +2787,7 @@ function updateProps() {
       const n = p.vault ? 4 : rint(2, 4); for (let i = 0; i < n; i++) dropItem(p.x, p.y, makeItem(G.floor + rint(0, 1), { mf: mfNow(), bonus: p.vault ? 2 : 1, rar: p.vault && i === 0 ? Math.max(2, rollRarityX(mfNow(), 2)) : undefined }));
       dropGold(p.x, p.y, (10 + 6 * G.floor) * rnd(0.8, 1.6) * (p.vault ? 3 : 1)); if (p.vault || chance(0.35)) dropGem(p.x, p.y, G.floor + (p.vault ? 4 : 0));
     } else if (p.k === 'shrine' && d < 0.8) {
-      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
+      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s of fighting');
     } else if (p.k === 'cursed' && d < 0.8 && !G.ev) {
       p.used = true; logChoice('cursed chest'); G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
       banner('Cursed chest', 'Break three waves before the timer runs out'); sfx('growl'); G.shake = 0.3; ring(p.x, p.y, 3, '#b46cff', 0.6);
@@ -5094,7 +5112,7 @@ function tabsFor() {
     ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['chron', 'Chronicle'], ['system', 'System']]
     : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['chron', 'Chronicle'], ['system', 'System']];
 }
-function openPanel(tab) {
+function openPanel(tab) { UI.undo = []; UI.undoSk = [];
   if (G.mode === 'dungeon') G.paused = true;
   if (G.tut) { G.tut.opened = true; $('tut').hidden = true; }
   input.mx = input.my = 0; input.attack = false; joy.on = false;
@@ -5186,7 +5204,7 @@ const TABS = {
     const kv = rows => `<div class="kv two">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>`;
     const pc = v => Math.round(v) + '%';
     return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
-    <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points</span></div>
+    <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points${UI.undo && UI.undo.length ? ` <button type="button" class="mini undo" data-act="attrundo">Undo +${UI.undo[UI.undo.length - 1].n}</button>` : ''}</span></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
     <div class="attr">${Object.keys(PARAGON).map(k => `<div>${PARAGON[k][0]}<small>${PARAGON[k][1]}</small></div><b>${P.pg[k]}</b><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="1" ${P.pg.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="5" ${P.pg.pts < 5 ? 'disabled' : ''}>+5</button>`).join('')}</div>
@@ -5198,7 +5216,7 @@ const TABS = {
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
   skills() {
-    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
+    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points${UI.undoSk && UI.undoSk.length ? ` <button type="button" class="mini undo" data-act="learnundo">Undo ${SKILLS[UI.undoSk[UI.undoSk.length - 1]].name}</button>` : ''}</span></div>
     <div class="bar">${P.bar.map((id, i) => `<div>${id ? `${skillPic(id, 'bar') || `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>`}${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
     const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null;   // your own school first
     for (const sc of Object.keys(SCHOOLS).sort((a, b) => (b === mine) - (a === mine))) {
@@ -5498,8 +5516,10 @@ const ACT = {
   finhome() { closeModal(); sweepLoot(); enterCamp(); if (UI.runMsg2) { UI.runMsg = (UI.runMsg ? UI.runMsg + ' ' : '') + UI.runMsg2; UI.runMsg2 = ''; renderPanel(); } return 'none'; },
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
-  attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; },
-  learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
+  attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; (UI.undo = UI.undo || []).push({ k: d.k, n }); },
+  attrundo() { const u = UI.undo && UI.undo.pop(); if (!u || P.attr[u.k] - u.n < 0) return; P.attr[u.k] -= u.n; P.pts += u.n; },
+  learnundo() { const id = UI.undoSk && UI.undoSk.pop(); if (!id || !P.skills[id]) return; P.skills[id]--; P.sp++; if (!P.skills[id]) { delete P.skills[id]; const i = P.bar.indexOf(id); if (i >= 0) P.bar[i] = null; } },
+  learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
   combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
   toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
@@ -5520,7 +5540,7 @@ const ACT = {
   },
   respec() {
     const c = 50 * P.level; if (P.gold < c) return; if (!confirmTap('respec')) return;
-    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; sfx('level');
+    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; UI.undo = []; UI.undoSk = []; sfx('level');
   },
   abandon() { if (!confirmTap('abandon')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } if (cloud.doc) cloud.doc.delete().catch(() => { }); P = null; G.pl = null; $('panel').hidden = true; $('hud').hidden = true; closeSheet(); showTitle(); return 'none'; },
   rune(d) { const i = +d.i; P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },

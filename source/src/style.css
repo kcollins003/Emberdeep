@@ -430,3 +430,16 @@ body.art #toasts div { border-radius: 3px; }
 .sk .cd { z-index: 1; } .sk .key { z-index: 2; text-shadow: 0 1px 2px #000, 0 0 3px #000; color: #f1ead8; }
 .rune:has(.sic) { padding: 0; overflow: hidden; background: #0c0908; } .rune .sic.off { filter: grayscale(1) brightness(.55); }
 .sic.bar { width: 30px; height: 30px; margin: 0 auto 3px; border-radius: 4px; }
+/* undo for a mis-tapped point */
+.mini.undo { margin-left: 8px; padding: 3px 9px; font-size: 14px; color: var(--bone); border-color: var(--gold); }
+/* the strip at the foot of the hero menu stays clear of a rounded screen's corners and the home bar */
+#pfoot, body.art #pfoot { justify-content: center; padding-left: max(26px, calc(env(safe-area-inset-left, 0px) + 18px)); padding-right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px)); }
+/* the tutorial card looks like nothing else on screen: pale parchment, dark ink, a lantern-gold edge */
+#tut { background: #e9dcc0; border: 2px solid #c9a04a; border-left-width: 6px; border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, .6), 0 0 0 1px #2a1c10; padding: 9px 12px 10px; }
+#tut small { color: #8a5a12; font-weight: 700; }
+#tut small::before { content: 'Guide · '; }
+#tut b { color: #2a1a0c; font-size: 25px; }
+#tut p { color: #2e2217; font-size: 18px; line-height: 1.25; font-weight: 500; }
+#tut button { color: #6b5a44; }
+body.tuton #banner, body.tuton #toasts { display: none; }
+body.art #tut { border: 1px solid transparent; border-image: var(--ui-parch) 26 fill / 13px / 1px stretch; background: none; box-shadow: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .75)); padding: 16px 19px 16px; }

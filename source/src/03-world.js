@@ -265,6 +265,7 @@ function buffOn(k) { const b = G.pl.buffs[k]; return b && b.t > 0 ? b : null; }
 function setBuff(k, t, v) { G.pl.buffs[k] = { t, max: t, v }; }
 function playerHit(e, coeff, o) {
   o = o || {}; const st = G.st, pl = G.pl;
+  pl.ooc = 0; if (o.basic && !pl.dead) pl.mp = Math.min(st.maxMp, pl.mp + 1 + st.maxMp * 0.025);     // every basic hit gives a little mana back, so an empty pool is never a wait
   const rp = rnd(st.wmin, st.wmax) + st.addPhys * rnd(0.6, 1.4);
   const re = { fire: st.addFire * rnd(0.6, 1.4), cold: st.addCold * rnd(0.6, 1.4), light: st.addLight * rnd(0.6, 1.4), pois: st.addPois * rnd(0.6, 1.4) };
   let d = { phys: 0, fire: 0, cold: 0, light: 0, pois: 0 };
@@ -357,8 +358,9 @@ function breakProps(x, y, r) {
   const c = G.map.crack; if (c && !c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) openVault();
   for (const p of G.props) {
     if ((p.k !== 'barrel' && p.k !== 'tnt') || p.gone || dist(x, y, p.x, p.y) >= r + 0.3) continue;
+    // an explosive barrel hisses for a moment first, with its reach drawn on the floor: time to step back. One set off by another blast goes at once.
+    if (p.k === 'tnt') { if (p.fuse) continue; p.fuse = 1; const bx = p.x, by = p.y, chain = r > 1.5, wait = chain ? 0.12 : 0.8; if (!chain) { G.zones.push({ k: 'tele', x: bx, y: by, r: 2, t: 0, delay: wait, dur: wait, col: ELCOL.fire, safe: 1 }); sfx('cast'); } later(wait, () => { p.gone = true; explodeTnt(bx, by); }); continue; }
     p.gone = true;
-    if (p.k === 'tnt') { const bx = p.x, by = p.y; later(0.12, () => explodeTnt(bx, by)); continue; }
     parts(p.x, p.y, 8, '#7a5a3a', 3); sfx('hit');
     if (chance(0.4)) dropGold(p.x, p.y, (2 + G.floor) * rnd(0.5, 1.5));
     if (chance(0.05)) dropItem(p.x, p.y, makeItem(G.floor, { mf: G.st.mf }));
@@ -546,6 +548,7 @@ function tryPickup(dt) {
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
+  pl.ooc = 0;
   if (!o.dot) G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
   if (!o.dot && !o.aoe) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); if (st.pw.wind) setBuff('wind', 3); return; }
@@ -774,11 +777,12 @@ function updatePlayer(dt) {
   const pl = G.pl, st = G.st;
   // timers
   for (const k in pl.cds) if (pl.cds[k] > 0) pl.cds[k] -= dt;
-  for (const k in pl.buffs) if (pl.buffs[k].t > 0) pl.buffs[k].t -= dt;
+  pl.ooc = (pl.ooc || 0) + dt;      // seconds since the hero last struck or was struck
+  for (const k in pl.buffs) if (pl.buffs[k].t > 0 && !(SHRINES[k] && pl.ooc > 4)) pl.buffs[k].t -= dt;      // a shrine's blessing only burns down while there is fighting
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }
   if (pl.chillT > 0) pl.chillT -= dt;
-  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt);
+  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 ? 4 : 1));      // out of a fight, mana comes back four times as fast
   if (pl.healT > 0) { pl.healT -= dt; heal(pl.healR * dt); }
   let dot = 0; if (pl.burnT > 0) { pl.burnT -= dt; dot += pl.burnD; } if (pl.poisT > 0) { pl.poisT -= dt; dot += pl.poisD; }
   if (dot > 0) { pl.hp -= dot * dt; if (pl.hp <= 0) { G.slain = pl.poisT > 0 ? 'poison' : 'the flames'; hurtPlayer(1, 'phys', null, { dot: 1 }); if (pl.dead) return; } }
@@ -832,8 +836,9 @@ function updatePlayer(dt) {
     let tgt = null;
     if (input.attack || S.auto) tgt = nearestEnemy(reach, true);
     if (tgt && st.proj && !los(pl.x, pl.y, tgt.x, tgt.y)) tgt = null;
+    // nothing to fight: aim at a barrel instead. Plain ones are struck on their own; the explosive kind only when the attack button is held, and from as far as the weapon reaches.
     let barrel = null;
-    if (!tgt && !st.proj) for (const p of G.props) if (p.k === 'barrel' && dist(pl.x, pl.y, p.x, p.y) < st.range + 0.2) { barrel = p; break; }
+    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } }
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
@@ -1130,7 +1135,7 @@ function updateZones(dt) {
   for (const z of G.zones) {
     z.t += dt;
     if (z.follow && !z.follow.dead) { z.x = z.follow.x; z.y = z.follow.y; }
-    if (z.k === 'tele') { if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col); parts(z.x, z.y, 14, z.col, 5); sfx('boom'); G.shake = Math.max(G.shake, 0.15); if (!pl.dead && dist(z.x, z.y, pl.x, pl.y) < z.r + pl.r * 0.5) hurtPlayer(z.dmg, z.el, null, { aoe: 1 }); } }
+    if (z.k === 'tele') { if (z.t >= z.delay && z.safe) z.dead = true; else if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col); parts(z.x, z.y, 14, z.col, 5); sfx('boom'); G.shake = Math.max(G.shake, 0.15); if (!pl.dead && dist(z.x, z.y, pl.x, pl.y) < z.r + pl.r * 0.5) hurtPlayer(z.dmg, z.el, null, { aoe: 1 }); } }
     else if (z.k === 'meteor') { if (z.t >= z.delay) { z.dead = true; ring(z.x, z.y, z.r, z.col, 0.5); parts(z.x, z.y, 30, z.col, 8); sfx('boom'); G.shake = 0.3; aoe(z.x, z.y, z.r, e => playerHit(e, z.coeff, { school: 'sorcery', conv: z.conv || 'fire', freeze: z.freeze || 0 })); } }
     else if (z.k === 'trap') {
       if (z.t > z.delay && G.ens.some(e => !e.dead && dist(e.x, e.y, z.x, z.y) < z.r + e.r)) {
@@ -1156,7 +1161,7 @@ function updateProps() {
       const n = p.vault ? 4 : rint(2, 4); for (let i = 0; i < n; i++) dropItem(p.x, p.y, makeItem(G.floor + rint(0, 1), { mf: mfNow(), bonus: p.vault ? 2 : 1, rar: p.vault && i === 0 ? Math.max(2, rollRarityX(mfNow(), 2)) : undefined }));
       dropGold(p.x, p.y, (10 + 6 * G.floor) * rnd(0.8, 1.6) * (p.vault ? 3 : 1)); if (p.vault || chance(0.35)) dropGem(p.x, p.y, G.floor + (p.vault ? 4 : 0));
     } else if (p.k === 'shrine' && d < 0.8) {
-      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s');
+      p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s of fighting');
     } else if (p.k === 'cursed' && d < 0.8 && !G.ev) {
       p.used = true; logChoice('cursed chest'); G.ev = { k: 'curse', wave: 0, waves: 3, t: 36, x: p.x, y: p.y, gap: 0.8 };
       banner('Cursed chest', 'Break three waves before the timer runs out'); sfx('growl'); G.shake = 0.3; ring(p.x, p.y, 3, '#b46cff', 0.6);

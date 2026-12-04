@@ -157,7 +157,7 @@ function tabsFor() {
     ? [['camp', 'Camp'], ['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['forge', 'Forge'], ['trade', 'Trade'], ['stash', 'Stash'], ['gems', 'Gems'], ['chron', 'Chronicle'], ['system', 'System']]
     : [['bag', 'Bag'], ['hero', 'Hero'], ['skills', 'Skills'], ['gems', 'Gems'], ['bounties', 'Bounties'], ['chron', 'Chronicle'], ['system', 'System']];
 }
-function openPanel(tab) {
+function openPanel(tab) { UI.undo = []; UI.undoSk = [];
   if (G.mode === 'dungeon') G.paused = true;
   if (G.tut) { G.tut.opened = true; $('tut').hidden = true; }
   input.mx = input.my = 0; input.attack = false; joy.on = false;
@@ -249,7 +249,7 @@ const TABS = {
     const kv = rows => `<div class="kv two">${rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join('')}</div>`;
     const pc = v => Math.round(v) + '%';
     return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
-    <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points</span></div>
+    <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points${UI.undo && UI.undo.length ? ` <button type="button" class="mini undo" data-act="attrundo">Undo +${UI.undo[UI.undo.length - 1].n}</button>` : ''}</span></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
     <div class="attr">${Object.keys(PARAGON).map(k => `<div>${PARAGON[k][0]}<small>${PARAGON[k][1]}</small></div><b>${P.pg[k]}</b><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="1" ${P.pg.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="5" ${P.pg.pts < 5 ? 'disabled' : ''}>+5</button>`).join('')}</div>
@@ -261,7 +261,7 @@ const TABS = {
     ${G.mode === 'camp' ? `<button type="button" class="btn warn" data-act="respec" ${P.gold < 50 * P.level ? 'disabled' : ''}>${UI.confirm === 'respec' ? 'Tap again to respec' : 'Respec attributes and skills'}<small>${fmt(50 * P.level)} gold</small></button>` : ''}`;
   },
   skills() {
-    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
+    let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points${UI.undoSk && UI.undoSk.length ? ` <button type="button" class="mini undo" data-act="learnundo">Undo ${SKILLS[UI.undoSk[UI.undoSk.length - 1]].name}</button>` : ''}</span></div>
     <div class="bar">${P.bar.map((id, i) => `<div>${id ? `${skillPic(id, 'bar') || `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>`}${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
     const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null;   // your own school first
     for (const sc of Object.keys(SCHOOLS).sort((a, b) => (b === mine) - (a === mine))) {
@@ -561,8 +561,10 @@ const ACT = {
   finhome() { closeModal(); sweepLoot(); enterCamp(); if (UI.runMsg2) { UI.runMsg = (UI.runMsg ? UI.runMsg + ' ' : '') + UI.runMsg2; UI.runMsg2 = ''; renderPanel(); } return 'none'; },
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
-  attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; },
-  learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
+  attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; (UI.undo = UI.undo || []).push({ k: d.k, n }); },
+  attrundo() { const u = UI.undo && UI.undo.pop(); if (!u || P.attr[u.k] - u.n < 0) return; P.attr[u.k] -= u.n; P.pts += u.n; },
+  learnundo() { const id = UI.undoSk && UI.undoSk.pop(); if (!id || !P.skills[id]) return; P.skills[id]--; P.sp++; if (!P.skills[id]) { delete P.skills[id]; const i = P.bar.indexOf(id); if (i >= 0) P.bar[i] = null; } },
+  learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
   combine(d) { const t = +d.t; if ((P.gems[d.k + t] || 0) < 3 || t >= 4) return; addGem(d.k, t, -3); addGem(d.k, t + 1, 1); sfx('gem'); },
   toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'keepUp' || d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
@@ -583,7 +585,7 @@ const ACT = {
   },
   respec() {
     const c = 50 * P.level; if (P.gold < c) return; if (!confirmTap('respec')) return;
-    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; sfx('level');
+    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; UI.undo = []; UI.undoSk = []; sfx('level');
   },
   abandon() { if (!confirmTap('abandon')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } if (cloud.doc) cloud.doc.delete().catch(() => { }); P = null; G.pl = null; $('panel').hidden = true; $('hud').hidden = true; closeSheet(); showTitle(); return 'none'; },
   rune(d) { const i = +d.i; P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },
