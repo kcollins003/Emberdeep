@@ -14,7 +14,7 @@ with sync_playwright() as p:
         ev("""(ks)=>{ const pl=G.pl; G.ens.forEach(e=>{ e.dead=true; }); G.ens=[]; FL.bodies=[]; window.__m={}; P.god=1; S.auto=false;
           ks.forEach((k,i)=>{ const e=spawnEnemy(k, pl.x-1.8+(i%3)*1.8, pl.y-1.6+Math.floor(i/3)*2.6, 3, 0); e.aggro=false; e.hp=e.maxHp=1e6; e.face=1; e.mcd=99; e.cd=99; e.fixed=false; __m[k]=e; animFor(e.d); }); updateVis&&updateVis(); }""", g)
         page.wait_for_timeout(1300)
-        st = ev("Object.keys(__m).map(k=>k+':'+(animFor(__m[k].d)?__m[k].d._ak+(__m[k].d._at?'~':''):'FOUR-POSE')).join(' ')"); print(' ', st)
+        st = ev("Object.keys(__m).map(k=>k+':'+(animFor(__m[k].d)?(__m[k].d._an||__m[k].d._ak)+(__m[k].d._an?'*':__m[k].d._at?'~':''):'FOUR-POSE')).join(' ')"); print(' ', st)
         page.screenshot(path=f'shots/a2-{gi}-idle.png')
         ev("for(const k in __m){ const e=__m[k]; if(e.ai==='ranged') e.aimT=0.3; else if(e.ai==='charger') e.chargeT=0.3; else if(e.ai==='exploder') e.fuse=0.6; else { e.windT=0.3; } e.lt=G.pl; } G.paused=true"); page.wait_for_timeout(200); page.screenshot(path=f'shots/a2-{gi}-attack.png')
         ev("G.paused=false; for(const k in __m){ const e=__m[k]; e.windT=e.aimT=e.chargeT=e.fuse=0; e.castAt=G.time; }"); page.wait_for_timeout(180); page.screenshot(path=f'shots/a2-{gi}-cast.png')

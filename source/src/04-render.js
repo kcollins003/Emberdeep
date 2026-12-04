@@ -263,7 +263,7 @@ function render() {
     const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const img = hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1);
     { const Q = poseEnemy(e, still), wh = e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, A = animFor(e.d);
-      if (A) animDraw(e, A, still, Q, wh && (e.flash > 0.07 || e.fuse > 0), drawSprX, e.x + lx * 0.6, e.y + ly * 0.6 + 0.22 * sc, sc, e.d._at); else drawSprX(artFor(e.d, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
+      if (A) animDraw(e, A, still, Q, wh && (e.flash > 0.07 || e.fuse > 0), drawSprX, e.x + lx * 0.6, e.y + ly * 0.6 + 0.22 * sc, sc, e.d._an ? null : e.d._at); else drawSprX(artFor(e.d, Q.pose, wh) || img, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); }
     if (e.freezeT > 0) { ctx.fillStyle = 'rgba(127,212,255,0.4)'; ctx.fillRect(sx(e.x) - TS * sc * 0.4, sy(e.y) - TS * sc * 0.7, TS * sc * 0.8, TS * sc * 0.9); }
     if (e.shieldT > 0) { ctx.strokeStyle = 'rgba(241,234,216,0.85)'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y) - TS * 0.2 * sc, (e.r + 0.3) * TS, 0, 6.283); ctx.stroke(); }
     // status pips + hp bar

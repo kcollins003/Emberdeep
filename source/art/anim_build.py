@@ -25,6 +25,12 @@ CFG = {
     'bloat': {'sheets': [['bloat_a', None]], 'stride': 0.9, 'acts': M16()},
     'golem': {'sheets': [['golem_a', None]], 'stride': 1.3, 'acts': M16()},
     'bat': {'sheets': [['bat_a', None]], 'stride': 0.9, 'fly': 1, 'acts': M16()},
+    # bodies of their own for monsters that used to be recolours; "own" is the monster's name in the game, and its four-pose fallback stays the recoloured strip
+    'wolf': {'sheets': [['wolf_a', None]], 'own': 'Frost Wolf', 'stride': 1.3, 'acts': M16()},
+    'frozen': {'sheets': [['frozen_a', None]], 'own': 'Frozen Dead', 'stride': 0.8, 'acts': M16()},
+    'shade': {'sheets': [['shade_a', None]], 'own': 'Shade', 'stride': 1.0, 'acts': M16()},
+    'lurker': {'sheets': [['lurker_a', None]], 'own': 'Tunnel Lurker', 'stride': 0.8, 'acts': M16()},
+    'sapper': {'sheets': [['sapper_a', None]], 'own': 'Sapper', 'stride': 1.0, 'acts': M16()},
     # bosses painted over three images: sheet A (idle 4, attack 6, cast 6), the walk on its own (8), then hit 2 + death 6. Until the third image exists a boss has no painted death and falls the old way.
     'broodmother': {'sheets': [['broodmother_a', None], ['broodmother_w', None], ['broodmother_d', None]], 'optional': ['broodmother_d'], 'stride': 2.0, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [240, 260, 240, 220, 240]]}},
     'lich': {'sheets': [['lich_a', None], ['lich_w', None], ['lich_d', None]], 'optional': ['lich_d'], 'stride': 1.5, 'acts': {'idle': [[0, 1, 2, 3], 300], 'attack': [[4, 5, 6, 7, 8, 9], 0], 'cast': [[10, 11, 12, 13, 14, 15], 150], 'walk': [[16, 17, 18, 19, 20, 21, 22, 23], 0], 'hit': [[24, 25], 160], 'death': [[26, 27, 28, 29, 30, 31], [260, 280, 240, 220, 260]]}},
@@ -51,5 +57,6 @@ for key, c in CFG.items():
     tmp = f'{OUT}/{key}.webp'; A.save(tmp, 'WEBP', quality=84, method=6); h = hashlib.sha1(open(tmp, 'rb').read()).hexdigest()[:8]; name = f'{key}.{h}.webp'; os.rename(tmp, f'{OUT}/{name}')
     c['acts'] = {k: v for k, v in c['acts'].items() if max(v[0]) < len(frames)}   # acts whose frames are not painted yet are left out
     man[key] = {'src': 'anim/' + name, 'cell': C, 'cols': cols, 'n': len(frames), 'ref': ref, 'stride': c['stride'], 'fly': c.get('fly', 0), 'acts': c['acts']}
+    if c.get('own'): man[key]['own'] = c['own']
     print(key, len(frames), 'frames, cell', C, os.path.getsize(f'{OUT}/{name}'), 'bytes', '%.1f MB decoded' % (len(frames) * C * C * 4 / 1e6))
 json.dump(man, open(f'{OUT}/manifest.json', 'w')); print('manifest:', list(man))

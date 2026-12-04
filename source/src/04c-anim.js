@@ -21,7 +21,9 @@ function animLoad(key) {
 function animFor(d) {
   if (!animOn() || !d) return null;
   if (d._ak === undefined) artFor(d, 0);
-  const k = d._ak; if (!k || !ANIM_SRC[k]) return null;
+  // a monster that used to be a recolour of another body may have a sheet of its own now (the manifest lists it under "own")
+  if (d._an === undefined) { d._an = null; for (const q in ANIM_SRC) if (ANIM_SRC[q].own === d.name) d._an = q; }
+  const k = d._an || d._ak; if (!k || !ANIM_SRC[k]) return null;
   const A = ANIMS[k]; if (!A) { animLoad(k); return null; }
   A.used = animFloor; return A.ok ? A : null;
 }
@@ -97,7 +99,7 @@ function animDraw(e, A, still, Q, white, drawSprX, x, y, sc, tint) {
 function animBody(e) {
   const A = animFor(e.d); if (!A || !A.M.acts.death || e.egg || e.fixed || e.ai === 'exploder' || e.d.split) return false;   // what bursts or splits leaves nothing to lie there
   const pl = G.pl, d = Math.hypot(e.x - pl.x, e.y - pl.y) || 1, g = GAIT[e.d.spr];
-  FL.bodies.push({ k: e.d._ak, tint: e.d._at, x: e.x, y: e.y, sc: e.scale, face: e.face, t: G.time, kx: (e.x - pl.x) / d, ky: (e.y - pl.y) / d, lift: g === 'fly' ? 0.22 : g === 'float' ? 0.12 : 0, keep: !!e.boss });
+  FL.bodies.push({ k: e.d._an || e.d._ak, tint: e.d._an ? null : e.d._at, x: e.x, y: e.y, sc: e.scale, face: e.face, t: G.time, kx: (e.x - pl.x) / d, ky: (e.y - pl.y) / d, lift: g === 'fly' ? 0.22 : g === 'float' ? 0.12 : 0, keep: !!e.boss });
   if (FL.bodies.length > 26) { const i = FL.bodies.findIndex(b => !b.keep); FL.bodies.splice(i < 0 ? 0 : i, 1); }
   return true;
 }
