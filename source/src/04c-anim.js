@@ -11,7 +11,7 @@ function animLoad(key) {
   const M = ANIM_SRC[key], A = ANIMS[key] = { ok: false, f: [], t: {}, M, used: animFloor }, im = new Image();
   im.onload = () => {
     const C = M.cell;
-    for (let i = 0; i < M.n; i++) { const c = document.createElement('canvas'); c.width = c.height = C; c.art = 1.7 * C / M.ref; c.fk = (C - 6) / C; c.cre = 1; c.getContext('2d').drawImage(im, (i % M.cols) * C, Math.floor(i / M.cols) * C, C, C, 0, 0, C, C); A.f.push(c); }
+    for (let i = 0; i < M.n; i++) { const c = document.createElement('canvas'); c.width = c.height = C; c.art = (M.hero ? 1.98 : 1.7) * C / M.ref; c.fk = (C - 6) / C; c.cre = M.hero ? 0 : 1; c.getContext('2d').drawImage(im, (i % M.cols) * C, Math.floor(i / M.cols) * C, C, C, 0, 0, C, C); A.f.push(c); }
     A.ok = true;
   };
   im.onerror = () => { A.bad = true; };
@@ -22,7 +22,7 @@ function animFor(d) {
   if (!animOn() || !d) return null;
   if (d._ak === undefined) artFor(d, 0);
   // a monster that used to be a recolour of another body may have a sheet of its own now (the manifest lists it under "own")
-  if (d._an === undefined) { d._an = null; for (const q in ANIM_SRC) if (ANIM_SRC[q].own === d.name) d._an = q; }
+  if (d._an === undefined) { d._an = null; for (const q in ANIM_SRC) if (ANIM_SRC[q].own && ANIM_SRC[q].own === d.name) d._an = q; }
   const k = d._an || d._ak; if (!k || !ANIM_SRC[k]) return null;
   const A = ANIMS[k]; if (!A) { animLoad(k); return null; }
   A.used = animFloor; return A.ok ? A : null;
@@ -32,7 +32,7 @@ function animZone() {
   animFloor++;
   if (!animOn()) { for (const k in ANIMS) delete ANIMS[k]; return; }
   for (const e of G.ens) animFor(e.d);
-  for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1) delete ANIMS[k];
+  for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1 && !ANIMS[k].M.hero) delete ANIMS[k];
 }
 function animMem() { let b = 0; for (const k in ANIMS) { const A = ANIMS[k]; if (!A.ok) continue; let n = A.f.length; for (const t in A.t) n += A.t[t].filter(Boolean).length; for (const c of A.f) if (c.w) n++; b += n * A.M.cell * A.M.cell * 4; } return b; }
 // one frame, recoloured or whitened on first use
@@ -124,4 +124,93 @@ function flairBodies(sx, sy, drawSprX, seenAt) {
     else drawSprX(c0, bx, by + 0.22 * b.sc, b.sc, flip !== mir(fr[i]), 0, Q);
     ctx.globalAlpha = ga;
   }
+}
+
+/* ---- the hero: the same painted frames, three times over (unarmoured, standard, heavy), mixed per frame by what is worn ---- */
+// Each frame has a map of which part of the picture is head, chest, arms and legs (made at build time from the paint, art/hero_masks.py). The helm picks which painting the head
+// comes from, the chest the body, the gloves the arms, the boots the legs. Until a class has all three paintings and its map, it keeps the four poses.
+const HERO_AN = { st: -9, cs: -9, c0: 0, ht: -9, h0: 0, dead: 0, hx: 0, hy: 0, act: 'idle', on: false };
+function heroAnim() {
+  if (!animOn() || !P) return null;
+  const key = 'hero_' + (P.origin || 'warrior'), M = ANIM_SRC[key]; if (!M) return null;
+  if (!(M.mask && ANIM_SRC[key + '_l'] && ANIM_SRC[key + '_h'])) return null;      // a class keeps its four poses until all three paintings exist, so worn gear always shows
+  animLoad(key); const A = ANIMS[key]; if (!A.ok) return null;
+  {
+    animLoad(key + '_l'); animLoad(key + '_h');
+    if (!A.mk) { const mk = A.mk = { ok: false, f: [] }, im = new Image(); im.onload = () => { mk.im = im; mk.ok = true; }; im.src = M.mask; }
+    A.L = ANIMS[key + '_l']; A.H = ANIMS[key + '_h']; if (!(A.L.ok && A.H.ok && A.mk.ok)) return null;     // all or nothing, so the hero never pops between looks
+    A.mix = true;
+  }
+  A.key = key; return A;
+}
+// the four region pictures for one frame, cut from the map on first use
+function heroRegions(A, i) {
+  const mk = A.mk; if (mk.f[i]) return mk.f[i];
+  const C = A.M.cell, rows = Math.ceil(A.M.n / A.M.cols), out = [];
+  for (let k = 0; k < 4; k++) { const c = document.createElement('canvas'); c.width = c.height = C; c.getContext('2d').drawImage(mk.im, (i % A.M.cols) * C, (k * rows + Math.floor(i / A.M.cols)) * C, C, C, 0, 0, C, C); out.push(c); }
+  return mk.f[i] = out;
+}
+function heroFrame(A, i, white) {
+  let c = A.f[i]; if (!c) return null;
+  if (A.mix) {
+    const E = P.equip, look = heroLook(), tint = [E.helm, E.chest, E.gloves, E.boots].map(it => it && it.rar >= 3 ? RAR[it.rar].col : ''), T = [A.L, A, A.H];
+    const same = look[0] === look[1] && look[1] === look[2] && look[2] === look[3] && !tint.some(v => v);
+    if (same) c = T[look[0]].f[i] || c;
+    else {
+      const id = look.join('') + tint.join(','), HC = A.hc || (A.hc = {}); let fr = HC[id];
+      if (!fr) { const ks = Object.keys(HC); if (ks.length > 5) delete HC[ks[0]]; fr = HC[id] = []; }
+      if (!fr[i]) {
+        const C = c.width, o = document.createElement('canvas'), t = document.createElement('canvas'), R = heroRegions(A, i); o.width = o.height = t.width = t.height = C; o.art = c.art; o.fk = c.fk;
+        const x = o.getContext('2d'), tx = t.getContext('2d'); x.globalCompositeOperation = 'lighter';
+        for (let r = 0; r < 4; r++) {
+          tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.clearRect(0, 0, C, C); tx.drawImage(T[look[r]].f[i] || c, 0, 0);
+          if (tint[r]) { tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = 0.22; tx.fillStyle = tint[r]; tx.fillRect(0, 0, C, C); tx.globalAlpha = 1; }
+          tx.globalCompositeOperation = 'destination-in'; tx.drawImage(R[r], 0, 0); x.drawImage(t, 0, 0);
+        }
+        fr[i] = o;
+      }
+      c = fr[i];
+    }
+  }
+  if (white) { if (!c.w) { const w = document.createElement('canvas'); w.width = w.height = c.width; w.art = c.art; w.fk = c.fk; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, w.width, w.height); c.w = w; } return c.w; }
+  return c;
+}
+// which frame the hero shows now: reads the same state the old four poses read
+function heroPick(pl, A, moving) {
+  const M = A.M.acts, t = G.time, H = HERO_AN, now = performance.now() / 1000; AN.j = -1; AN.k = 0;
+  const seq = (act, fr, p) => { AN.act = act; AN.i = fr[Math.min(fr.length - 1, Math.floor(clamp(p, 0, 0.999) * fr.length))]; };
+  const loop = (act, fr, ph, fade) => { const m = fr.length, q = ((ph % 1) + 1) % 1 * m, fi = Math.floor(q), fk = q - fi; AN.act = act; AN.i = fr[fi]; if (m > 1 && fk > 1 - fade) { AN.j = fr[(fi + 1) % m]; const u = (fk - (1 - fade)) / fade; AN.k = u * u * (3 - 2 * u); } };
+  if (pl.castT > H.c0 + 0.01) H.cs = t; H.c0 = pl.castT || 0;
+  if (pl.hitT > H.h0 + 0.01) H.ht = t; H.h0 = pl.hitT || 0;
+  if (pl.dead) { if (!H.dead) H.dead = now; const D = M.death; if (!D) { AN.act = 'idle'; AN.i = M.idle[0][0]; return AN; } const fr = D[0], ms = D[1]; let age = now - H.dead, i = fr.length - 1, acc = 0, k = 0;
+    for (let q = 0; q < fr.length - 1; q++) { const d = ms[q] / 1000; if (age < acc + d) { i = q; k = (age - acc) / d; break; } acc += d; }
+    AN.act = 'death'; AN.i = fr[i]; if (i < fr.length - 1 && k > 0.55) { AN.j = fr[i + 1]; const u = (k - 0.55) / 0.45; AN.k = u * u * (3 - 2 * u); } return AN; }
+  H.dead = 0;
+  const atk = M.attack ? M.attack[0] : null, n = atk ? atk.length : 0;
+  if (pl.roll) { AN.act = 'roll'; AN.i = M.walk ? M.walk[0][2 % M.walk[0].length] : M.idle[0][0]; }
+  else if (atk && pl.leap) { const k = Math.min(1, pl.leap.t / pl.leap.dur); AN.act = 'attack'; AN.i = atk[k < 0.6 ? Math.min(1, n - 1) : Math.min(3, n - 1)]; }
+  else if (atk && pl.whirl > 0) { AN.act = 'whirl'; AN.i = atk[Math.min(3, n - 1)]; }
+  else if (atk && pl.swing) {
+    // wind-up, the blow, and a recovery that lingers: the blow frames sit where the damage lands
+    const k = Math.min(1, pl.swing.t / pl.swing.dur), cut = n >= 6 ? [0, 0.13, 0.26, 0.38, 0.56, 0.8] : [0, 0.26, 0.38, 0.62]; let fi = 0; for (let q = 0; q < Math.min(n, cut.length); q++) if (k >= cut[q]) fi = q;
+    AN.act = 'attack'; AN.i = atk[fi]; const nx = cut[fi + 1] === undefined ? 1 : cut[fi + 1], u = (k - cut[fi]) / (nx - cut[fi]); if (fi < Math.min(n, cut.length) - 1 && u > 0.6 && fi !== 1) { AN.j = atk[fi + 1]; AN.k = (u - 0.6) / 0.4; }
+  }
+  else if (M.cast && t - H.cs < 0.5) { const fr = M.cast[0], p = (t - H.cs) / 0.5, q = clamp(p, 0, 0.999) * fr.length, fi = Math.floor(q), fk = q - fi; AN.act = 'cast'; AN.i = fr[fi]; if (fi < fr.length - 1 && fk > 0.5) { AN.j = fr[fi + 1]; AN.k = (fk - 0.5) / 0.5; } }
+  else if (M.hit && t - H.ht < 0.26) seq('hit', M.hit[0], (t - H.ht) / 0.26);
+  else if (M.walk && moving) loop('walk', M.walk[0], pl.step / 2.3, 0.45);
+  else loop('idle', M.idle[0], t / (M.idle[1] / 1000 * M.idle[0].length), ANIM_FADE);
+  return AN;
+}
+// draw the hero from painted frames and note where the weapon hand is on screen (HERO_AN.hx, hy: offsets from the hero's ground point, in tiles)
+function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift) {
+  const F = heroPick(pl, A, moving), H = HERO_AN, white = pl.flash > 0 && !pl.dead, free = pl.roll || pl.leap || pl.whirl > 0;
+  if (!free) { Q.r *= 0.25; Q.sx = 1 + (Q.sx - 1) * 0.4; Q.sy = 1 + (Q.sy - 1) * 0.4; }
+  if (F.act === 'death') { Q.r = 0; Q.sx = Q.sy = 1; Q.lift = 0; lift = 0; }
+  const flip = pl.face < 0, ga = ctx.globalAlpha, c0 = heroFrame(A, F.i, white);
+  if (F.j >= 0 && !white) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga * F.k; drawSprX(heroFrame(A, F.j, false), x, y, 1, flip, lift, Q); ctx.globalAlpha = ga; }
+  else drawSprX(c0, x, y, 1, flip, lift, Q);
+  // the hand, blended across the fade so the weapon glides with it
+  const hs = A.M.hands, s = c0.art, fk = c0.fk; H.act = F.act; H.on = true;
+  if (hs) { let a = hs[F.i], u = a[0], v = a[1]; if (F.j >= 0) { const b = hs[F.j]; u += (b[0] - u) * F.k; v += (b[1] - v) * F.k; } H.hx = (flip ? -1 : 1) * Q.sx * (u - 0.5) * s; H.hy = 0.17 - (lift + Q.lift) + Q.sy * (v - fk) * s; }
+  else { H.hx = pl.face * 0.2; H.hy = -0.44 - lift; }
 }

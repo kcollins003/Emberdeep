@@ -122,7 +122,7 @@ function findItem(id) {
   i = P.stash.findIndex(x => x.id === id); if (i >= 0) return { it: P.stash[i], where: 'stash', i };
   return null;
 }
-function iconOf(it) { const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return artURL('i_' + ic) || iconURL(ic, { g: RAR[it.rar].col }); }
+function iconOf(it) { const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return artURL(itemKey(it)) || iconURL(ic, { g: RAR[it.rar].col }); }
 function cellHTML(it, o) {
   o = o || {};
   if (!it) return `<div class="cell"><span class="gh">${o.ghost || ''}</span></div>`;

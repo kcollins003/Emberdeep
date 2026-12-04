@@ -1,7 +1,8 @@
 # Pack cut animation sheets (art/pilot/*.png from pilot_slice.py) into one atlas per creature for the game, and write the manifest the build embeds.
 # usage: python3 art/anim_build.py   -> art/anim/<key>.<hash>.webp + art/anim/manifest.json
 # Frame numbers in "acts" index the packed list: sheets are joined in order, keeping only the frames named in "take".
-import json, os, hashlib, glob
+import json, os, hashlib, glob, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 P = 'art/pilot'; OUT = 'art/anim'; os.makedirs(OUT, exist_ok=True)
 M16 = lambda **kw: dict({'idle': [[0, 1], 520], 'cast': [[2, 3], 230], 'walk': [[4, 5, 6, 7], 0], 'attack': [[8, 9, 10, 11], 0], 'hit': [[12], 200], 'death': [[12, 13, 14, 15], [110, 150, 190]]}, **kw)
@@ -41,22 +42,46 @@ CFG = {
                  'acts': {'idle': [[0, 1, 2, 3], 300], 'walk': [[8, 9, 10, 11, 12, 13, 14, 15], 0], 'attack': [[4, 5, 6, 7, 16, 17], 0], 'hit': [[18, 19], 160],
                           'cast': [[20, 21, 22, 23, 24, 25], 150], 'death': [[26, 27, 28, 29, 30, 31], [260, 300, 220, 200, 260]]}},
 }
-for f in glob.glob(f'{OUT}/*.webp'): os.remove(f)
-man = {}
+# heroes: 32 frames over two sheets (A: idle 4, run 8, strike 4; B: strike 2, hit 2, cast 6, death 6), painted three times over in the same poses: standard, unarmoured (_l) and heavy (_h).
+# The three must share one cell size so they lie exactly over each other; "group" does that. The hero has no weapon in the paint: the game draws it at the hand (art/hero_masks.py finds the hands).
+HERO_ACTS = {'idle': [[0, 1, 2, 3], 300], 'walk': [[4, 5, 6, 7, 8, 9, 10, 11], 0], 'attack': [[12, 13, 14, 15, 16, 17], 0], 'hit': [[18, 19], 150], 'cast': [[20, 21, 22, 23, 24, 25], 90], 'death': [[26, 27, 28, 29, 30, 31], [200, 220, 200, 180, 260]]}
+for cls in ('warrior', 'rogue', 'sorcerer', 'conjurer'):
+    for suf, t in (('', 'std'), ('_l', 'light'), ('_h', 'heavy')):
+        CFG['hero_' + cls + suf] = {'sheets': [[f'{cls}_{t}', None], [f'{cls}_{t}_b', None]], 'stride': 1.0, 'group': 'hero_' + cls, 'hero': 1, 'acts': dict(HERO_ACTS)}
+# packing is slow, so an atlas is only rebuilt when the cut sheets it is made from have changed
+def sig(c): return hashlib.sha1(json.dumps([[n, t, os.path.getmtime(f'{P}/{n}.png'), os.path.getsize(f'{P}/{n}.png')] for n, t in c['sheets']] + [c.get('cellC', 0)]).encode()).hexdigest()
+try: OLD = json.load(open(f'{OUT}/cache.json'))
+except Exception: OLD = {}
+man = {}; NEW = {}; keep = set()
 for key, c in CFG.items():
     c['sheets'] = [sh for sh in c['sheets'] if sh[0] not in c.get('optional', []) or os.path.exists(f'{P}/{sh[0]}.json')]
     if not all(os.path.exists(f'{P}/{n}.json') for n, _ in c['sheets']): print('skip', key, '(sheets not cut yet)'); continue
+    # a group shares the largest cell any of its members needs
+    if c.get('group') and 'cellC' not in c:
+        mem = [k2 for k2, c2 in CFG.items() if c2.get('group') == c['group'] and all(os.path.exists(f'{P}/{n}.json') for n, _ in c2['sheets'])]
+        gc = max(json.load(open(f'{P}/{n}.json'))['cell'] for k2 in mem for n, _ in CFG[k2]['sheets'])
+        for k2 in mem: CFG[k2]['cellC'] = gc
+    sg = sig(c)
+    if key in OLD and OLD[key]['sig'] == sg and os.path.exists(OLD[key]['man']['src'].replace('anim/', OUT + '/')):
+        man[key] = OLD[key]['man']; NEW[key] = OLD[key]; keep.add(os.path.basename(man[key]['src'])); print(key, 'unchanged'); continue
     frames = []; ref = None
     for n, take in c['sheets']:
         m = json.load(open(f'{P}/{n}.json')); im = Image.open(f'{P}/{n}.png'); C = m['cell']; ref = ref or m['refcell']
         for i in (take if take is not None else range(m['rows'] * m['cols'])):
             fr = im.crop(((i % m['cols']) * C, (i // m['cols']) * C, (i % m['cols'] + 1) * C, (i // m['cols'] + 1) * C)); frames.append((fr, m['foot']))
     # one cell size for the creature: widest frame decides; every frame keeps its centre and stands on the same line
-    C = max(max(f.width for f, _ in frames), max(f.height for f, _ in frames)); cols = min(8, len(frames)); rows = -(-len(frames) // cols); A = Image.new('RGBA', (C * cols, C * rows), (0, 0, 0, 0))
+    C = c.get('cellC') or max(max(f.width for f, _ in frames), max(f.height for f, _ in frames)); cols = min(8, len(frames)); rows = -(-len(frames) // cols); A = Image.new('RGBA', (C * cols, C * rows), (0, 0, 0, 0))
     for i, (fr, foot) in enumerate(frames): A.alpha_composite(fr, ((i % cols) * C + (C - fr.width) // 2, (i // cols) * C + (C - 6) - foot))
     tmp = f'{OUT}/{key}.webp'; A.save(tmp, 'WEBP', quality=84, method=6); h = hashlib.sha1(open(tmp, 'rb').read()).hexdigest()[:8]; name = f'{key}.{h}.webp'; os.rename(tmp, f'{OUT}/{name}')
     c['acts'] = {k: v for k, v in c['acts'].items() if max(v[0]) < len(frames)}   # acts whose frames are not painted yet are left out
     man[key] = {'src': 'anim/' + name, 'cell': C, 'cols': cols, 'n': len(frames), 'ref': ref, 'stride': c['stride'], 'fly': c.get('fly', 0), 'acts': c['acts']}
     if c.get('own'): man[key]['own'] = c['own']
+    if c.get('hero'): man[key]['hero'] = 1
+    NEW[key] = {'sig': sg, 'man': man[key]}; keep.add(name)
     print(key, len(frames), 'frames, cell', C, os.path.getsize(f'{OUT}/{name}'), 'bytes', '%.1f MB decoded' % (len(frames) * C * C * 4 / 1e6))
+for f in glob.glob(f'{OUT}/*.webp'):
+    if os.path.basename(f) not in keep and '_m.' not in f: os.remove(f)
+json.dump(NEW, open(f'{OUT}/cache.json', 'w'))
 json.dump(man, open(f'{OUT}/manifest.json', 'w')); print('manifest:', list(man))
+# heroes: armour regions and hands, read from the paint
+import hero_masks; hero_masks.main(list(hero_masks.HERO))

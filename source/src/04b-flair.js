@@ -86,6 +86,9 @@ function artHead(d) { if (!artFor(d, 0)) return null; return (0.95 - ART[d._ak].
 // the helm picks which painting the head comes from, the chest the body, the gloves the arms and hands, the boots the legs.
 const HERO_SUF = ['_l', '', '_h'], heroArtCache = {}, heroMaskCache = {};
 function gearTier(it) { if (!it) return 0; return it.rar >= 3 || Math.floor((it.ilvl - 1) / 6) >= 3 ? 2 : 1; }
+// a weapon or off-hand has three looks too: crude for common low finds, ornate for rare-and-better or deep ones. itemKey is the picture name for any item.
+function itemTier(it) { return it.rar >= 3 || it.ilvl >= 19 ? 2 : it.rar === 0 && it.ilvl <= 8 ? 0 : 1; }
+function itemKey(it) { const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon, t = itemTier(it), k = 'i_' + ic + (t === 2 ? '_h' : t === 0 ? '_l' : ''); return ART[k] && ART[k].ok ? k : 'i_' + ic; }
 function heroLook() { const E = P.equip; return [gearTier(E.helm), gearTier(E.chest), gearTier(E.gloves), gearTier(E.boots)]; }
 function heroMasks(key) {
   const LT = ART[key + '_l'] && ART[key + '_l'].ok ? ART[key + '_l'] : null, ck = key + (LT ? 1 : 0);
@@ -600,13 +603,13 @@ function flairTorch(X, Y, u, t) {
 const dollCache = {};
 function heroDollURL() {
   if (!P) return null;
-  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + gearTier(E[sl]) + (sl === 'weapon' || sl === 'offhand' || sl === 'amulet' ? E[sl].ilvl : '') : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + ['', '_l', '_h'].map(q => ART['hero_' + P.origin + q] && ART['hero_' + P.origin + q].ok ? 1 : 0).join('');
+  const E = P.equip, sig = P.origin + '|' + SLOTS.map(sl => E[sl] ? E[sl].base + E[sl].rar + ':' + gearTier(E[sl]) + (sl === 'weapon' || sl === 'offhand' ? itemTier(E[sl]) + '.' + E[sl].ilvl : sl === 'amulet' ? E[sl].ilvl : '') : '-').join(',') + '|' + (S.pixel ? 'p' : 'a') + '|' + ['', '_l', '_h'].map(q => ART['hero_' + P.origin + q] && ART['hero_' + P.origin + q].ok ? 1 : 0).join('');
   if (dollCache[sig]) return dollCache[sig];
   const Z = 264, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d');
   const best = Math.max(0, ...SLOTS.map(sl => E[sl] ? E[sl].rar : 0)), glow = best >= 3 ? RAR[best].col : '#e2622b';
   let g = x.createRadialGradient(Z / 2, Z * 0.62, 0, Z / 2, Z * 0.62, Z * 0.6); g.addColorStop(0, hexA(glow, best >= 3 ? 0.42 : 0.2)); g.addColorStop(1, hexA(glow, 0)); x.fillStyle = g; x.fillRect(0, 0, Z, Z);
   x.fillStyle = 'rgba(0,0,0,0.45)'; x.beginPath(); x.ellipse(Z / 2, Z * 0.93, Z * 0.26, Z * 0.045, 0, 0, 6.283); x.fill();
-  const body = heroArt(0), icon = it => { if (!it) return null; const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return pic('i_' + ic) || hd(ic, { g: RAR[it.rar].col }); };
+  const body = heroArt(0), icon = it => { if (!it) return null; const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return pic(itemKey(it)) || hd(ic, { g: RAR[it.rar].col }); };
   const rim = (img, dx, dy, w, col) => { if (col) { x.shadowColor = col; x.shadowBlur = 14; } x.drawImage(img, dx, dy, w, w); x.shadowBlur = 0; };
   if (body) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(body, Z * 0.06, Z * 0.06, Z * 0.88, Z * 0.88); }
   else { x.imageSmoothingEnabled = false; x.drawImage(hd('hero', heroPal()), Z * 0.2, Z * 0.26, Z * 0.6, Z * 0.6); }

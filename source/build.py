@@ -20,7 +20,9 @@ _man = json.load(open('art/anim/manifest.json')) if os.path.exists('art/anim/man
 js = 'const ANIM_SRC = ' + json.dumps(_man, separators=(',', ':')) + ';\n' + js
 for _o in ['dist/anim', '../anim']:
     _sh.rmtree(_o, ignore_errors=True); os.makedirs(_o, exist_ok=True)
-    for _k in _man: _sh.copy('art/anim/' + _man[_k]['src'].split('/')[-1], _o)
+    for _k in _man:
+        for _f in ('src', 'mask'):
+            if _man[_k].get(_f): _sh.copy('art/anim/' + _man[_k][_f].split('/')[-1], _o)
 tpl = open('src/index.tpl.html').read().replace('/*__JS__*/', js)
 ver = re.search(r"const VERSION = '([^']+)'", js).group(1)
 

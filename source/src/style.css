@@ -420,3 +420,7 @@ body.art #tip b { color: #3a1a0a; } body.art #tip p { color: #2a1c10; } body.art
 body.art #tip .upc { color: #2f6a10; } body.art #tip .dnc { color: #9a1c12; }
 body.art #toasts div { border-radius: 3px; }
 #banner i { font-size: 16px; }
+/* the portrait breathes */
+@keyframes dollBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.022); } }
+.doll img { animation: dollBreathe 3.4s ease-in-out infinite; transform-origin: 50% 93%; }
+@media (prefers-reduced-motion: reduce) { .doll img { animation: none; } }

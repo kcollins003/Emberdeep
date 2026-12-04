@@ -221,7 +221,7 @@ function render() {
     else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
-      { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic('i_' + ic) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
+      { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic(itemKey(g.item)) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
     }
   }
   flairBodies(sx, sy, drawSprX, seenAt);
@@ -275,6 +275,8 @@ function render() {
     let pi = 0; const pip = c => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx(e.x) - TS * 0.26 + pi * DPR * 7, top - DPR * 11, DPR * 2.4, 0, 6.283); ctx.fill(); pi++; };
     if (e.burnT > 0) pip(ELCOL.fire); if (e.poisT > 0) pip(ELCOL.pois); if (e.chillT > 0) pip(ELCOL.cold); if (e.shockT > 0) pip(ELCOL.light); if (e.bleedT > 0) pip('#c8352f'); if (e.stunT > 0) pip('#ffffff');
     if (e.elite) label(e.name, sx(e.x), top - DPR * 12, RAR[e.elite].col, 10);
+    // what makes this one dangerous, as painted badges over its name
+    if (e.mods && e.mods.length && !S.pixel) { const bs = Math.round(DPR * 15), n = e.mods.length, by = Math.round((e.boss ? top - DPR * 8 : top - DPR * 25) - bs); let bx = Math.round(sx(e.x) - n * (bs + DPR) / 2); for (const m of e.mods) { const im = pic('m_' + m); if (im) { ctx.imageSmoothingEnabled = true; ctx.drawImage(im, bx, by, bs, bs); bx += bs + DPR; } } ctx.imageSmoothingEnabled = false; }
     if (e.ice || e.sleep || e.anchor || e.egg) storyEnemyMark(e, sx, sy, sc, top);
   }
   // projectiles, then every effect in play
@@ -351,18 +353,20 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   const moving = Math.hypot(input.mx, input.my) > 0.15;
   const lift = (pl.hop || 0) + (moving ? Math.abs(Math.sin(pl.step * 2.2)) * 0.05 : 0);
   let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
-  { const Q = posePlayer(pl, moving); drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
+  const HA = heroAnim(); HERO_AN.on = false;
+  { const Q = posePlayer(pl, moving); if (HA) heroDraw(pl, HA, moving, Q, drawSprX, pl.x + lx, pl.y + ly + 0.22, lift); else drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
+  if (HA && pl.dead) { ctx.imageSmoothingEnabled = false; return; }
   const oh = P.equip.offhand;
-  if (oh && !pl.whirl) { const pa = pic('i_' + BASES[oh.base].icon), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
+  if (oh && !pl.whirl) { const pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
   const sets = G.st && G.st.sets; if (sets) for (const k in sets) if (sets[k] >= 3) { ctx.strokeStyle = 'rgba(63,208,112,' + (0.35 + Math.sin(G.time * 3) * 0.15).toFixed(2) + ')'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.ellipse(sx(pl.x), sy(pl.y) + TS * 0.06, TS * 0.42, TS * 0.2, 0, 0, 6.283); ctx.stroke(); break; }
   const w = P.equip.weapon;
-  if (w && w.rar >= 3) { const gx = sx(pl.x + lx) + pl.face * TS * 0.25, gy = sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
+  if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + pl.face * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
   if (w) {
-    const b = BASES[w.base], pa = pic('i_' + b.icon), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = sx(pl.x + lx) + pl.face * TS * 0.2, hy = sy(pl.y + ly) - TS * (0.22 + lift);
+    const b = BASES[w.base], pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = HA ? sx(pl.x + lx) + HERO_AN.hx * TS : sx(pl.x + lx) + pl.face * TS * 0.2, hy = HA ? sy(pl.y + ly) + (0.22 + HERO_AN.hy) * TS : sy(pl.y + ly) - TS * (0.22 + lift);
     ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));
     if (pl.whirl > 0) ctx.rotate((pl.spin || 0) + 0.785);
     else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), half = b.proj ? 0 : G.st.arc * Math.PI / 360; flairWeaponTrail(pl, img, size, half, b); ctx.rotate(pl.dir + (b.proj ? 0 : (Math.min(1, k * 1.7) * 2 - 1) * half) + 0.785); }
-    else { if (pl.face < 0) ctx.scale(-1, 1); ctx.rotate(-0.25 + Math.sin(G.time * 2.4) * 0.05); }
+    else { if (pl.face < 0) ctx.scale(-1, 1); ctx.rotate(HA ? (HERO_AN.act === 'walk' ? -0.5 + Math.sin(pl.step * 2.7) * 0.07 : HERO_AN.act === 'cast' ? 0.1 : HERO_AN.act === 'hit' ? -0.75 : -0.25 + Math.sin(G.time * 2.4) * 0.04) : -0.25 + Math.sin(G.time * 2.4) * 0.05); }
     ctx.drawImage(img, Math.round(-size * 0.16), Math.round(-size * 0.84), size, size);
     ctx.restore();
   }

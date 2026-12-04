@@ -4,6 +4,7 @@
 #   --idle N   only the first N frames of row 1 are standing idle frames (default: the whole row)
 #   --stand a,b  frame numbers (row by row from 0) that stand at full height, for a sheet with no idle row; --stand-h 0.97 if they stand a little lower than the idle
 #   --fly [--ground a,b]  a flying creature: frames are held by the bright chest, not stood on their lowest point; the frames named after --ground lie on the floor
+#   --scale-of X   use the scale an already-cut sheet X got (a second sheet of the same character)
 #   --like X   reuse the per-frame placement of an already-cut sheet X (hero armour tiers must line up pixel for pixel with the standard one)
 # writes art/pilot/<name>.webp (atlas, COLS x ROWS cells) and art/pilot/<name>.json (cell size, foot line, drift per frame)
 import sys, os, json, numpy as np
@@ -41,6 +42,7 @@ else:
     NI = int(sys.argv[sys.argv.index('--idle') + 1]) if '--idle' in sys.argv else cols
     ST = [int(v) for v in sys.argv[sys.argv.index('--stand') + 1].split(',')] if '--stand' in sys.argv else None
     idle = sorted(b[3] - b[1] for i, (r, c, m, b) in enumerate(frames) if b and (i in ST if ST else r == 0 and c < NI)); sc = rh * (float(sys.argv[sys.argv.index('--stand-h') + 1]) if '--stand-h' in sys.argv else 1) / idle[len(idle) // 2]
+    if '--scale-of' in sys.argv: so = json.load(open(f"{OUT}/{sys.argv[sys.argv.index('--scale-of') + 1]}.json")); sc = so['scale'] * so['srcw'] / rgba.shape[1]   # a second sheet of the same character: same size as the first
     wmax = max(b[2] - b[0] for *_, b in frames if b) * sc; hmax = max(b[3] - b[1] for *_, b in frames if b) * sc
     C = int(np.ceil(max(RC, wmax * 1.25 + 8, hmax + 14) / 8) * 8); FOOT = C - 6
 A = Image.new('RGBA', (C * cols, C * rows), (0, 0, 0, 0)); info = []
