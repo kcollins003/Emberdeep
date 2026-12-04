@@ -95,26 +95,27 @@ const RARE_B = ['Fang', 'Bane', 'Oath', 'Grasp', 'Ward', 'Song', 'Mark', 'Scar',
 
 const LEGENDS = [
   { name: 'Emberbrand', base: 'sword', power: 'ember', desc: 'Every 4th hit erupts in a fire nova for 150% weapon damage.' },
-  { name: "Widow's Kiss", base: 'dagger', power: 'widow', desc: 'Your poison deals double damage and spreads when a poisoned enemy dies.' },
+  { name: "Widow's Kiss", base: 'dagger', power: 'widow', desc: 'Your strikes poison, and when a poisoned enemy dies its poison leaps to everything near it.' },
   { name: 'Stormcall', base: 'staff', power: 'storm', desc: 'Staff bolts chain to 2 more enemies.' },
   { name: 'Gravedigger', base: 'axe', power: 'grave', desc: 'Slain enemies have a 35% chance to explode for 25% of their life.' },
-  { name: 'Skullsplitter', base: 'mace', power: 'skull', desc: 'Critical hits stun for 1.5s and deal 40% more damage.' },
-  { name: 'Longwatch', base: 'spear', power: 'reach', desc: '+40% reach. Hits make enemies bleed for 60% of the damage over 3s.' },
+  { name: 'Skullsplitter', base: 'mace', power: 'skull', desc: 'Critical hits stun for 1.5s and knock the enemy back.' },
+  { name: 'Longwatch', base: 'spear', power: 'reach', desc: 'Your strikes thrust in a long line, hitting everything up to twice as far.' },
   { name: 'Bulwark of Briars', base: 'shield', power: 'briar', desc: 'Blocking releases a burst of thorns for 120% weapon damage.' },
   { name: 'Frostheart', base: 'chest', power: 'frostheart', desc: 'Enemies that strike you are frozen for 1.5s (4s cooldown).' },
-  { name: 'Windrunners', base: 'boots', power: 'wind', desc: '+20% move speed. Dodging grants +40% attack speed for 3s.' },
-  { name: 'Crown of the Hollow King', base: 'helm', power: 'crown', desc: 'Skills cost 30% less mana. Kills restore 4% mana.' },
-  { name: 'Bloodthirst Grips', base: 'gloves', power: 'thirst', desc: 'Kills grant +5% damage for 6s, stacking 10 times.' },
+  { name: 'Windrunners', base: 'boots', power: 'wind', desc: 'You can roll twice in a row before your roll needs to recover.' },
+  { name: 'Crown of the Hollow King', base: 'helm', power: 'crown', old: 1, desc: 'Skills cost 30% less mana. Kills restore 4% mana.' },
+  { name: 'Bloodthirst Grips', base: 'gloves', power: 'thirst', old: 1, desc: 'Kills grant +5% damage for 6s, stacking 10 times.' },
   { name: 'Second Wind', base: 'amulet', power: 'second', desc: 'Fatal damage instead heals you to 40% life (90s cooldown).' },
-  { name: "Leech King's Band", base: 'ring', power: 'leechking', desc: '+3% life steal. Kills heal 2% of your life.' },
+  { name: "Leech King's Band", base: 'ring', power: 'leechking', old: 1, desc: '+3% life steal. Kills heal 2% of your life.' },
   { name: 'Tome of Echoes', base: 'tome', power: 'echo', desc: '25% chance for a skill to cast a second time for free.' },
-  { name: 'Band of Avarice', base: 'ring', power: 'avarice', desc: '+50% gold find. Gold flies to you from afar and heals 1% life.' },
+  { name: 'Band of Avarice', base: 'ring', power: 'avarice', old: 1, desc: '+50% gold find. Gold flies to you from afar and heals 1% life.' },
+  // old: 1 = retired in 3.6 (only numbers). It no longer drops but keeps working for heroes who own it or have it in the Codex.
   // ---- relics: each one changes how a skill or a habit works. sk = the skill it bends, sch = whose school it favours
   { name: "Reaper's Due", base: 'axe', power: 'reaper', sch: 'might', sk: 'cleave', desc: 'When Cleave kills, it is ready again at once and its mana is returned.' },
   { name: 'Lodestone Greaves', base: 'boots', power: 'gravity', sch: 'might', sk: 'leap', desc: 'Leap Slam drags every enemy nearby into the place you land.' },
   { name: 'Horn of the Last Stand', base: 'amulet', power: 'banner', sch: 'might', sk: 'warcry', desc: 'While War Cry lasts, each strike hurls a shockwave for 80% weapon damage.' },
   { name: 'Stormspindle', base: 'sword', power: 'cyclone', ask: 1, sch: 'might', sk: 'whirl', desc: 'Whirlwind does not stop: it spins at full speed until your mana runs dry. Use it again to stop.' },
-  { name: 'Juggernaut Plate', base: 'chest', power: 'juggernaut', sch: 'might', desc: 'Your roll is a ram: enemies in the way take 100% weapon damage and are stunned. Roll recovers 30% faster.' },
+  { name: 'Juggernaut Plate', base: 'chest', power: 'juggernaut', sch: 'might', desc: 'Your roll is a ram: enemies in the way take 100% weapon damage and are stunned.' },
   { name: 'Bloodprice Signet', base: 'ring', power: 'bloodprice', ask: 1, desc: 'Skills are paid for in life, not mana, and deal 25% more damage.' },
   { name: 'Boots of the Returning Shade', base: 'boots', power: 'recall', ask: 1, sch: 'finesse', sk: 'dash', desc: 'A moment after Shadow Dash you snap back to where you began, cutting everything on the way again.' },
   { name: 'Halo of Razors', base: 'ring', power: 'orbit', ask: 1, sch: 'finesse', sk: 'knives', desc: 'Fan of Knives no longer flies out: the blades circle you for 5s, cutting whatever comes near.' },
@@ -134,6 +135,25 @@ const LEGENDS = [
   { name: 'Knife of the Last Rite', base: 'dagger', power: 'sacrifice', ask: 1, sch: 'conjure', sk: 'pact', desc: 'Dark Pact spends your weakest minion: it bursts for 500% damage and the pact lasts twice as long.' },
   { name: "Overseer's Mask", base: 'helm', power: 'overseer', ask: 1, sch: 'conjure', desc: 'You deal half damage. Your minions deal 80% more and take half.' },
   { name: 'Soulharvest Loop', base: 'ring', power: 'souls', sch: 'conjure', desc: 'Each minion kill gives you a soul (up to 10). Your next skill spends them: +12% damage each, for you and your minions, for 5s.' },
+  // ---- 3.6 cross-school powers: each makes one school's skill do another school's trick. sk = the skill it bends, sch and sch2 = the two schools
+  { name: 'Rimequake Greaves', base: 'boots', power: 'rimequake', sch: 'might', sch2: 'sorcery', sk: 'leap', desc: 'Leap Slam lands with a Frost Nova.' },
+  { name: 'Bonefall Helm', base: 'helm', power: 'bonefall', sch: 'might', sch2: 'conjure', sk: 'leap', desc: 'Leap Slam raises 2 skeletons where you land, for 15s.' },
+  { name: 'Warhorn of the Pack', base: 'amulet', power: 'warhorn', sch: 'might', sch2: 'conjure', sk: 'warcry', desc: 'War Cry fires up your minions too. With no minions, it calls 2 Spirit Wolves.' },
+  { name: 'Cinderwhirl Plate', base: 'chest', power: 'cinderwhirl', sch: 'might', sch2: 'sorcery', sk: 'whirl', desc: 'While Whirlwind spins, it throws a Fireball every half second.' },
+  { name: "Conductor's Ring", base: 'ring', power: 'conductor', sch: 'sorcery', sch2: 'conjure', sk: 'chain', desc: 'Chain Lightning also leaps through your minions, charging them: for 5s they strike with lightning, harder.' },
+  { name: 'Starfall Wolves', base: 'gloves', power: 'starwolf', sch: 'conjure', sch2: 'sorcery', sk: 'wolf', desc: 'When a Spirit Wolf fades or falls, a small Meteor drops where it stood.' },
+  { name: "Golem's Last Breath", base: 'amulet', power: 'lastbreath', sch: 'conjure', sch2: 'sorcery', sk: 'golem', desc: 'When your Bone Golem dies it bursts in a Frost Nova and gives you Iron Skin for 6s.' },
+  { name: 'Pact of Embers', base: 'ward', power: 'emberpact', sch: 'conjure', sch2: 'sorcery', sk: 'pact', desc: 'Dark Pact also burns in you: for 6s your skills cost life, not mana, and hit 50% harder.' },
+  { name: 'Emberstep Boots', base: 'boots', power: 'emberstep', sch: 'finesse', sch2: 'sorcery', desc: 'Your roll leaves a trail of fire behind you.' },
+  { name: 'Echo Tome', base: 'tome', power: 'echoroll', sch: 'sorcery', sch2: 'finesse', desc: 'Rolling casts your last skill again for free, at half strength (once every 2s).' },
+  { name: 'Shatterfang', base: 'dagger', power: 'shatterfang', sch: 'finesse', sch2: 'sorcery', desc: 'A critical hit on a frozen enemy shatters it, freezing everything near it.' },
+  { name: 'Thornhide Mantle', base: 'chest', power: 'thornhide', sch: 'might', sch2: 'finesse', sk: 'whirl', desc: 'Whirlwind gives you Iron Skin and keeps it up while you spin. Enemies that strike you through Iron Skin are hurt back.' },
+  { name: 'Collar of the Hunt', base: 'amulet', power: 'collar', sch: 'conjure', sch2: 'might', desc: "Your minions' kills count for Bloodlust: they heal you, and the minion that made the kill." },
+  { name: 'Splitfire Staff', base: 'staff', power: 'splitfire', sch: 'sorcery', sch2: 'finesse', sk: 'fireball', desc: 'When a Fireball kills, it splits into 3 smaller Fireballs that fly on.' },
+  { name: 'Cinder Flask', base: 'ring', power: 'cinderflask', sch: 'sorcery', sch2: 'might', desc: 'Your flask becomes a fire bomb thrown at the nearest enemy. It heals you more for each enemy it hits.' },
+  { name: 'Glass Ember', base: 'ring', power: 'glassember', ask: 1, desc: 'You deal double damage, and have half the life.' },
+  { name: 'Gravecleaver', base: 'axe', power: 'gravecleaver', sch: 'might', sch2: 'conjure', sk: 'cleave', desc: 'Enemies killed by Cleave rise as skeletons for 15s (up to 4).' },
+  { name: 'Stormlash Spear', base: 'spear', power: 'stormlash', sch: 'finesse', sch2: 'sorcery', desc: 'Every 5th strike also casts Chain Lightning.' },
 ];
 const LEGEND_BY_POWER = {}; LEGENDS.forEach(l => LEGEND_BY_POWER[l.power] = l);
 
@@ -297,27 +317,29 @@ SPR.bracer = SPR.gloves; SPR.pal = SPR.hound; SPR.ward = SPR.gem;      // pixel-
 const BASEPAL = { k: '#140f0d', w: '#f1ead8', f: '#e0b08a', m: '#aab0b8', h: '#6a4a2a', g: '#4ad0c0', y: '#e0b23c', r: '#d8352f', l: '#3a2a1a', b: '#7a5a3a', d: '#4a3622', s: '#8a8a94', t: '#5a4a3a' };
 
 /* ---- phase 1: runes, sets, events ---- */
-// one of two runes per active skill, chosen at rank 3
+// three runes per active skill, chosen at rank 3; each changes the skill's shape
 const RUNES = {
-  cleave: [['rend', 'Rend', 'Enemies hit bleed for the same damage again over 4s.'], ['wave', 'Shockwave', 'Also sends a wave through everything ahead for 120% damage.']],
-  leap: [['quake', 'Aftershock', 'The ground keeps shaking for 3s: 60% damage every half second.'], ['bound', 'Bound', 'Costs no mana and recharges 40% faster.']],
-  warcry: [['rally', 'Rallying Cry', 'Also heals 30% of your life.'], ['dread', 'Dread Howl', 'Enemies caught are slowed and take 25% more damage for 6s.']],
-  whirl: [['vortex', 'Vortex', 'Drags nearby enemies into the blades.'], ['pyre', 'Pyre', 'The spin deals fire damage and sets enemies burning.']],
-  dash: [['backstab', 'Backstab', 'Your next strike within 3s always crits for double damage.'], ['trail', 'Cinder Trail', 'Leaves a line of fire for 3s: 40% damage every half second.']],
-  knives: [['pierce', 'Razor Wind', 'Knives pass through every enemy in their path.'], ['cone', 'Focused Throw', 'All twelve knives fly in a tight cone at your target.']],
-  flurry: [['rush', 'Blood Rush', '+4% life steal while the flurry lasts.'], ['tempest', 'Tempest', 'Each strike arcs lightning to another enemy for 50% damage.']],
-  trap: [['cluster', 'Cluster', 'Drops three traps instead of one.'], ['frost', 'Frost Trap', 'Deals cold damage and freezes for 2s when it bursts.']],
-  fireball: [['volley', 'Volley', 'Throws three fireballs in a spread, each for 60% of the damage.'], ['napalm', 'Napalm', 'Leaves burning ground for 4s: 35% damage every half second.']],
-  nova: [['shatter', 'Shatter', 'Frozen enemies that die burst in ice for 100% damage.'], ['rime', 'Rime Guard', 'You take 40% less damage for 4s after casting.']],
-  chain: [['overload', 'Overload', 'Each jump hits 15% harder than the last.'], ['conduit', 'Conduit', 'Restores 4 mana for every enemy struck.']],
-  meteor: [['shower', 'Shower', 'Three smaller meteors fall around the target, each for 45% of the damage.'], ['comet', 'Comet', 'Deals cold damage and freezes for 2s.']],
+  cleave: [['rend', 'Rend', 'Enemies hit bleed for the same damage again over 4s.'], ['wave', 'Shockwave', 'Also sends a wave through everything ahead for 120% damage.'], ['round', 'Full Circle', 'Cleave sweeps all the way around you.']],
+  leap: [['quake', 'Aftershock', 'The ground keeps shaking for 3s: 60% damage every half second.'], ['bound', 'Bound', 'Costs no mana and recharges 40% faster.'], ['ring', 'Shock Ring', 'Landing sends eight shockwaves rolling outward.']],
+  warcry: [['rally', 'Rallying Cry', 'Also heals 30% of your life.'], ['dread', 'Dread Howl', 'Enemies caught are slowed and take 25% more damage for 6s.'], ['pull', 'War Drum', 'Pulls enemies in close instead of pushing them away.']],
+  whirl: [['vortex', 'Vortex', 'Drags nearby enemies into the blades.'], ['pyre', 'Pyre', 'The spin deals fire damage and sets enemies burning.'], ['hunt', 'Hunting Spin', 'You spin toward the nearest enemy and chase it.']],
+  dash: [['backstab', 'Backstab', 'Your next strike within 3s always crits for double damage.'], ['trail', 'Cinder Trail', 'Leaves a line of fire for 3s: 40% damage every half second.'], ['double', 'Double Dash', 'Dashes again at once, straight at the nearest enemy.']],
+  knives: [['pierce', 'Razor Wind', 'Knives pass through every enemy in their path.'], ['cone', 'Focused Throw', 'All twelve knives fly in a tight cone at your target.'], ['return', 'Boomerang', 'The knives fly out, then come back to you, cutting again.']],
+  flurry: [['rush', 'Blood Rush', '+4% life steal while the flurry lasts.'], ['tempest', 'Tempest', 'Each strike arcs lightning to another enemy for 50% damage.'], ['round', 'Whirling Blades', 'Strikes hit all around you. Shots fly three ways.']],
+  trap: [['cluster', 'Cluster', 'Drops three traps instead of one.'], ['frost', 'Frost Trap', 'Deals cold damage and freezes for 2s when it bursts.'], ['lure', 'Lure', 'The trap draws nearby enemies toward it before it bursts.']],
+  fireball: [['volley', 'Volley', 'Throws three fireballs in a spread, each for 60% of the damage.'], ['napalm', 'Napalm', 'Leaves burning ground for 4s: 35% damage every half second.'], ['bounce', 'Ricochet', 'After it bursts, the fireball bounces on to the nearest other enemy.']],
+  nova: [['shatter', 'Shatter', 'Frozen enemies that die burst in ice for 100% damage.'], ['rime', 'Rime Guard', 'You take 40% less damage for 4s after casting.'], ['aim', 'Frost Bloom', 'The nova blooms around your target, not around you.']],
+  chain: [['overload', 'Overload', 'Each jump hits 15% harder than the last.'], ['conduit', 'Conduit', 'Restores 4 mana for every enemy struck.'], ['web', 'Storm Web', 'Strikes every enemy near you at once instead of jumping.']],
+  meteor: [['shower', 'Shower', 'Three smaller meteors fall around the target, each for 45% of the damage.'], ['comet', 'Comet', 'Deals cold damage and freezes for 2s.'], ['follow', 'Homing', 'The meteor follows your target until it lands.']],
 };
+// Six sets, one for each pair of schools. Bonuses at two and three pieces change how skills work; none adds plain numbers.
 const SETS = {
-  grave: { name: "Gravewarden's Oath", pieces: { helm: "Gravewarden's Visage", chest: "Gravewarden's Plate", shield: "Gravewarden's Wall" }, b2: { armorPct: 25, block: 8 }, t2: '+25% armor and +8% block.', t3: 'Might skills deal 40% more damage. Being struck heals 3% of your life.' },
-  night: { name: "Nightstalker's Guile", pieces: { gloves: "Nightstalker's Grips", boots: "Nightstalker's Tread", amulet: "Nightstalker's Fang" }, b2: { crit: 8, move: 10 }, t2: '+8% critical chance and +10% move speed.', t3: 'Finesse skills deal 40% more damage. Kills reset Shadow Dash.' },
-  archon: { name: "Archon's Regalia", pieces: { helm: "Archon's Circlet", tome: "Archon's Codex", ring: "Archon's Seal" }, b2: { mana: 40, mpRegen: 2 }, t2: '+40 mana and +2 mana regen.', t3: 'Sorcery skills deal 40% more damage. Skills have a 20% chance to cost no mana.' },
-  blood: { name: 'Bloodmoon Rites', pieces: { chest: 'Bloodmoon Harness', gloves: 'Bloodmoon Claws', ring: 'Bloodmoon Band' }, b2: { leech: 2, aspd: 10 }, t2: '+2% life steal and +10% attack speed.', t3: 'Below half life: 40% more damage and 20% more attack speed.' },
-  fool: { name: "Fortune's Folly", pieces: { boots: "Fool's Slippers", amulet: "Fool's Charm", ring: "Fool's Loop" }, b2: { mf: 40, gf: 60 }, t2: '+40% magic find and +60% gold find.', t3: 'Elites and bosses drop one more item. +12% move speed.' },
+  pyre: { name: 'Pyreguard', sch: ['might', 'sorcery'], pieces: { helm: 'Pyreguard Helm', gloves: 'Pyreguard Gauntlets', boots: 'Pyreguard Sabatons' }, t2: 'Fire skills give you Iron Skin for 4s.', t3: 'Whirlwind throws a ring of Fireballs when it starts, and again every 1.5s while it spins.' },
+  grave: { name: "Gravewarden's Oath", sch: ['might', 'conjure'], pieces: { helm: "Gravewarden's Visage", chest: "Gravewarden's Plate", shield: "Gravewarden's Wall" }, t2: 'War Cry fires up your minions too, and mends them fully.', t3: 'Leap Slam pulls your minions to where you land, and each makes a free attack.' },
+  fool: { name: 'Stormdancer', sch: ['finesse', 'sorcery'], pieces: { boots: 'Stormdancer Slippers', amulet: 'Stormdancer Charm', ring: 'Stormdancer Loop' }, t2: 'Rolling gives you +30% Speed for 3s.', t3: 'Every roll casts Chain Lightning.' },
+  blood: { name: 'Bloodmoon Rites', sch: ['might', 'finesse'], pieces: { chest: 'Bloodmoon Harness', gloves: 'Bloodmoon Claws', ring: 'Bloodmoon Band' }, t2: 'Shadow Dash ends in a free Cleave.', t3: 'Leap Slam lands with a Fan of Knives.' },
+  night: { name: "Nightstalker's Pack", sch: ['finesse', 'conjure'], pieces: { gloves: "Nightstalker's Grips", boots: "Nightstalker's Tread", amulet: "Nightstalker's Fang" }, t2: 'Shadow Dash brings your minions with you, and each strikes where you stop.', t3: 'Your minions share your Blade Flurry, and their kills make Shadow Dash ready again.' },
+  archon: { name: "Archon's Regalia", sch: ['sorcery', 'conjure'], pieces: { helm: "Archon's Circlet", tome: "Archon's Codex", ring: "Archon's Seal" }, t2: 'Your minions strike with the element of your last spell: fire, cold or lightning.', t3: 'Each Fireball, Frost Nova, Chain Lightning or Meteor you cast makes every minion burst in that element.' },
 };
 MON.hoarder = { name: 'Hoarder', spr: 'goblin', pal: { g: '#e0b23c', e: '#c9962a', l: '#7a4a1a' }, hp: 7, dmg: 0, spd: 3.6, ai: 'flee', r: 0.3, xp: 5 };
 
@@ -334,10 +356,10 @@ Object.assign(SKILLS, {
   reap: { school: 'conjure', name: 'Reaping', ab: 'Re', desc: r => `Each kill by a minion restores ${r * 2} mana and ${(r * 0.5).toFixed(1)}% of your life.` },
 });
 Object.assign(RUNES, {
-  raise: [['archer', 'Bone Archers', 'Skeletons fight with bows from range.'], ['burst', 'Volatile', 'A skeleton that falls explodes for 150% damage.']],
-  wolf: [['pack', 'Pack', 'Calls three wolves instead of two.'], ['frost', 'Frostfang', 'Bites deal cold damage and chill.']],
-  golem: [['magma', 'Molten Core', 'Burns everything near it for 40% damage every half second.'], ['bulwark', 'Bulwark', 'You take 20% less damage while the golem stands.']],
-  pact: [['feast', 'Feast', 'While it lasts, every minion hit heals you 1% of your life.'], ['nova', 'Death Pulse', 'Each minion releases a pulse for 100% damage.']],
+  raise: [['archer', 'Bone Archers', 'Skeletons fight with bows from range.'], ['burst', 'Volatile', 'A skeleton that falls explodes for 150% damage.'], ['brute', 'Bone Brute', 'Raises one big skeleton with twice the life and damage. You hold one, two at rank 5.']],
+  wolf: [['pack', 'Pack', 'Calls three wolves instead of two.'], ['frost', 'Frostfang', 'Bites deal cold damage and chill.'], ['maul', 'Maul', 'Each bite also hits everything around the target.']],
+  golem: [['magma', 'Molten Core', 'Burns everything near it for 40% damage every half second.'], ['bulwark', 'Bulwark', 'You take 20% less damage while the golem stands.'], ['drop', 'Golem Drop', 'The golem crashes down on your target and slams at once.']],
+  pact: [['feast', 'Feast', 'While it lasts, every minion hit heals you 1% of your life.'], ['nova', 'Death Pulse', 'Each minion releases a pulse for 100% damage.'], ['charge', 'Onslaught', 'Your minions leap to your target at once.']],
 });
 ORIGINS.conjurer = { name: 'Gravecaller', blurb: 'Lets the dead do the dying. Every body raised is one more blade.', attr: { str: 4, dex: 4, int: 5, vit: 11 }, gear: ['staff', 'tome'], skill: 'raise', pal: { h: '#5a3a7a', b: '#7a4aa8', c: '#3a2450' } };
 const ALLY = {
@@ -346,6 +368,7 @@ const ALLY = {
   pal: { spr: 'hound', pal: { h: '#b98a5a' }, r: 0.24, spd: 5.9, aps: 1.3, scale: 0.72, _an: 'wolf', pet: 1 },      // the companion off-hand: a real hound at heel
   golem: { spr: 'ogre', art: 'golem', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
 };
+ALLY.brute = Object.assign({}, ALLY.skel, { r: 0.4, spd: 4, aps: 0.85, scale: 1.4 });     // the Bone Brute rune: one big skeleton
 MON.priest = { name: 'Grave Priest', spr: 'mage', pal: { p: '#c9c2a0', s: '#e0b23c', y: '#8fdc4a' }, hp: 0.9, dmg: 0.7, spd: 2.3, ai: 'healer', el: 'phys', r: 0.32, pcol: '#c9f0a0', xp: 1.5 };
 MON.lurker = { name: 'Tunnel Lurker', spr: 'spider', pal: { b: '#7a2a2a' }, hp: 1.3, dmg: 1.5, spd: 3.6, ai: 'melee', lurk: 1, el: 'pois', r: 0.32, xp: 1.3 };
 MON.stalker = { name: 'Snow Stalker', spr: 'hound', pal: { h: '#f1f6fa' }, hp: 1.2, dmg: 1.5, spd: 3.8, ai: 'melee', lurk: 1, el: 'cold', r: 0.32, xp: 1.3, res: { cold: 0.5 } };
@@ -396,11 +419,11 @@ const VERSION = '3.5.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
-  ['Attributes', `<p><b>Strength</b> raises sword, axe, mace and Might damage, and adds armor.</p><p><b>Dexterity</b> raises dagger, spear and Finesse damage, critical chance, attack speed and dodge.</p><p><b>Intellect</b> raises staff and Sorcery damage, and mana.</p><p><b>Vitality</b> raises life and Conjuring damage.</p><p>You gain 5 attribute points and 1 skill point a level, up to level 40. After that, experience earns paragon points with no limit.</p>`],
+  ['Attributes', `<p>Attributes are quiet scaling. With <b>Auto</b> on (the switch in Hero) your points go where your build needs them.</p><p><b>Strength</b> raises sword, axe, mace and Might damage, and adds armor.</p><p><b>Dexterity</b> raises dagger, spear and Finesse damage, critical chance, attack speed and dodge.</p><p><b>Intellect</b> raises staff and Sorcery damage, and mana.</p><p><b>Vitality</b> raises life and Conjuring damage.</p><p>You gain 5 attribute points and 1 skill point a level, up to level 40. After that, experience earns paragon points with no limit.</p>`],
   ['Damage and ailments', `<p><b>Physical</b> damage is reduced by armor. The four elements are reduced by their resists, which cap at 75%, and armor also takes a third of its usual share off elemental hits.</p><p><b>Fire</b> sets enemies burning. <b>Cold</b> chills and slows; some skills freeze outright. <b>Lightning</b> shocks, so the enemy takes 25% more damage. <b>Poison</b> stacks and lingers.</p><p>Monsters use the same elements on you. Check a zone's monsters and bring the matching resist.</p>`],
-  ['Loot', `<p>Gear comes in grades, and each means one thing. <b>Common</b> is scrap: from floor 3 it falls as forge materials, not as a piece. <b style="color:#6f9bff">Magic</b> has one stat line: a small, clear bump. <b style="color:#f4d24a">Rare</b> has two lines, three from floor 16, and is the backbone of your gear. <b style="color:#ff8b2b">Legendary</b> has two strong lines and a power that changes how you play. <b style="color:#3fd070">Set</b> pieces have two strong lines and bonuses at two and three worn.</p><p>Every piece says one word against what you wear. <b style="color:#8fdc4a">Upgrade</b>: better. <b style="color:#e8584a">Downgrade</b>: worse. <b style="color:#e0b23c">Different</b>: about the same, or it carries or costs a power or set piece, so it is your call. Under the word are two numbers, Damage and Toughness. Tap Details for everything else. The same words float over drops on the floor.</p><p>A floor gives a handful of pieces, with at least one Rare. Most are rolled for your hero: your weapons, your highest attribute, your schools. Legendaries come every few floors, and if four floors pass without one, the next Rare becomes one. From floor 16 a piece can be <b style="color:#ff8b2b">Ember-touched</b>: one line is half again as strong.</p><p>In the Bag: <b>Auto-equip</b> puts a piece on only when it is no worse on Damage and Toughness and better on one. The <b>Loot filter</b> turns drops you do not care for into scrap. <b>Salvage all</b> clears a grade in one go. <b>Lock</b> a piece from its card to protect it.</p>`],
+  ['Loot', `<p>Gear comes in grades, and each means one thing. <b>Common</b> is scrap: from floor 3 it falls as forge materials, not as a piece. <b style="color:#6f9bff">Magic</b> has one stat line: a small, clear bump. <b style="color:#f4d24a">Rare</b> has two lines, three from floor 16, and is the backbone of your gear. <b style="color:#ff8b2b">Legendary</b> has two strong lines and a power that changes how a skill works. <b style="color:#3fd070">Set</b> pieces join two schools: each set has bonuses at two and three worn that make one school's skill do another's trick.</p><p>Every piece says one word against what you wear. <b style="color:#8fdc4a">Upgrade</b>: better. <b style="color:#e8584a">Downgrade</b>: worse. <b style="color:#e0b23c">Different</b>: about the same, or it carries or costs a power or set piece, so it is your call. Under the word are two numbers, Damage and Toughness. Tap Details for everything else. The same words float over drops on the floor.</p><p>A floor gives a handful of pieces, with at least one Rare. Most are rolled for your hero: your weapons, your highest attribute, your schools. Legendaries come every few floors, and if four floors pass without one, the next Rare becomes one. From floor 16 a piece can be <b style="color:#ff8b2b">Ember-touched</b>: one line is half again as strong.</p><p>In the Bag: <b>Auto-equip</b> puts a piece on only when it is no worse on Damage and Toughness and better on one. The <b>Loot filter</b> turns drops you do not care for into scrap. <b>Salvage all</b> clears a grade in one go. <b>Lock</b> a piece from its card to protect it.</p>`],
   ['Forge and gems', `<p><b>Salvage</b> turns gear into materials. <b>Temper</b> adds 8% damage or armor a level, up to +10. <b>Reroll one stat line</b> swaps a line for another kind, and binds the piece to that one line. You can add sockets, raise Common to Magic and Magic to Rare.</p><p><b>Reawaken</b> lifts a legendary or set piece to your current depth for a Soul Ember, so a favorite never has to be retired. <b>Recast</b> turns a set piece into another piece of its set.</p><p><b>Gems</b> come in three colours and do the same in any socket: Ruby adds damage, Sapphire adds life, Emerald adds recovery. Three of a kind join into the next grade on their own. <b>Legendary gems</b> are bought and ranked up with rift shards.</p><p>The <b>gambler</b> takes Arcane Dust for a mystery piece of the slot you name. He is for filling a slot, not for finding legendaries.</p>`],
-  ['Skills and runes', `<p><b>Talents</b> come every five levels: pick one of three, and swap freely at camp. They sit at the top of the Skills tab.</p><p>There are four schools: Might, Finesse, Sorcery and Conjuring. Any hero can learn any skill; your origin only sets where you start. Each school has four active skills for your bar and four passives.</p><p>Skills rank up to 5. At <b>rank 3</b> an active skill takes one of two <b>runes</b> that change how it works, and you can swap freely. You can respec everything at camp for gold.</p>`],
+  ['Skills and runes', `<p><b>Talents</b> come every five levels: pick one of three, and swap freely at camp. They sit at the top of the Skills tab.</p><p>There are four schools: Might, Finesse, Sorcery and Conjuring. Any hero can learn any skill; your origin only sets where you start. Each school has four active skills for your bar and four passives.</p><p>Skills rank up to 5. At <b>rank 3</b> an active skill takes one of three <b>runes</b> that change its shape. Swap them any time you are out of a fight. You can respec everything at camp for gold.</p><p>Each talent gives something big and costs something. <b>Attribute points</b> are spent for you as you level unless you switch Auto off in Hero.</p><p>A <b>legendary power</b> changes a skill's rules. Some cross schools: Leap Slam that lands with a Frost Nova, Whirlwind that throws Fireballs. Salvage a legendary to keep its power in the <b>Codex</b>, and bind one Weapon, Armor and Jewel power at camp for free. The slots open at floors 10, 15 and 25.</p>`],
   ['The dungeon', `<p>A boss guards every fifth floor. <b>Elites</b> carry one or two powers named in their title; <b>mini-bosses</b> carry three and guard the stairs.</p><p><b>Hoarders</b> flee with a sack of gold and vanish after 14 seconds. <b>Cursed chests</b> start three timed waves. <b>Shrines</b> grant a minute-long blessing. A <b>cracked wall</b> that glints hides a vault: strike it.</p><p>Spike plates flash red before they fire and hurt monsters too. Vents blast their zone's element. <b>Red barrels</b> explode.</p>`],
   ['Endgame', `<p><b>Keystones</b> drop from bosses on floor 10 and deeper, mini-bosses, elites and cursed chests. One opens a <b>rift</b>: four minutes to kill enough to draw out the Guardian and slay it. Sealing it in time pays rift shards and unlocks the next rank.</p><p>Killing the floor 20 boss unlocks <b>Dread</b>. Each tier gives monsters 45% more life and 22% more damage, and gives you more experience, gold and magic find, with loot three levels higher.</p><p>The <b>daily trial</b> is one floor, laid out the same for everyone, with a mutator that changes each day. <b>Hardcore</b> heroes die for good.</p>`],
 ];
@@ -422,16 +445,16 @@ const FEATS = [
   ['hc10', 'Fearless', 'Reach floor 10 on a hardcore hero.', () => P.hc && P.maxFloor >= 10],
 ];
 
-/* ---- talents: one choice of three every five levels ---- */
+/* ---- talents: one keystone of three every five levels. Each has an upside and a downside. ---- */
 const TALENTS = [
-  { lvl: 5, opts: [['brute', 'Brute', '+12% to all damage.'], ['stalwart', 'Stalwart', '+15% life.'], ['quickstep', 'Quickstep', 'Roll is ready 30% sooner. +8% movement speed.']] },
-  { lvl: 10, opts: [['execute', 'Executioner', '+30% damage to enemies below 30% life.'], ['secondwind', 'Second Wind', 'The flask heals 25% more and holds one more charge.'], ['momentum', 'Momentum', '+30% damage for 2 seconds after a roll.']] },
-  { lvl: 15, opts: [['warded', 'Warded', '+20% to all resistances.'], ['bloodlust', 'Bloodlust', 'Every kill heals 3% of your life.'], ['flow', 'Arcane Flow', 'Skills cost 15% less mana. +25% mana regeneration.']] },
-  { lvl: 20, opts: [['slayer', 'Giant Slayer', '+20% damage to elites, mini-bosses and bosses.'], ['crowd', 'Crowd Breaker', '+15% damage while three or more enemies are close.'], ['glass', 'Glass Cannon', '+25% damage, but 12% less life.']] },
-  { lvl: 25, opts: [['thick', 'Thick Skin', 'Take 10% less damage from everything.'], ['evasive', 'Evasive', '+10% chance to dodge.'], ['retaliate', 'Retaliation', '+20% damage for 3 seconds after you are hit.']] },
-  { lvl: 30, opts: [['overcharge', 'Overcharge', '+40% critical damage.'], ['precision', 'Precision', '+8% critical chance.'], ['relentless', 'Relentless', '+12% attack speed.']] },
-  { lvl: 35, opts: [['fortune', 'Fortune', '+40% magic find and gold find.'], ['soulfire', 'Soulfire', 'Skill cooldowns are 15% shorter.'], ['juggernaut', 'Juggernaut', '+25% armor.']] },
-  { lvl: 40, opts: [['undying', 'Undying', 'Once per floor, a killing blow leaves you at 30% life instead.'], ['avatar', 'Avatar', '+10% damage, +10% life and +6% movement speed.'], ['conqueror', 'Conqueror', '+18% to all damage.']] },
+  { lvl: 5, opts: [['brute', 'Brute', 'Strikes deal 25% more damage. Skills cost 20% more mana.'], ['stalwart', 'Stalwart', '+25% life. You move 8% slower.'], ['quickstep', 'Quickstep', 'Roll is ready twice as fast. You take 10% more damage.']] },
+  { lvl: 10, opts: [['execute', 'Executioner', '+50% damage to enemies below 30% life, 15% less to those above 70%.'], ['secondwind', 'Second Wind', 'The flask holds 2 more charges, but each heals 25% less.'], ['momentum', 'Momentum', '+40% damage for 2s after a roll, 10% less the rest of the time.']] },
+  { lvl: 15, opts: [['warded', 'Warded', '+25% to all resists. 20% less armor.'], ['bloodlust', 'Bloodlust', 'Every kill heals 4% of your life. Your life no longer regenerates.'], ['flow', 'Arcane Flow', 'Skills cost 40% less mana. Cooldowns are 15% longer.']] },
+  { lvl: 20, opts: [['slayer', 'Giant Slayer', '+30% damage to elites, mini-bosses and bosses. 10% less to the rest.'], ['crowd', 'Crowd Breaker', '+25% damage with three or more enemies close, 15% less with fewer.'], ['glass', 'Glass Cannon', '+30% damage. 20% less life.']] },
+  { lvl: 25, opts: [['thick', 'Thick Skin', 'Take 15% less damage. You move 10% slower.'], ['evasive', 'Evasive', '+15% chance to dodge. 20% less armor.'], ['retaliate', 'Retaliation', '+30% damage for 3s after you are hit. You take 10% more damage.']] },
+  { lvl: 30, opts: [['overcharge', 'Overcharge', '+60% critical damage. 3% less critical chance.'], ['precision', 'Precision', '+10% critical chance. 30% less critical damage.'], ['relentless', 'Relentless', '+20% attack speed. Skills cost 25% more mana.']] },
+  { lvl: 35, opts: [['soulfire', 'Soulfire', 'Cooldowns are 25% shorter. Skills cost 25% more mana.'], ['juggernaut', 'Juggernaut', '+40% armor. Your roll takes 50% longer to recover.'], ['warlord', 'Warlord', 'Your minions deal 40% more damage. You deal 15% less.']] },
+  { lvl: 40, opts: [['undying', 'Undying', 'Once per floor, a killing blow leaves you at 30% life. The flask holds one less charge.'], ['avatar', 'Avatar', '+15% damage, +15% life and +8% move speed. The flask heals 30% less.'], ['conqueror', 'Conqueror', '+30% damage. You take 15% more damage.']] },
 ];
 // Armor shown on the hero: material by item level, with legendary and set pieces in their own colors.
 const GEAR_MAT = [[6, '#8a6a44', '#5e4630'], [12, '#8f98a3', '#5f6770'], [18, '#c3cfdc', '#7d8896'], [24, '#55648c', '#343f5e'], [30, '#c9a646', '#8a6e24'], [999, '#4a3350', '#2a1c30']];
@@ -494,8 +517,10 @@ const TIPS = {
   'keystone': ['Keystones', 'Dropped by bosses from floor 10, mini-bosses, elites and cursed chests. One opens a rift from camp.'],
   'rift shard': ['Rift shards', 'Earned by sealing rifts and clearing the daily trial. They buy legendary gems and rank them up.'],
   'item level': ['Item level', 'How deep an item comes from. Higher levels roll bigger damage, armor and stat lines.'],
-  'legendary': ['Legendary', 'Orange gear with two strong stat lines and a power that changes how you play. The power is not counted in Damage or Toughness, so a new one always reads Different.'],
-  'set': ['Set pieces', 'Green gear that belongs to a named set, found from floor 15. Wearing two and three pieces of the same set unlocks its bonuses.'],
+  'legendary': ['Legendary', 'Orange gear with two strong stat lines and a power that changes how a skill works. The power is not counted in Damage or Toughness, so a new one always reads Different.'],
+  'set': ['Set pieces', 'Green gear from floor 15. Each of the six sets joins two schools; wearing two and three pieces unlocks bonuses that change how skills work.'],
+  'codex': ['Codex of Embers', 'Salvaging a legendary writes its power here for good. Bind one Weapon, one Armor and one Jewel power and they work whatever you wear. The slots open at floors 10, 15 and 25, and binding is free at camp.'],
+  'iron skin': ['Iron Skin', 'A short blessing from some powers and sets: you take 30% less damage while it lasts.'],
   'rare': ['Rare', 'Yellow gear with two stat lines, three from floor 16. The backbone of your gear.'],
   'magic': ['Magic', 'Blue gear with one stat line: a small, clear bump.'],
   'common': ['Common', 'Plain gear with no stat lines. From floor 3 it falls as scrap. The forge can raise a piece to Magic.'],
@@ -514,8 +539,8 @@ const TIPS = {
   'loot filter': ['Loot filter', 'Turns drops you do not want into scrap as they fall. It never hides a Legendary or a Set piece.'],
   'auto-equip': ['Auto-equip', 'Puts a piece on by itself only when it is no worse on Damage and on Toughness and better on one, and moves your gems across. It never costs you a power, a set piece or a locked piece.'],
   'locked': ['Lock', 'A locked piece cannot be salvaged or sold, and auto-equip will not replace it while you wear it.'],
-  'talents': ['Talents', 'Every five levels you choose one of three. Swap them freely at camp.'],
-  'rune': ['Runes', 'At rank 3 an active skill takes one of two runes that change how it works. Swap them any time.'],
+  'talents': ['Talents', 'Every five levels you choose one of three keystones. Each has an upside and a cost. Swap them freely at camp.'],
+  'rune': ['Runes', 'At rank 3 an active skill takes one of three runes that change its shape. Swap them any time out of a fight.'],
   'dread': ['Dread', 'Unlocked by killing the floor 20 boss. Each tier gives monsters 45% more life and 22% more damage, and gives you more experience, gold, magic find and higher-level loot.'],
   'rift': ['Rifts', 'A timed floor opened with a keystone: kill enough to draw out the Guardian and slay it within four minutes. Sealing one pays rift shards and unlocks the next rank.'],
   'daily trial': ['Daily trial', 'One floor a day, laid out the same for everyone, with a mutator that changes daily. Clearing it pays rift shards.'],
@@ -529,5 +554,6 @@ const TIPS = {
 };
 
 /* ---- the Codex: powers taken out of legendary items and kept for good. Three slots, one for each kind of item. ---- */
-const CODEX_SLOTS = [['W', 'Weapon', 'from weapons, shields and tomes'], ['A', 'Armor', 'from helms, chests, gloves and boots'], ['J', 'Jewel', 'from amulets and rings']];
+// [class, name, where its powers come from, max floor that opens the slot]
+const CODEX_SLOTS = [['W', 'Weapon', 'from weapons, shields and tomes', 10], ['A', 'Armor', 'from helms, chests, gloves and boots', 15], ['J', 'Jewel', 'from amulets and rings', 25]];
 function relicClass(power) { const L = LEGEND_BY_POWER[power]; if (!L) return null; const g = BASES[L.base].g; return g === 'A' || g === 'J' ? g : 'W'; }

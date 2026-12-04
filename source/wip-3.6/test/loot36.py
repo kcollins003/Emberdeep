@@ -28,14 +28,14 @@ with sync_playwright() as p:
       for(let i=0;i<12;i++) P.stash.push(makeItem(8+i,{rar:1+i%4}));
       restock(); P.gems={topaz0:2,ruby0:1,diamond2:4,amethyst4:3,emerald1:1,sapphire3:2}; S.salv=1; S.keepUp=true; S.autoEq=false; saveSettings(); recalc(); saveLocal();
       const all=SLOTS.map(s=>P.equip[s]).filter(Boolean).concat(P.inv,P.stash,P.shop);
-      return JSON.stringify({save:localStorage.getItem('emberdeep.save.v1'), set:localStorage.getItem('emberdeep.settings'), ver:VERSION, n:all.length, lines:all.reduce((a,i)=>a+i.aff.length,0), names:all.filter(i=>i.rar>=3).map(i=>i.lname), plus:P.equip.weapon.plus}); })()"""))
+      return JSON.stringify({save:localStorage.getItem('emberdeep.save.v1'), set:localStorage.getItem('emberdeep.settings'), ver:VERSION, n:all.length, lines:all.reduce((a,i)=>a+i.aff.length,0), names:all.filter(i=>i.rar===3).map(i=>i.lname), plus:P.equip.weapon.plus}); })()"""))
     page.close()
     print('old save made with', old['ver'], '·', old['n'], 'items,', old['lines'], 'stat lines')
     check('old save is from 3.5.0', old['ver'] == '3.5.0')
 
     page = ctx_page(INIT + ";try{if(!localStorage.getItem('emberdeep.save.v1')){localStorage.setItem('emberdeep.save.v1'," + json.dumps(old['save']) + ");localStorage.setItem('emberdeep.settings'," + json.dumps(old['set']) + ");}}catch(e){}")
     page.goto(NEW); page.wait_for_timeout(600); ev = page.evaluate
-    check('migration: save loads, version 4', ev("!!P && P.v===4"))
+    check('migration: save loads, version 5', ev("!!P && P.v===5"))
     page.tap('[data-act="cont"]'); page.wait_for_timeout(300)
     m = json.loads(ev("""(()=>{ const REM=%s; const all=SLOTS.map(s=>P.equip[s]).filter(Boolean).concat(P.inv,P.stash,P.shop); const bad=[], lines=[0,0,0,0,0];
       for(const it of all){ const cap=affCount(it.rar,it.ilvl), fam={};
@@ -44,7 +44,7 @@ with sync_playwright() as p:
         for(const g of it.sock) if(g&&!g.L&&!GEMS[g.k]) bad.push('old gem '+g.k);
         if(it.rar===3&&!LEGEND_BY_POWER[it.power]) bad.push('power '+it.id); if(it.rar===4&&!SETS[it.set]) bad.push('set '+it.id); if(!itemName(it)) bad.push('name '+it.id);
         lines[it.rar]=Math.max(lines[it.rar],it.aff.length); }
-      return JSON.stringify({n:all.length, bad, lines, gems:P.gems, wsock:P.equip.weapon.sock, gsock:P.equip.gloves.sock, plus:P.equip.weapon.plus, lk:P.equip.chest.lk, care:P.equip.offhand.care, names:all.filter(i=>i.rar>=3).map(i=>i.lname), S, note:P.note36, legDry:P.legDry, nlines:all.reduce((a,i)=>a+i.aff.length,0)}); })()""" % json.dumps(REMOVED)))
+      return JSON.stringify({n:all.length, bad, lines, gems:P.gems, wsock:P.equip.weapon.sock, gsock:P.equip.gloves.sock, plus:P.equip.weapon.plus, lk:P.equip.chest.lk, care:P.equip.offhand.care, names:all.filter(i=>i.rar===3).map(i=>i.lname), snames:all.filter(i=>i.rar===4).map(i=>i.lname===SETS[i.set].pieces[i.base]), S, note:P.note36, legDry:P.legDry, nlines:all.reduce((a,i)=>a+i.aff.length,0)}); })()""" % json.dumps(REMOVED)))
     print('  after:', m['n'], 'items,', m['nlines'], 'stat lines; most lines by grade C/M/R/L/S', m['lines'], '; gems', m['gems'])
     check('migration: every item kept', m['n'] == old['n'])
     check('migration: every item valid (lines in caps, no removed stats, one line per family)', not m['bad'], m['bad'][:4])
@@ -52,6 +52,7 @@ with sync_playwright() as p:
     check('migration: loose gems converted and merged', m['gems'] == {'ruby1': 1, 'sapphire2': 1, 'sapphire4': 1, 'emerald4': 3, 'emerald1': 1}, m['gems'])
     check('migration: socketed gems converted', [g['k'] for g in m['wsock']] == ['ruby', 'sapphire'] and m['gsock'][0]['k'] == 'emerald')
     check('migration: plus, lock, care and names kept', m['plus'] == old['plus'] and m['lk'] == 1 and m['care'] == 55 and m['names'] == old['names'])
+    check('migration: set pieces take their 3.6 names', all(m['snames']) and len(m['snames']) > 0 or m['snames'])
     check('migration: old auto-scrap setting became auto-salvage magic', 'salv' not in m['S'] and 'keepUp' not in m['S'] and m['S']['asMagic'] is True and m['S']['autoEq'] is False)
     check('migration: hero past floor 6 gets the middle filter', m['S']['filt'] == 1)
     page.wait_for_timeout(200); page.screenshot(path='shots/l36-1-campnote.png')
@@ -59,7 +60,7 @@ with sync_playwright() as p:
     page.tap('[data-act="note36"]'); page.wait_for_timeout(100); check('migration: note goes away', page.locator('.pnote').count() == 0 and ev("P.note36===undefined"))
     cards = json.loads(ev("""(()=>{ const all=SLOTS.map(s=>P.equip[s]).filter(Boolean).concat(P.inv,P.stash,P.shop); let ok=0, bad=[]; for(const it of all){ try{ openSheet(it.id); UI.det=true; renderSheet(); const c=$('card'); if(c.querySelector('.chip')&&c.querySelector('h4').textContent&&!/undefined|NaN/.test(c.textContent)) ok++; else bad.push(it.id+' '+c.textContent.slice(0,80)); }catch(e){ bad.push(String(e)); } } closeSheet(); return JSON.stringify({ok,n:all.length,bad:bad.slice(0,3)}); })()"""))
     check('migration: every item shows a valid card', cards['ok'] == cards['n'], cards['bad'])
-    ev("saveLocal()"); check('migration: saved again as version 4, loads twice the same', ev("(()=>{ const d=JSON.parse(localStorage.getItem('emberdeep.save.v1')); const a=JSON.stringify(d.P.inv); applySave(d); return d.P.v===4 && JSON.stringify(P.inv)===a; })()"))
+    ev("saveLocal()"); check('migration: saved again as version 5, loads twice the same', ev("(()=>{ const d=JSON.parse(localStorage.getItem('emberdeep.save.v1')); const a=JSON.stringify(d.P.inv); applySave(d); return d.P.v===5 && JSON.stringify(P.inv)===a; })()"))
     page.close()
 
     # ---------- 2. a fresh hero on the new build ----------

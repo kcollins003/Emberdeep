@@ -6,7 +6,7 @@ BOT = open('test/run.py').read().split("BOT = r'''")[1].split("'''")[0]
 H = src.split("H = r'''")[1].split("'''")[0]
 PERF = open('test/flair.py').read().split("PERF = r'''")[1].split("'''")[0]
 X = r'''
-window.__with = function(power, origin, f){ __hero(f||12, origin); P.codex={}; P.relics=[null,null,null]; P.codex[power]=1; P.relics[CODEX_SLOTS.findIndex(c=>c[0]===relicClass(power))]=power; P.bar=Object.keys(SKILLS).filter(k=>SKILLS[k].active&&P.skills[k]).slice(0,4); recalc(); const o=__enter(f||12); hideLore&&hideLore(); return !!G.st.pw[power]; };
+window.__with = function(power, origin, f){ __hero(f||12, origin); P.maxFloor=Math.max(P.maxFloor,25); P.codex={}; P.relics=[null,null,null]; P.codex[power]=1; P.relics[CODEX_SLOTS.findIndex(c=>c[0]===relicClass(power))]=power; P.bar=Object.keys(SKILLS).filter(k=>SKILLS[k].active&&P.skills[k]).slice(0,4); recalc(); const o=__enter(f||12); hideLore&&hideLore(); return !!G.st.pw[power]; };
 window.__near = function(){ let e=null,bd=1e9; for(const t of G.ens){ if(t.dead||t.boss||t.fixed) continue; const d=dist(G.pl.x,G.pl.y,t.x,t.y); if(d<bd){bd=d;e=t;} } return e; };
 window.__bring = function(n){ const out=[]; const es=G.ens.filter(e=>!e.dead&&!e.boss&&!e.fixed&&!e.egg).slice(0,n||3); es.forEach((e,i)=>{ const q=freeSpotNear(G.pl.x,G.pl.y,1.0,1.8); e.x=q[0]; e.y=q[1]; e.aggro=true; e.sleep=false; e.ice=false; e.shieldT=0; e.maxHp=e.hp=1e7; out.push(e); }); return es; };
 1;
@@ -69,8 +69,14 @@ with sync_playwright() as p:
     page.tap('[data-act="cxset"]'); page.wait_for_timeout(250); page.screenshot(path='shots/codex-2.png')
     print('bound', ev("JSON.stringify(P.relics)"), 'active', ev("!!G.st.pw[pw]"))
     page.tap('[data-act="cxclass"][data-k="J"]'); page.wait_for_timeout(200); page.screenshot(path='shots/codex-3.png')
-    ev("saveLocal()"); page.reload(); page.wait_for_timeout(700); print('after reload', ev("JSON.stringify([P&&P.relics, P&&Object.keys(P.codex||{}).length])"))
-    ev("delete P.codex; delete P.relics; saveLocal()"); page.reload(); page.wait_for_timeout(700); print('old save migrates', ev("JSON.stringify([P.relics, P.codex])"))
+    ev("saveLocal()"); page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); print('after reload', ev("JSON.stringify([P&&P.relics, P&&Object.keys(P.codex||{}).length])"))
+    ev("delete P.codex; delete P.relics; saveLocal()"); page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); print('old save migrates', ev("JSON.stringify([P.relics, P.codex])"))
+    # --- 3.6: slots open at max floor 10, 15 and 25; a slot holding a power in an old save stays open
+    print('slots open at floor 9/10/15/25', ev("JSON.stringify([9,10,15,25].map(f=>{ P.maxFloor=f; P.cxKeep=null; return [0,1,2].map(i=>cxOpen(i)?1:0).join(''); }))"))
+    ev("P.maxFloor=12; P.codex={cyclone:1,juggernaut:1}; P.relics=['cyclone','juggernaut',null]; recalc()")
+    print('locked slot gives no power', ev("JSON.stringify([!!G.st.pw.cyclone, !!G.st.pw.juggernaut])"))
+    ev("delete P.cxKeep; P.v=4; saveLocal()"); page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); ev("recalc()")
+    print('old save keeps its bound slot open', ev("JSON.stringify([P.cxKeep, cxOpen(1), !!G.st.pw.juggernaut])"))
     print('ERRS', errs[:5], ev("typeof __errs==='undefined'?'[]':JSON.stringify(__errs.slice(0,5))"))
     try: b.close()
     except Exception: pass

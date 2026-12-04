@@ -97,7 +97,7 @@ function makeItem(ilvl, o) {
     const live = LEGENDS.filter(l => !l.old), opts = live.filter(l => !o.base || l.base === o.base);
     // lean toward powers for the school you play, without shutting the others out
     const pool = opts.length ? opts : live, mine = P && SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null, w = {};
-    pool.forEach((l, i) => { w[i] = !l.sch ? 2 : l.sch === mine ? 3.5 : 0.8; });
+    pool.forEach((l, i) => { w[i] = !l.sch ? 2 : l.sch === mine || l.sch2 === mine ? 3.5 : 0.8; });
     leg = pool[+wpick(w)]; base = leg.base;
   }
   const b = BASES[base];
@@ -135,7 +135,7 @@ function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
 function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
-function flaskMax() { return Math.max(1, P.flask.max + (G.st && G.st.tal && G.st.tal.secondwind ? 1 : 0) + boonFlask()); }
+function flaskMax() { const t = G.st && G.st.tal; return Math.max(1, P.flask.max + (t && t.secondwind ? 2 : 0) - (t && t.undying ? 1 : 0) + boonFlask()); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
 function saveSettings() { try { localStorage.setItem('emberdeep.settings', JSON.stringify(S)); } catch (e) { /* optional */ } }
 function loadSettings() { try { const d = JSON.parse(localStorage.getItem('emberdeep.settings') || 'null'); if (d) Object.assign(S, d); } catch (e) { /* optional */ } migrateSettings(); }
@@ -171,11 +171,19 @@ function codexLearn(it) {
   toast('Codex: ' + L.name + ' learned', '#ff8b2b', 6500); sfx('legend'); logChoice('codex power');
   return true;
 }
+// a Codex slot opens at a max floor; a slot that already held a power when 3.6 arrived stays open (P.cxKeep)
+function cxOpen(i) { return !!P && (P.maxFloor >= CODEX_SLOTS[i][3] || !!(P.cxKeep && P.cxKeep[i])); }
 function codexCount() { return P.codex ? Object.keys(P.codex).filter(k => LEGEND_BY_POWER[k]).length : 0; }
 // +ranks to a school's skills from gear (at most 2), for the build as worn. They lift only skills the hero has learned, and may pass the usual top rank.
 let RK = {};
 function baseRank(id) { return P.skills[id] || 0; }
 function rank(id) { const r = P.skills[id] || 0; return r && SKILLS[id] ? r + (RK[SKILLS[id].school] || 0) : r; }
+// Auto-allocate: three points in five to the attribute of the school you have put the most skill points in, two to Vitality (or Intellect for a Conjuring build).
+function autoMain() { const b = heroBias(); if (!b) return 'str'; const own = SKILLS[ORIGINS[P.origin].skill].school, top = Object.keys(b.sch).reduce((m, k) => b.sch[k] > (b.sch[m] || 0) ? k : m, own); return SCHOOLS[top].attr; }
+function autoAttr() {
+  if (!P || !(P.pts > 0)) return 0; const n = P.pts, m = autoMain(), o = m === 'vit' ? 'int' : 'vit', a = Math.round(n * 0.6);
+  P.attr[m] += a; P.attr[o] += n - a; P.pts = 0; return n;
+}
 function computeStats(swap) {
   const s = {}; STAT_KEYS.forEach(k => s[k] = 0);
   s.str = P.attr.str; s.dex = P.attr.dex; s.int = P.attr.int; s.vit = P.attr.vit;
@@ -197,13 +205,12 @@ function computeStats(swap) {
     if (it.power) pw[it.power] = 1;
     if (it.set && SETS[it.set]) (sc[it.set] = sc[it.set] || {})[it.base] = 1;
   }
-  if (P.relics) for (const k of P.relics) if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k]) pw[k] = 1;
+  if (P.relics) P.relics.forEach((k, i) => { if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k] && cxOpen(i)) pw[k] = 1; });
   boonStats(s, pw);
   // Critical is one stat: chance, and four times as much critical damage. Recovery is life regen, life per hit and mana regen in one.
   s.crit += s.critical; s.critDmg += s.critical * 4; s.hpRegen += s.recov * 0.25; s.loh += s.recov * 0.5; s.mpRegen += s.recov * 0.08;
   s.sets = {};
-  for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) for (const b in SETS[k].b2) s[b] += SETS[k].b2[b]; if (n >= 3) pw['set_' + k] = 1; }
-  if (pw.set_fool) s.move += 12;
+  for (const k in sc) { const n = Object.keys(sc[k]).length; s.sets[k] = n; if (n >= 2) pw['set2_' + k] = 1; if (n >= 3) pw['set_' + k] = 1; }
   const pg = P.pg || {};
   s.armorPct += pg.guard || 0; s.resAll += (pg.guard || 0) * 0.3; s.mf += (pg.fortune || 0) * 1.5; s.gf += (pg.fortune || 0) * 2;
   if (P.hc) s.mf += 15;
@@ -213,25 +220,24 @@ function computeStats(swap) {
   const tm = w ? 1 + 0.08 * w.plus : 1;
   s.pw = pw; s.shield = shield;
   s.wmin = w ? w.dmg[0] * tm : 1; s.wmax = w ? w.dmg[1] * tm : 3;
-  s.range = wb.range * (pw.reach ? 1.4 : 1); s.arc = wb.arc; s.proj = !!wb.proj; s.wattr = wb.attr; s.wkind = w ? w.base : 'fist';
+  s.range = wb.range; s.reachL = pw.reach && !wb.proj ? wb.range * 2 : 0; s.arc = wb.arc; s.proj = !!wb.proj; s.wattr = wb.attr; s.wkind = w ? w.base : 'fist';
   if (pw.leechking) s.leech += 3;
   const tal = {}; for (const k in (P.talents || {})) tal[P.talents[k]] = 1; s.tal = tal;
-  if (tal.quickstep) s.move += 8; if (tal.avatar) s.move += 6; if (tal.warded) s.resAll += 20; if (tal.evasive) s.dodge += 10; if (tal.precision) s.crit += 8; if (tal.overcharge) s.critDmg += 40; if (tal.relentless) s.aspd += 12; if (tal.fortune) { s.mf += 40; s.gf += 40; } if (tal.soulfire) s.cdr += 15; if (tal.juggernaut) s.armorPct += 25;
+  if (tal.stalwart) s.move -= 8; if (tal.thick) s.move -= 10; if (tal.avatar) s.move += 8; if (tal.warded) { s.resAll += 25; s.armorPct -= 20; } if (tal.evasive) { s.dodge += 15; s.armorPct -= 20; } if (tal.precision) { s.crit += 10; s.critDmg -= 30; } if (tal.overcharge) { s.critDmg += 60; s.crit -= 3; } if (tal.relentless) s.aspd += 20; if (tal.soulfire) s.cdr += 25; if (tal.juggernaut) s.armorPct += 40;
   if (pw.avarice) s.gf += 50;
   const sm = storyMult(); s.resAll += sm.r;   // sparks of the First Flame, and the ending chosen
-  if (pw.wind) s.move += 20;
   s.resAll += rank('ward') * 5;
   s.crit += rank('precise') * 2; s.critDmg += rank('lethal') * 12; s.dodge += rank('evade') * 3;
   s.move += rank('swift') * 3; s.aspd += rank('swift') * 2; s.cdr += rank('quick') * 4;
-  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.15 : 1) * (tal.glass ? 0.88 : 1) * (tal.avatar ? 1.1 : 1) * sm.l);
-  s.maxHp = Math.max(1, Math.round(s.maxHp * boonLife()));
+  s.maxHp = Math.round((70 + 12 * P.level + s.vit * 6 + s.life) * (1 + rank('tough') * 0.06) * (1 + (pg.vigor || 0) / 100) * (pw.lg_mountain ? 1 + (10 + pw.lg_mountain) / 100 : 1) * (tal.stalwart ? 1.25 : 1) * (tal.glass ? 0.8 : 1) * (tal.avatar ? 1.15 : 1) * sm.l);
+  s.maxHp = Math.max(1, Math.round(s.maxHp * boonLife() * (pw.glassember ? 0.5 : 1)));
   s.maxMp = Math.round((30 + 2 * P.level + s.int * 3 + s.mana) * (1 + rank('mind') * 0.1));
-  s.hpRegen = s.hpRegen + 0.5 + s.vit * 0.04;
-  s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6) * (tal.flow ? 1.25 : 1);
+  s.hpRegen = tal.bloodlust ? 0 : s.hpRegen + 0.5 + s.vit * 0.04;
+  s.mpRegen = (s.mpRegen + 1.5 + s.int * 0.02 + rank('mind') * 0.6);
   s.armor = Math.round((s.armor + s.str * 0.5) * (1 + (s.armorPct + rank('iron') * 10) / 100));
   s.aps = wb.aps * (1 + Math.min(100, s.aspd + s.dex * 0.15) / 100);
   s.crit = Math.min(60, 5 + s.crit + s.dex * 0.08);
-  s.critMult = 1.5 + s.critDmg / 100 + (pw.skull ? 0.4 : 0);
+  s.critMult = 1.5 + s.critDmg / 100;
   s.dodge = Math.min(40, s.dodge + s.dex * 0.15);
   s.melee = !wb.proj;
   s.block = shield ? Math.min(50, s.block) : 0;
@@ -245,8 +251,8 @@ function computeStats(swap) {
   s.atkM = 1 + (s[s.wattr] + s.dmgPct) / 100;
   s.schoolM = {};
   for (const k in SCHOOLS) s.schoolM[k] = 1 + (s[SCHOOLS[k].attr] + s.skillDmg + s.dmgPct + s['sch' + SCH_STAT[k]]) / 100;
-  const pgM = (1 + (pg.might || 0) / 100) * (tal.brute ? 1.12 : 1) * (tal.glass ? 1.25 : 1) * (tal.avatar ? 1.1 : 1) * (tal.conqueror ? 1.18 : 1) * sm.d; s.atkM *= pgM; for (const k in s.schoolM) s.schoolM[k] *= pgM;
-  if (pw.set_grave) s.schoolM.might *= 1.4; if (pw.set_night) s.schoolM.finesse *= 1.4; if (pw.set_archon) s.schoolM.sorcery *= 1.4;
+  const pgM = (1 + (pg.might || 0) / 100) * (tal.glass ? 1.3 : 1) * (tal.avatar ? 1.15 : 1) * (tal.conqueror ? 1.3 : 1) * sm.d; s.atkM *= pgM * (tal.brute ? 1.25 : 1); for (const k in s.schoolM) s.schoolM[k] *= pgM;
+  if (pw.glassember) { s.atkM *= 2; for (const k in s.schoolM) s.schoolM[k] *= 2; }
   const elemAdd = s.addFire + s.addCold + s.addLight + s.addPois;
   s.avgHit = ((s.wmin + s.wmax) / 2 + s.addPhys) * s.physM + elemAdd * s.elemM;
   const critF = 1 + s.crit / 100 * (s.critMult - 1);
@@ -330,7 +336,7 @@ function upgradeScore(it) { const v = verdict(it); return v.k === 'up' ? Math.ma
 function newCharacter(originKey) {
   const o = ORIGINS[originKey];
   P = {
-    v: 4, origin: originKey, level: 1, xp: 0, attr: Object.assign({}, o.attr), pts: 5, sp: 1,
+    v: 5, autoAttr: true, origin: originKey, level: 1, xp: 0, attr: Object.assign({}, o.attr), pts: 5, sp: 1,
     skills: { [o.skill]: 1 }, bar: [o.skill, null, null, null], gold: 50,
     equip: {}, inv: [], gems: {}, mats: { scrap: 0, dust: 0, crystal: 0, ember: 0 },
     flask: { max: 3, pot: 0 }, maxFloor: 1, kills: 0, deaths: 0, bossKills: 0, shop: [], shopFloor: 0, gamble: 0,
@@ -340,6 +346,7 @@ function newCharacter(originKey) {
   SLOTS.forEach(s => P.equip[s] = null);
   o.gear.forEach(g => { const it = makeItem(1, { base: g, rar: 0 }); it.sock = []; P.equip[BASES[g].slot] = it; });
   const ch = makeItem(1, { base: 'chest', rar: 0 }); ch.sock = []; P.equip.chest = ch;
+  autoAttr();
   return P;
 }
 function addGem(k, t, n) { const key = k + t; P.gems[key] = (P.gems[key] || 0) + (n || 1); if (P.gems[key] <= 0) delete P.gems[key]; if ((n || 1) > 0) gemMerge(); }
@@ -405,7 +412,7 @@ function applySave(d) {
   SLOTS.forEach(s => { if (!(s in P.equip)) P.equip[s] = null; });
   P.mats = Object.assign({ scrap: 0, dust: 0, crystal: 0, ember: 0 }, P.mats);
   P.stash = P.stash || []; P.runes = P.runes || {}; P.bounties = P.bounties || []; P.shop = P.shop || []; P.gems = P.gems || {};
-  if (!(P.v >= 4)) migrate36(); P.v = 4; migrateSettings(); endgameDefaults(); if (P.tut === undefined) P.tut = 1;
+  if (!(P.v >= 4)) migrate36(); migrateSettings(); endgameDefaults(); if (!(P.v >= 5)) migrate36b(); P.v = 5; if (P.tut === undefined) P.tut = 1;
   saveStamp = d.t || 0;
   return true;
 }
@@ -439,6 +446,13 @@ function migrate36() {
   // heroes already past the floor where the loot filter changes get the quieter setting, and are told so once at camp
   P.legDry = 0; P.note36 = 1;
   if (P.maxFloor >= FILTER_FLOOR) { P.filt6 = 1; if (!(S.filt > 0)) { S.filt = 1; P.note36 = 2; saveSettings(); } }
+}
+// 3.6 part B: Codex slots that already hold a power stay open; set pieces take their new names; talents that were removed give way to the first of their row.
+function migrate36b() {
+  P.cxKeep = (P.relics || []).map(k => !!k);
+  const fix = it => { if (it && it.set && SETS[it.set] && SETS[it.set].pieces[it.base]) it.lname = SETS[it.set].pieces[it.base]; };
+  SLOTS.forEach(s => fix(P.equip[s])); for (const k of ['inv', 'stash', 'shop']) (P[k] || []).forEach(fix);
+  for (const i in (P.talents || {})) { const t = TALENTS[i]; if (t && !t.opts.some(o => o[0] === P.talents[i])) P.talents[i] = t.opts[0][0]; }
 }
 async function cloudInit(onNewer) {
   try {

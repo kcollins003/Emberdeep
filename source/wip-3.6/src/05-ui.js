@@ -198,16 +198,16 @@ function renderPanel() {
 }
 /* ---- the Codex ---- */
 function codexSlab() {
-  const n = codexCount(), set = P.relics.filter(k => k && P.codex[k]).length, open = Math.min(3, n) - set;
-  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' of ' + LEGENDS.length + ' powers known · ' + set + ' of 3 bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
+  const n = codexCount(), set = P.relics.filter((k, i) => k && P.codex[k] && cxOpen(i)).length, slots = CODEX_SLOTS.filter((c, i) => cxOpen(i)).length, open = Math.min(slots, n) - set;
+  return `<button type="button" class="btn${open > 0 ? ' go' : ''}" data-act="modal" data-k="codex" style="margin-top:8px">Codex of Embers<small>${n ? n + ' powers known · ' + set + ' of ' + slots + ' bound' + (open > 0 ? ' · a slot is empty' : '') : 'salvage a legendary to keep its power'}</small></button>`;
 }
 function codexHTML() {
-  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }[L.sch] : 'Any hero';
-  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} of ${LEGENDS.length} known.${camp ? '' : ' Powers can be changed at camp.'}</p>`;
-  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null; return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
-  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power]);
-  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.</p>`;
-  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on ? '<span class="sub">Bound</span>' : ''}</div>`; }
+  const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), N = { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }, tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? N[L.sch] + (L.sch2 ? ' and ' + N[L.sch2] : '') : 'Any hero';
+  let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} known.${camp ? ' Binding is free.' : ' Powers can be changed at camp.'}</p>`;
+  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null, op = cxOpen(i); return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L && op ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${!op ? 'Floor ' + c[3] : L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
+  const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power] && !L.old), op = cxOpen(i);
+  h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.${op ? '' : ' <b style="color:var(--gold)">This slot opens when you reach floor ' + CODEX_SLOTS[i][3] + '.</b>'}</p>`;
+  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}${L.old ? ' · no longer found' : ''}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp && op ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on && op ? '<span class="sub">Bound</span>' : ''}</div>`; }
   if (!known.length) h += '<p class="hint">None of these found yet.</p>';
   if (unk.length) h += `<p class="sub" style="margin-top:10px">Still out there: ${unk.map(L => { const k = BASES[L.base].kind.toLowerCase(), a = /^[aeiou]/.test(k) ? 'an ' : 'a '; return a + k + (L.sk ? ' that bends ' + SKILLS[L.sk].name : L.sch ? ' for ' + tag(L) : ''); }).join(' · ')}</p>`;
   return h + '<button type="button" class="btn" data-act="mclose">Close</button>';
@@ -267,6 +267,7 @@ const TABS = {
     const pc = v => Math.round(v) + '%';
     return heroDollHTML(false) + boonListHTML() + `<h3>${ORIGINS[P.origin].name} <small>Level ${P.level}${P.level >= LVL_CAP ? ' · Paragon ' + P.pg.lvl + ' · ' + fmt(P.pg.xp) + '/' + fmt(pgNeed(P.pg.lvl)) : ' · ' + fmt(P.xp) + '/' + fmt(xpNeed(P.level))} xp${P.hc ? ' · Hardcore' : ''}</small></h3>
     <div class="slab"><div class="row sp"><b>Attributes</b><span style="color:${P.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pts} points${UI.undo && UI.undo.length ? ` <button type="button" class="mini undo" data-act="attrundo">Undo +${UI.undo[UI.undo.length - 1].n}</button>` : ''}</span></div>
+    <div class="row sp"><span class="hint" style="margin:0">${P.autoAttr ? 'Points are spent for you as you level, on ' + { str: 'Strength', dex: 'Dexterity', int: 'Intellect', vit: 'Vitality' }[autoMain()] + ' and ' + (autoMain() === 'vit' ? 'Intellect' : 'Vitality') + '.' : 'You spend points yourself.'}</span><button type="button" class="mini${P.autoAttr ? ' on' : ''}" data-act="autoattr">Auto ${P.autoAttr ? 'on' : 'off'}</button></div>
     <div class="attr">${a('str', 'Strength', 'Sword, axe, mace and Might damage. Armor.')}${a('dex', 'Dexterity', 'Dagger, spear and Finesse damage. Crit, speed, dodge.')}${a('int', 'Intellect', 'Staff and Sorcery damage. Mana.')}${a('vit', 'Vitality', 'Life and life regen. Conjuring and minion damage.')}</div></div>
     ${P.level >= LVL_CAP || P.pg.lvl ? `<div class="slab"><div class="row sp"><b style="color:#6fd0ff">Paragon ${P.pg.lvl}</b><span style="color:${P.pg.pts ? 'var(--gold)' : 'var(--dim)'}">${P.pg.pts} points</span></div>
     <div class="attr">${Object.keys(PARAGON).map(k => `<div>${PARAGON[k][0]}<small>${PARAGON[k][1]}</small></div><b>${P.pg[k]}</b><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="1" ${P.pg.pts < 1 ? 'disabled' : ''}>+1</button><button type="button" class="mini" data-act="pg" data-k="${k}" data-n="5" ${P.pg.pts < 5 ? 'disabled' : ''}>+5</button>`).join('')}</div>
@@ -296,7 +297,7 @@ const TABS = {
       }
       s += '</div>';
     }
-    return s + `<p class="hint">Squares are active skills for your bar. Circles are passives, always on. Every skill uses your weapon's damage. At rank 3 an active skill takes one of two runes; you can swap freely.</p>`;
+    return s + `<p class="hint">Squares are active skills for your bar. Circles are passives, always on. Every skill uses your weapon's damage. At rank 3 an active skill takes one of three runes that change its shape; swap freely out of a fight.</p>`;
   },
   forge() {
     const all = SLOTS.map(s => P.equip[s]).filter(Boolean);
@@ -358,7 +359,7 @@ const TABS = {
 
 function runeHTML(id, r) {
   const rs = RUNES[id];
-  if (r < 3) return `<p class="rhint">Rank 3 unlocks a rune: ${rs[0][1]} or ${rs[1][1]}.</p>`;
+  if (r < 3) return `<p class="rhint">Rank 3 unlocks a rune: ${rs.slice(0, -1).map(x => x[1]).join(', ')} or ${rs[rs.length - 1][1]}.</p>`;
   return `<div class="runes">${rs.map((x, i) => `<button type="button" data-act="rune" data-id="${id}" data-i="${i}" class="${P.runes[id] === i ? 'on' : ''}"><b>${x[1]}</b>${x[2]}</button>`).join('')}</div>`;
 }
 function endgameHTML() {
@@ -414,7 +415,7 @@ function renderSheet() {
   if (!v) s += `<div class="vrow"><span class="chip worn">Worn</span></div>`;
   else s += `<div class="vrow"><span class="chip ${v.k}">${VD_WORD[v.k]}</span><span class="why">${vdWhy(v, it)}</span></div>${full ? `<div class="dl">${d('Damage', v.off)}${d('Toughness', v.tough)}</div>` : ''}`;
   if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p>`;
-  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
+  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${S2.sch ? S2.sch.map(k => SCHOOLS[k].name).join(' and ') + ' · ' : ''}${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
   if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<ul><li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li></ul>`; }
   if (it.aff.length && full) s += '<ul class="lines">' + it.aff.map((a, i) => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span>${canEnch && (it.ench === undefined || it.ench === i) ? `<button type="button" data-act="ench" data-i="${i}" ${canPay(enchCost(it)) ? '' : 'disabled'}>Reroll</button>` : ''}</li>`).join('') + '</ul>';
   if (canEnch) s += `<p class="sub">Reroll one stat line: ${costText(enchCost(it))}.${it.ench !== undefined ? ' This piece is bound to that one line.' : ' The first line you reroll is the only one you can reroll again.'}</p>`;
@@ -559,7 +560,7 @@ const ACT = {
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
   clearlog() { if (!confirmTap('clearlog')) return; LOG = { v: 1, s: [] }; logS = null; try { localStorage.removeItem(LOG_KEY); } catch (e) { /* ignore */ } if (cloud.logDoc) cloud.logDoc.delete().catch(() => { }); if (logOn()) logStart(); toast('Play log erased', '#e0b23c'); },
   cxclass(d) { UI.cx = d.k; },
-  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
+  cxset(d) { if (G.mode !== 'camp') return; const i = CODEX_SLOTS.findIndex(c => c[0] === (UI.cx || 'W')); if (i < 0 || !cxOpen(i)) return; if (d.p && (!P.codex[d.p] || relicClass(d.p) !== CODEX_SLOTS[i][0])) return; P.relics[i] = d.p || null; recalc(); sfx(d.p ? 'legend' : 'pick'); if (d.p) logChoice('codex bind'); saveLocal(); },
   copylog() {
     const t = $('logTxt'); if (!t) return 'none'; const ok = () => toast('Play log copied. Paste it to Claude.', '#8fdc4a', 5000), manual = () => { t.focus(); t.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) { done = false; } if (done) ok(); else toast('Select the text and copy it by hand', '#e0b23c', 6500); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, manual); else manual(); } catch (e) { manual(); }
@@ -598,6 +599,7 @@ const ACT = {
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; (UI.undo = UI.undo || []).push({ k: d.k, n }); },
   care() { const f = findItem(UI.sheet.id); if (!f || !OFFH[f.it.base] || G.mode !== 'camp') return; f.it.care = 100; sfx('gem'); toast(OFFH[f.it.base].done, '#f3c98a'); recalc(); },
+  autoattr() { P.autoAttr = !P.autoAttr; if (P.autoAttr && autoAttr()) { UI.undo = []; recalc(); } sfx('pick'); saveLocal(); },
   attrundo() { const u = UI.undo && UI.undo.pop(); if (!u || P.attr[u.k] - u.n < 0) return; P.attr[u.k] -= u.n; P.pts += u.n; },
   learnundo() { const id = UI.undoSk && UI.undoSk.pop(); if (!id || !P.skills[id]) return; P.skills[id]--; P.sp++; if (!P.skills[id]) { delete P.skills[id]; const i = P.bar.indexOf(id); if (i >= 0) P.bar[i] = null; } },
   learn(d) { const id = d.id; if (P.sp < 1 || baseRank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = baseRank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
@@ -619,10 +621,10 @@ const ACT = {
   },
   respec() {
     const c = 50 * P.level; if (P.gold < c) return; if (!confirmTap('respec')) return;
-    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; UI.undo = []; UI.undoSk = []; sfx('level');
+    const o = ORIGINS[P.origin]; P.gold -= c; P.attr = Object.assign({}, o.attr); P.pts = P.level * 5; P.skills = { [o.skill]: 1 }; P.sp = P.level; P.bar = [o.skill, null, null, null]; P.runes = {}; UI.undo = []; UI.undoSk = []; if (P.autoAttr) autoAttr(); sfx('level');
   },
   abandon() { if (!confirmTap('abandon')) return; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } if (cloud.doc) cloud.doc.delete().catch(() => { }); P = null; G.pl = null; $('panel').hidden = true; $('hud').hidden = true; closeSheet(); showTitle(); return 'none'; },
-  rune(d) { const i = +d.i; P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },
+  rune(d) { const i = +d.i; if (G.mode === 'dungeon' && G.pl && !(G.pl.ooc > 3)) { toast('Not in the middle of a fight. Step away first.', '#f3c98a'); return; } P.runes[d.id] = P.runes[d.id] === i ? null : i; sfx('gem'); },
   stash() { const f = findItem(UI.sheet.id); if (!f || f.where !== 'inv' || P.stash.length >= STASH_MAX) return; P.inv.splice(f.i, 1); P.stash.push(f.it); sfx('pick'); closeSheet(); },
   take() { const f = findItem(UI.sheet.id); if (!f || f.where !== 'stash' || P.inv.length >= INV_MAX) return; P.stash.splice(f.i, 1); P.inv.push(f.it); sfx('pick'); closeSheet(); },
   claim(d) {
@@ -645,7 +647,7 @@ function talentHTML() {
     if (P.level < t.lvl) { h += `<p class="tierlock"><small>Level ${t.lvl}</small> ${t.opts.map(o => o[1]).join(' · ')}</p>`; return; }
     h += `<div class="tier"><small>Level ${t.lvl}${cur ? '' : ' · choose one'}</small><div class="topts">${t.opts.map(o => `<button type="button" class="tal${cur === o[0] ? ' on' : ''}" data-act="talent" data-i="${i}" data-k="${o[0]}" ${cur && cur !== o[0] && G.mode !== 'camp' ? 'disabled' : ''}><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div></div>`;
   });
-  return h + `<p class="hint">Swap any talent freely at camp.</p></div>`;
+  return h + `<p class="hint">Each talent has an upside and a cost. Swap freely at camp.</p></div>`;
 }
 /* ---- tap to explain ---- */
 function tipLookup(txt) {
@@ -679,7 +681,7 @@ function tutShow() {
 function tutHide() { $('tut').hidden = true; document.body.classList.remove('tuton'); document.querySelectorAll('.hl').forEach(e => e.classList.remove('hl')); }
 function tutPanelHint() {
   const T = G.tut, s0 = T && TUT[T.step]; if (!s0) return '';
-  const h = s0.h === 'Loot' ? (T.item ? 'Tap the weapon with the green arrow, then Equip. Close the bag when you are done.' : 'Close the bag and open the chest first.') : s0.h === 'Grow stronger' ? 'Tap + beside an attribute in Hero, or rank up a skill in Skills. Then close this.' : 'The dungeon is paused while this is open. Close it to carry on: ' + s0.h + '.';
+  const h = s0.h === 'Loot' ? (T.item ? 'Tap the weapon with the green arrow, then Equip. Close the bag when you are done.' : 'Close the bag and open the chest first.') : s0.h === 'Grow stronger' ? (P.autoAttr ? 'Rank up a skill in Skills. Then close this.' : 'Tap + beside an attribute in Hero, or rank up a skill in Skills. Then close this.') : 'The dungeon is paused while this is open. Close it to carry on: ' + s0.h + '.';
   return `<p class="tuthint">${h}</p>`;
 }
 function beginTutorial() {

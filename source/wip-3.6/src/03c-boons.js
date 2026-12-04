@@ -27,7 +27,7 @@ function boonDraft() {
   const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null, st = G.st || computeStats(), out = [];
   const sk = P.bar.filter(id => id && rank(id) > 0 && SKILLS[id] && SKILLS[id].active && (B.sk[id] || 0) < 4);
   if (sk.length) out.push({ t: 'skill', id: pick(sk) });
-  if (Object.keys(B.pw).length < 4) { const ps = LEGENDS.filter(l => (!l.sch || l.sch === mine) && !st.pw[l.power] && !B.pw[l.power] && (!l.sk || rank(l.sk) > 0)); if (ps.length) out.push({ t: 'power', id: pick(ps).power }); }
+  if (Object.keys(B.pw).length < 4) { const ps = LEGENDS.filter(l => !l.old && (!l.sch || l.sch === mine || l.sch2 === mine) && !st.pw[l.power] && !B.pw[l.power] && (!l.sk || rank(l.sk) > 0)); if (ps.length) out.push({ t: 'power', id: pick(ps).power }); }
   const pool = Object.keys(BOONS).filter(id => (B.st[id] || 0) < BOONS[id].max), plain = pool.filter(id => !BOONS[id].pact), pacts = pool.filter(id => BOONS[id].pact);
   const usePact = pacts.length && chance(0.3);
   if (usePact) out.push({ t: 'stat', id: pick(pacts) }); else if (plain.length) out.push({ t: 'stat', id: pick(plain) });

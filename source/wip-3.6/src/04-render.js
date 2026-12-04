@@ -413,7 +413,7 @@ function drawHud() {
   // buffs
   let bx = 122 * DPR; const by = top + 52 * DPR;
   const chip = (txt, col) => { ctx.font = `${Math.round((10 * DPR) * 1.12)}px ${FB}`; const w = ctx.measureText(txt).width + 8 * DPR; ctx.fillStyle = 'rgba(10,7,6,0.75)'; ctx.fillRect(bx, by, w, 14 * DPR); ctx.fillStyle = col; ctx.fillRect(bx, by + 12 * DPR, w, 2 * DPR); ctx.fillText(txt, bx + 4 * DPR, by + 10 * DPR); bx += w + 4 * DPR; };
-  const BN = { pact: ['Pact', '#a878e8'], feast: ['Feast', '#a878e8'], backstab: ['Backstab', '#fff3b0'], rime: ['Rime', '#7fd4ff'], tempest: ['Tempest', '#ffe95c'], warcry: ['Cry', '#ff8b2b'], flurry: ['Flurry', '#8fdc4a'], wind: ['Wind', '#8fdc4a'], power: ['Fury', '#ff5a3a'], guard: ['Stone', '#b9b3a5'], fortune: ['Fortune', '#f4d24a'], haste: ['Gales', '#8fdc4a'], wisdom: ['Lore', '#6f9bff'] };
+  const BN = { ironskin: ['Iron Skin', '#c9d2dc'], emberpact: ['Ember Pact', '#ff7a2f'], storm: ['Storm', '#ffe95c'], round: ['Whirling', '#8fdc4a'], pact: ['Pact', '#a878e8'], feast: ['Feast', '#a878e8'], backstab: ['Backstab', '#fff3b0'], rime: ['Rime', '#7fd4ff'], tempest: ['Tempest', '#ffe95c'], warcry: ['Cry', '#ff8b2b'], flurry: ['Flurry', '#8fdc4a'], wind: ['Wind', '#8fdc4a'], power: ['Fury', '#ff5a3a'], guard: ['Stone', '#b9b3a5'], fortune: ['Fortune', '#f4d24a'], haste: ['Gales', '#8fdc4a'], wisdom: ['Lore', '#6f9bff'] };
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && BN[k]) chip(BN[k][0] + ' ' + Math.ceil(pl.buffs[k].t), BN[k][1]);
   if (pl.thirstT > 0) chip('Thirst x' + pl.thirstN, '#d8352f');
   if (G.allies.length) chip('Minions ' + G.allies.length, '#a878e8');
