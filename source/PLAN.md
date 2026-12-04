@@ -8,6 +8,35 @@ Read this first in any new Claude session. It replaces re-deriving context. Upda
 - Game artifact: slug `771a163d-ed13-4e59-9c66-e3a99a7409fa` (read the live version with get_artifact before publishing).
 - Web app: https://kcollins003.github.io/Emberdeep/ (GitHub Pages from `gh-pages`; repo `kcollins003/Emberdeep`).
 
+## Loot and build rework (from the research report of 2026-12-04; Kevin: "implement everything now")
+
+Source: the report "Emberdeep Loot and Build Rework" in the chat (research task wf-5f657ad9-7a1e-8e37-bfee-c32a4cb53ac3), section 1. Tick each off as it ships. Numbers are starting values to tune.
+
+Quick wins (1A)
+- [ ] 1. Item card leads with a verdict: green "Upgrade", red "Downgrade" or yellow "Different" (legendary power changes play), then two deltas against what is worn, Damage and Toughness, then the power in one orange sentence, then 1 to 3 plain stat lines. Everything else (ranges, item level, sockets, sell and salvage value, full comparison) behind a Details tap. Card is a bottom sheet, never under the finger.
+- [ ] 2. Commons become scrap the moment they drop (after floor 2). Optional "auto-salvage magic" switch from floor 5. "Salvage all" by rarity with a warning if something is better than what is worn. Never auto-salvage legendaries or sets.
+- [ ] 3. Three-setting loot filter: Show all / Upgrades + rares and above (default from floor 6) / Legendaries and sets only. Hidden items turn into scrap.
+- [ ] 4. Affix pool cut to about 10 families: Damage %, School damage %, +1 rank to a school, Life, Armour (absorbs dodge and block; shields keep block built in), Resist All, Speed (attack and cast), Critical (chance and damage as one), Cooldown reduction, Recovery (regen, life on hit, mana regen). Slot-locked extras: Move speed (boots), Primary attribute. Lines per item: magic 1, rare 2 (3 from floor 16), legendary 2 + power, set 2 + bonus. Cut magic find, gold find and experience from items (move to shrines, omens, boons, Paragon).
+- [ ] 5. Fewer drops: about 3 to 6 equipment drops per floor after filtering, one rare or better guaranteed. A guaranteed legendary from each boss the first time. Otherwise one legendary per 2 to 3 floors early, 3 to 5 late. If 4 floors pass with none, the next rare becomes legendary. Smart loot: about 80% of drops roll the hero's highest attribute and invested schools.
+- [x] 6. Tutorial text has its own look (done in 3.4.1: parchment card).
+- [ ] 7. Auto-equip only swaps when better on both Damage and Toughness and no power is lost; otherwise it shows the Upgrade badge and lets the player decide.
+
+Larger reworks (1B)
+- [ ] 8. Each rarity means one thing: Common = scrap; Magic = a small clear bump (1 line); Rare = stat backbone (2 to 3 lines, sockets); Legendary = changes how a skill works; Set = joins two schools. Plus "Ember-touched": from floor 16 a rare chance for one line at 1.5x, with a flame mark and its own sound.
+- [ ] 9. Every legendary carries exactly one power that changes a skill's behaviour (shape, trigger, element, target), not "+x%". Codex records a salvaged power at full strength. Three Codex slots (Weapon, Armour, Jewellery) unlocking at floors 10, 15, 25. Bound powers changed freely at camp.
+- [ ] 10. One job per system: runes change a skill's shape (3 per skill, free to swap); legendary powers change its rules; sets make a two-school identity (4 to 6 sets, bonuses that change play); gems are one simple dial (3 colours; combine automatically or drop tiers); talents are keystones with real downsides; attributes are quiet scaling (consider auto-allocate with an override).
+- [ ] 11. Ship the cross-school powers. The 18 ideas: Rimequake Greaves (Leap Slam lands with a Frost Nova), Bonefall Helm (Leap Slam raises 2 Skeletons), Warhorn of the Pack (War Cry buffs minions and calls Spirit Wolves if none), Cinderwhirl Plate (Whirlwind shoots a Fireball every 0.5 s), Conductor's Ring (Chain Lightning jumps through minions and empowers them), Starfall Wolves (a dying Spirit Wolf drops a small Meteor), Golem's Last Breath (Bone Golem's death casts Frost Nova and grants Iron Skin), Pact of Embers (Dark Pact: skills cost life not mana for 6 s, +50% damage), Emberstep Boots (roll leaves a trail of fire), Echo Tome (rolling recasts the last skill at 50%), Shatterfang (crits on frozen enemies shatter and freeze nearby), Thornhide Mantle (Iron Skin reflects; Whirlwind refreshes it), Collar of the Hunt (minion kills count for Bloodlust), Splitfire Staff (Fireball splits in 3 on a kill), Cinder Flask (potion becomes a thrown fire bomb that heals per enemy hit), Glass Ember (double damage, half life), Gravecleaver (Cleave kills rise as Skeletons), Stormlash Spear (every 5th basic attack casts Chain Lightning). Sets: Pyreguard (Might + Sorcery: 2 fire skills grant Iron Skin; 3 Whirlwind throws a ring of Fireballs), Gravewarden (Might + Conjuring: 2 War Cry affects minions; 3 Leap Slam pulls minions to the landing for a free attack), Stormdancer (Finesse + Sorcery: 2 rolling gives +30% Speed for 3 s; 3 every roll casts Chain Lightning).
+- [ ] 12. Pace the systems over the first hour: floor 1 only move, attack, one skill, potion, roll, magic items, verdict-only cards; floor 2 second skill and a guaranteed rare; floors 3 to 4 skill points; floor 5 boss a guaranteed legendary that changes a skill the player owns; floors 6 to 7 runes, filter default changes; floors 8 to 9 forge (salvage, temper) and trader (sell only); floor 10 boss Codex and first slot, other schools open; floors 11 to 15 sockets, gems, talents, second slot; floors 15 to 25 sets, gambling, rifts, daily, omens, third slot; level 40 Paragon. One sentence of tutorial-styled text per new system.
+- [ ] 13. Respec of skill points, runes and Codex bindings free or very cheap at camp.
+
+Remove outright (1C)
+- [ ] Magic find, gold find, experience on items. Separate per-element added damage, separate crit chance and crit damage, separate attack and cast speed, dodge as its own stat (merge as in 4).
+- [ ] Manual 3-to-1 gem combining (combine automatically, or drop tiers).
+- [ ] Forge "reroll everything": replace with "reroll one stat line".
+- [ ] Gambling as a better source of legendaries than drops (keep as a dust sink for a chosen slot).
+- [ ] Any set that is the only viable build for a class.
+- Old items must be grandfathered or converted cleanly when affixes change.
+
 ## Status
 
 - 2026-12-04 (fifth session, IN PROGRESS: read this first if resuming). Kevin's asks this session, in the order given, with state:
