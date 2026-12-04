@@ -1202,6 +1202,7 @@ function update(dt) {
   G.time += dt;
   if (G.mode !== 'dungeon' || G.paused) return;
   if (G.stop > 0) { G.stop -= dt; return; }
+  if (flairIntro(dt)) return;     // a boss is making its entrance: the world waits
   dt *= flairSlow(dt);
   P.time = (P.time || 0) + dt; G.featT = (G.featT || 0) - dt; if (G.featT <= 0) { G.featT = 4; checkFeats(); }
   updatePlayer(dt);

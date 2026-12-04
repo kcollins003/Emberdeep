@@ -122,6 +122,8 @@ function findItem(id) {
   i = P.stash.findIndex(x => x.id === id); if (i >= 0) return { it: P.stash[i], where: 'stash', i };
   return null;
 }
+// a skill's painted icon as markup, or nothing when there is none (pixel mode, art still loading)
+function skillPic(id, cls) { const u = artURL('s_' + id); return u ? `<img class="sic ${cls || ''}" src="${u}" alt="">` : ''; }
 function iconOf(it) { const ic = BASES[it.base].icon === 'chest' ? 'chest_i' : BASES[it.base].icon; return artURL(itemKey(it)) || iconURL(ic, { g: RAR[it.rar].col }); }
 function cellHTML(it, o) {
   o = o || {};
@@ -260,7 +262,7 @@ const TABS = {
   },
   skills() {
     let s = talentHTML() + `<div class="row sp"><h3>Skills</h3><span style="color:${P.sp ? 'var(--gold)' : 'var(--dim)'}">${P.sp} points</span></div>
-    <div class="bar">${P.bar.map((id, i) => `<div>${id ? `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
+    <div class="bar">${P.bar.map((id, i) => `<div>${id ? `${skillPic(id, 'bar') || `<b style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</b>`}${SKILLS[id].name}` : `<b style="color:var(--dim)">${i + 1}</b>empty`}</div>`).join('')}</div>`;
     const mine = SKILLS[ORIGINS[P.origin].skill] ? SKILLS[ORIGINS[P.origin].skill].school : null;   // your own school first
     for (const sc of Object.keys(SCHOOLS).sort((a, b) => (b === mine) - (a === mine))) {
       const S_ = SCHOOLS[sc];
@@ -268,7 +270,7 @@ const TABS = {
       for (const id in SKILLS) {
         const k = SKILLS[id]; if (k.school !== sc) continue;
         const r = rank(id), show = Math.max(1, r);
-        s += `<div class="skill"><div class="rune" style="color:${S_.col};border-color:${r ? S_.col : '#33281f'};${k.active ? '' : 'border-radius:50%'}">${k.ab}</div>
+        s += `<div class="skill"><div class="rune" style="color:${S_.col};border-color:${r ? S_.col : '#33281f'};${k.active ? '' : 'border-radius:50%'}">${skillPic(id, r ? '' : 'off') || k.ab}</div>
         <div><b>${k.name}</b> <span class="pips">${'●'.repeat(r)}${'○'.repeat(MAX_RANK - r)}</span>
         <p>${k.desc(show)}${k.active ? ` <span style="color:#7a9ad8">${k.cost} mana · ${k.cd}s</span>` : ''}</p>
         ${r && r < MAX_RANK ? `<p style="color:#6a8a5a">Next: ${k.desc(r + 1)}</p>` : ''}
@@ -741,7 +743,7 @@ function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);
   $('ptsDot').hidden = !(P.pts || P.sp || P.pg.pts || talentsOpen());
-  for (let i = 0; i < 4; i++) { const id = P.bar[i], el = $('sk' + i); el.className = 'pb sk' + (id ? '' : ' none'); el.innerHTML = id ? `<span style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</span><i class="key">${i + 1}</i><div class="cd" style="height:0"></div>` : `<i class="key">${i + 1}</i>`; el.setAttribute('aria-label', id ? SKILLS[id].name : 'Empty skill slot'); }
+  for (let i = 0; i < 4; i++) { const id = P.bar[i], el = $('sk' + i); el.className = 'pb sk' + (id ? '' : ' none'); el.innerHTML = id ? `${skillPic(id, 'hud') || `<span style="color:${SCHOOLS[SKILLS[id].school].col}">${SKILLS[id].ab}</span>`}<i class="key">${i + 1}</i><div class="cd" style="height:0"></div>` : `<i class="key">${i + 1}</i>`; el.setAttribute('aria-label', id ? SKILLS[id].name : 'Empty skill slot'); }
   if (G.pl) { $('flaskN').textContent = G.pl.flask; $('bFlask').classList.toggle('empty', G.pl.flask <= 0); }
   tutHL();
 }

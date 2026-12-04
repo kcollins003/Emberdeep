@@ -1,6 +1,6 @@
 /* ============ FLAIR: particles, weapon and spell effects, poses, living scenery ============ */
 // Everything here is decoration. Nothing in this file changes damage, timing or what the player can do.
-const FL = { p: [], dec: [], kx: 0, ky: 0, slowT: 0, iris: 0, map: null, lvl: 0, q: 1, flash: 0, flashCol: '#ffffff', fps: 60, pr: [], it: [], bar: [], floorT: 0, st: 0, amb: 0, slowAcc: 0, bodies: [] };
+const FL = { p: [], dec: [], kx: 0, ky: 0, slowT: 0, iris: 0, map: null, lvl: 0, q: 1, flash: 0, flashCol: '#ffffff', fps: 60, pr: [], it: [], bar: [], floorT: 0, st: 0, amb: 0, slowAcc: 0, bodies: [], lights: [], lq: [], dark: null, intro: null };
 const SCHOOL_COL = { might: '#ffb060', finesse: '#8fdc4a', sorcery: '#7fb8ff', conjure: '#a878e8' };
 const BLOOD = { skel: '#d9d2bd', boneking: '#d9d2bd', ghost: '#bfe8ff', slime: '#8fdc4a', bloat: '#b8c070', spider: '#8fdc4a', wisp: '#ffd27a', egg: '#b8c070', anchor: '#8a8a94', lantern: '#ffd27a' };
 // how a creature carries itself when it moves
@@ -17,7 +17,7 @@ function artLoad(src) {
   for (const key in src) {
     if (key.slice(0, 3) === 'bg_') continue;
     // painted interface pieces go to the stylesheet as variables; the orb ring is also kept as an image for the canvas
-    if (key.slice(0, 3) === 'ui_') { document.documentElement.style.setProperty('--' + key.replace('_', '-'), 'url(' + src[key] + ')'); if (key === 'ui_ring') { const im = new Image(); im.onload = () => { UI_RING = im; }; im.src = src[key]; } continue; }
+    if (key.slice(0, 3) === 'ui_') { document.documentElement.style.setProperty('--' + key.replace('_', '-'), 'url(' + src[key] + ')'); if (key === 'ui_ring' || key === 'ui_banner') { const im = new Image(); im.onload = () => { if (key === 'ui_ring') UI_RING = im; else UI_BANNER = im; }; im.src = src[key]; } continue; }
     const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
@@ -238,9 +238,10 @@ function flairUpdate(dt) {
   const pl = G.pl, m = G.map; if (!pl || !m) return;
   // frame-rate watch: thin the confetti on a struggling phone
   FL.fps += ((1 / Math.max(0.001, dt)) - (FL.fps || 60)) * 0.05; FL.q = FL.fps < 38 ? 0.45 : FL.fps < 50 ? 0.7 : 1;
-  if (FL.map !== m) { FL.map = m; FL.iris = 0.0001; FL.floorT = G.time; FL.p.length = 0; FL.dec.length = 0; FL.pr = []; FL.it = []; FL.bar = []; FL.bodies = []; animZone(); }
+  if (FL.map !== m) { FL.map = m; FL.iris = 0.0001; FL.floorT = G.time; FL.p.length = 0; FL.dec.length = 0; FL.pr = []; FL.it = []; FL.bar = []; FL.bodies = []; FL.lights.length = 0; animZone(); }
   if (FL.iris > 0) { FL.iris += dt / 0.7; if (FL.iris >= 1) FL.iris = 0; }
   if (FL.flash > 0) FL.flash = Math.max(0, FL.flash - dt * 1.6);
+  for (let i = FL.lights.length - 1; i >= 0; i--) { FL.lights[i].t += dt; if (FL.lights[i].t >= FL.lights[i].dur) FL.lights.splice(i, 1); }
   FL.kx *= Math.pow(0.0005, dt); FL.ky *= Math.pow(0.0005, dt);
   if (pl.castT > 0) pl.castT -= dt; if (pl.hitT > 0) pl.hitT -= dt;
   // particles
@@ -459,7 +460,7 @@ function flairZones(sx, sy, lit) {
         const h = (1 - k) * (1 - k) * TS * 7, mx = X + h * 0.35, my = Y - TS * 0.2 - h, r = TS * (0.28 + k * 0.22);
         ctx.fillStyle = 'rgba(0,0,0,' + (0.15 + k * 0.3).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(X, Y, R * 0.3 * (0.4 + k), R * 0.15 * (0.4 + k), 0, 0, 6.283); ctx.fill();
         ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(mx, my, mx + TS * 1.1, my - TS * 3); g.addColorStop(0, hexA(z.col, 0.75)); g.addColorStop(1, hexA(z.col, 0)); ctx.strokeStyle = g; ctx.lineWidth = r * 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + TS * 1.1, my - TS * 3); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = '#3a2a20'; ctx.beginPath(); ctx.arc(mx, my, r, 0, 6.283); ctx.fill(); ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(mx - r * 0.15, my + r * 0.15, r * 0.7, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(mx - r * 0.25, my + r * 0.25, r * 0.35, 0, 6.283); ctx.fill();
+        if (fxDraw('fx_p_meteor', 0, mx, my, r * 4.2, 1.9, 1, null, true)) { /* painted rock */ } else { ctx.fillStyle = '#3a2a20'; ctx.beginPath(); ctx.arc(mx, my, r, 0, 6.283); ctx.fill(); ctx.fillStyle = z.col; ctx.beginPath(); ctx.arc(mx - r * 0.15, my + r * 0.15, r * 0.7, 0, 6.283); ctx.fill(); ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(mx - r * 0.25, my + r * 0.25, r * 0.35, 0, 6.283); ctx.fill(); }
       }
     } else if (z.k === 'pool') {
       const live = z.t >= z.delay; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fillStyle = hexA(z.col, live ? 0.3 : 0.12); ctx.fill(); ctx.strokeStyle = hexA(z.col, live ? 0.6 : 0.3); ctx.lineWidth = DPR * 1.5; ctx.stroke();
@@ -467,6 +468,7 @@ function flairZones(sx, sy, lit) {
     } else if (z.k === 'cloud') {
       const fade = Math.min(1, (z.dur - z.t) * 2) * Math.min(1, z.t * 5);
       for (let i = 0; i < 5; i++) { const a = t * (0.7 + i * 0.13) * (i % 2 ? 1 : -1) + i * 1.257, d = R * 0.42, pr = R * (0.55 + Math.sin(t * 2 + i) * 0.06); ctx.fillStyle = hexA(z.col, 0.1 * fade); ctx.beginPath(); ctx.arc(X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.8, pr, 0, 6.283); ctx.fill(); }
+      for (let i = 0; i < 3; i++) { const ph = (t * 0.55 + i / 3) % 1, a2 = i * 2.1 + z.x; fxDraw('fx_venom', ph, X + Math.cos(a2) * R * 0.35, Y + Math.sin(a2) * R * 0.28 - TS * 0.1, R * 1.5, 0, 0.7 * fade * Math.sin(ph * 3.14)); }
       ctx.strokeStyle = hexA(z.col, 0.35 * fade); ctx.lineWidth = DPR; ctx.setLineDash([TS * 0.2, TS * 0.16]); ctx.lineDashOffset = t * TS; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
     } else if (z.k === 'trap') {
       const r = TS * 0.3, pu = 0.6 + Math.sin(t * 6) * 0.3;
@@ -474,6 +476,57 @@ function flairZones(sx, sy, lit) {
       ctx.fillStyle = hexA(z.col, pu); ctx.beginPath(); ctx.arc(X, Y, TS * 0.09, 0, 6.283); ctx.fill();
     }
   }
+}
+/* ---- living light: the dark is painted on its own small sheet and every light cuts a hole in it ---- */
+// The hero's lantern is the big hole. Torches, braziers, spells in flight, explosions, burning things and great loot each open their own, so a fireball lights the corridor
+// it flies down and a dead torch-lit room glows before you reach it. FL.lights holds short flashes (light(x, y, r, col, dur)); everything else is read from the world each frame.
+function light(x, y, r, col, dur) { if (FL.lights.length < 40) FL.lights.push({ x, y, r, col, t: 0, dur: dur || 0.3 }); }
+function flick(seed) { const t = G.time; return 1 + Math.sin(t * 7.3 + seed) * 0.05 + Math.sin(t * 17.1 + seed * 2.3) * 0.035 + (Math.sin(t * 2.1 + seed * 5.1) > 0.94 ? -0.12 : 0); }   // steady, with the odd gutter
+function flairLights(m, lit, seenAt) {
+  const out = FL.lq; out.length = 0; const t = G.time, add = (x, y, r, col, a) => { if (out.length < 90) out.push(x, y, r, col, a); };
+  for (const tc of (m.torches || [])) if (seenAt(tc.x, tc.y)) add(tc.x, tc.y, 3.3 * flick(tc.ph), '#ff963c', 0.78);
+  for (const p of G.props) { if (!seenAt(p.x, p.y)) continue;
+    if (p.k === 'brazier' && p.lit) add(p.x, p.y, 4.2 * flick(p.x), '#ff963c', 0.85); else if (p.k === 'lamp' && p.lit) add(p.x, p.y, 4.6, '#ffe9a0', 0.8); else if (p.k === 'flame') add(p.x, p.y - 0.5, 6.5 * flick(1), '#ff963c', 0.95);
+    else if (p.k === 'campfire') add(p.x, p.y, 3, '#9fe0d0', 0.6); else if ((p.k === 'echo' || p.k === 'hourglass') && !p.used) add(p.x, p.y, 1.8, '#9fd8ff', 0.5); else if (p.k === 'captive' && !p.gone) add(p.x, p.y, 2.2 * flick(p.y), '#ff9a3a', 0.6);
+    else if (p.k === 'shrine' && !p.used) add(p.x, p.y, 2.2, SHRINES[p.kind] ? SHRINES[p.kind].col : '#ffe9a0', 0.5); }
+  for (const p of G.projs) if (lit(p.x, p.y)) add(p.x, p.y, (p.big ? 3 : 2) * (0.92 + Math.sin(t * 30 + p.x) * 0.08), p.col, 0.6);
+  for (const z of G.zones) { if (!lit(z.x, z.y)) continue; if (z.k === 'meteor') add(z.x, z.y, z.r * (1 + Math.min(1, z.t / z.delay) * 1.2), z.col, 0.25 + Math.min(1, z.t / z.delay) * 0.5); else if (z.k === 'pool' && z.t >= z.delay) add(z.x, z.y, z.r * 1.7, z.col, 0.45); else if (z.k === 'cloud') add(z.x, z.y, z.r * 1.4, z.col, 0.25); }
+  for (const f of G.fx) { const k = f.t / f.dur; if (f.k === 'ring' || f.k === 'shock') add(f.x, f.y, f.r * 2.1 + 0.6, f.col, 0.85 * (1 - k)); else if (f.k === 'pillar' || f.k === 'rays' || f.k === 'circle') { const fo = f.follow && G.pl; add(fo ? G.pl.x : f.x, fo ? G.pl.y : f.y, (f.r || 1) * 1.6 + 1, f.col, 0.6 * (1 - k)); } else if (f.k === 'bolt') for (const q of f.pts) add(q[0], q[1], 2.4, f.col, 0.8 * (1 - k)); }
+  for (const e of G.ens) if (!e.dead && e.burnT > 0 && lit(e.x, e.y)) add(e.x, e.y, 1.6 * flick(e.x), ELCOL.fire, 0.5);
+  for (const g of G.items) if (g.item && g.item.rar >= 3 && seenAt(g.x, g.y)) add(g.x, g.y, 1.5, RAR[g.item.rar].col, 0.5);
+  for (const l of FL.lights) add(l.x, l.y, l.r * (0.7 + 0.3 * Math.min(1, l.t / l.dur * 4)), l.col, 0.9 * (1 - l.t / l.dur));
+  return out;
+}
+// lay the dark over the scene. hx, hy: the hero's lantern on screen; R0, R1: where its dark begins and is full
+function flairDark(sx, sy, m, lit, seenAt, hx, hy, R0, R1) {
+  const Q = 4, w = Math.ceil(VW / Q), h = Math.ceil(VH / Q); let c = FL.dark; if (!c || c.width !== w || c.height !== h) { c = FL.dark = document.createElement('canvas'); c.width = w; c.height = h; }
+  const x = c.getContext('2d'), L = flairLights(m, lit, seenAt); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+  const g = x.createRadialGradient(hx / Q, hy / Q, R0 / Q, hx / Q, hy / Q, R1 / Q); g.addColorStop(0, 'rgba(10,6,4,0)'); g.addColorStop(0.55, 'rgba(10,6,4,0.45)'); g.addColorStop(1, 'rgba(10,6,4,0.93)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < L.length; i += 5) { const X = sx(L[i]) / Q, Y = (sy(L[i + 1]) - TS * 0.2) / Q, R = L[i + 2] * TS / Q; if (X < -R || Y < -R || X > w + R || Y > h + R) continue; const a = L[i + 4], lg = x.createRadialGradient(X, Y, 0, X, Y, R); lg.addColorStop(0, 'rgba(0,0,0,' + a.toFixed(2) + ')'); lg.addColorStop(0.5, 'rgba(0,0,0,' + (a * 0.55).toFixed(2) + ')'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(X - R, Y - R, R * 2, R * 2); }
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(c, 0, 0, w * Q, h * Q); ctx.imageSmoothingEnabled = false;
+  // and the colour each light throws on what it shows
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < L.length; i += 5) { const X = sx(L[i]), Y = sy(L[i + 1]) - TS * 0.2, R = L[i + 2] * TS * 0.8; if (X < -R || Y < -R || X > VW + R || Y > VH + R) continue; const lg = ctx.createRadialGradient(X, Y, 0, X, Y, R); lg.addColorStop(0, hexA(L[i + 3], L[i + 4] * 0.2)); lg.addColorStop(1, hexA(L[i + 3], 0)); ctx.fillStyle = lg; ctx.fillRect(X - R, Y - R, R * 2, R * 2); }
+  ctx.globalCompositeOperation = 'source-over';
+}
+/* ---- painted effects: frames painted on black, laid over the scene as light ---- */
+// which painted burst suits a colour: fire for reds and oranges, frost for ice blues, shock for lightning yellow, venom for greens, dark for violets
+const FXK = {};
+function fxKey(col) {
+  if (FXK[col] !== undefined) return FXK[col];
+  const n = parseInt(col.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+  if (d) { h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  const sat = mx ? d / mx : 0;
+  return FXK[col] = sat < 0.4 ? null : col === ELCOL.light ? 'fx_shock' : (h < 46 || h > 345) ? 'fx_fire' : (h > 75 && h < 150) ? 'fx_venom' : (h > 180 && h < 222) ? 'fx_frost' : (h > 250 && h < 300) ? 'fx_dark' : null;
+}
+// draw frame k (0..1 through the strip) of a painted effect, centred, size px across; rot turns it. Returns false if that effect is not painted (yet).
+function fxDraw(key, k, X, Y, size, rot, alpha, sxy, solid) {
+  const A = ART[key]; if (!A || !A.ok || S.pixel) return false;
+  const n = A.f.length, q = clamp(k, 0, 0.9999) * n, i = Math.floor(q), im = A.f[i];
+  ctx.save(); ctx.translate(X, Y); if (rot) ctx.rotate(rot); if (sxy) ctx.scale(sxy[0], sxy[1]); ctx.globalCompositeOperation = solid ? 'source-over' : 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+  ctx.drawImage(im, -size / 2, -size / 2, size, size);
+  ctx.restore(); ctx.imageSmoothingEnabled = false; return true;
 }
 function flairProjs(sx, sy, lit) {
   const t = G.time;
@@ -484,9 +537,21 @@ function flairProjs(sx, sy, lit) {
     const L = Math.min(TS * 1.4, sp * TS * 0.07) + r; ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createLinearGradient(X, Y, X - Math.cos(an) * L, Y - Math.sin(an) * L); g.addColorStop(0, hexA(p.col, 0.7)); g.addColorStop(1, hexA(p.col, 0));
     ctx.strokeStyle = g; ctx.lineWidth = r * 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - Math.cos(an) * L, Y - Math.sin(an) * L); ctx.stroke();
-    ctx.fillStyle = hexA(p.col, 0.28); ctx.beginPath(); ctx.arc(X, Y, r * (1.9 + Math.sin(t * 30 + p.x) * 0.2), 0, 6.283); ctx.fill();
+    ctx.fillStyle = hexA(p.col, S.pixel ? 0.28 : 0.12); ctx.beginPath(); ctx.arc(X, Y, r * (1.9 + Math.sin(t * 30 + p.x) * 0.2), 0, 6.283); ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
     const blade = !enemy && !p.big && (p.col === '#cfe8c0' || p.col === ELCOL.phys || p.r <= 0.17);
+    // painted shots where there is a painting for this kind; the drawn shapes below are the fallback
+    let pk = null, rot = an, fr = 0, solid = false, big = 4.4;
+    if (!S.pixel) {
+      if (blade) { pk = 'fx_p_knife'; solid = true; if (p.col === '#cfe8c0') rot = t * 26 + p.x; }
+      else if (enemy && p.el === 'phys' && !fxKey(p.col)) { const nm = p.src && p.src.d ? p.src.d.name : ''; pk = /Archer/.test(nm) ? 'fx_p_arrow' : /Skel|Bone/.test(nm) ? 'fx_p_bone' : 'fx_p_rock'; solid = true; big = pk === 'fx_p_arrow' ? 6 : 4.4; if (pk !== 'fx_p_arrow') rot = t * 12 + p.x; }
+      else if (p.big && p.pierce && (p.col === '#ffd9a0' || p.col === '#ff8b2b')) { pk = 'fx_slash'; fr = 0.3; big = 5; }
+      else if (enemy && p.src && p.src.d && /Spider|Broodmother|Lurker/.test(p.src.d.name || '')) { pk = 'fx_p_web'; solid = true; rot = t * 6 + p.x; }
+      else if (p.col === '#fff3b0' || p.col === '#ffe9a0') pk = 'fx_p_holy';
+      else if (p.col === '#9fe0d0') pk = 'fx_p_spirit';
+      else { pk = { fx_fire: 'fx_p_fire', fx_frost: 'fx_p_ice', fx_shock: 'fx_p_shock', fx_venom: 'fx_p_venom', fx_dark: 'fx_p_dark' }[fxKey(p.col)] || null; if (pk === 'fx_p_fire' || pk === 'fx_p_shock') fr = (Math.floor(t * 14 + p.x * 3) & 1) * 0.5; }
+    }
+    if (pk && fxDraw(pk, fr, X, Y, r * big * (p.big ? 0.8 : 1), rot, 1, null, solid)) { if (enemy) { ctx.strokeStyle = hexA('#ffffff', 0.45 + Math.sin(t * 20) * 0.3); ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(X, Y, r * 1.55, 0, 6.283); ctx.stroke(); } continue; }
     ctx.save(); ctx.translate(X, Y);
     if (blade) { ctx.rotate(p.col === '#cfe8c0' ? t * 26 + p.x : an); ctx.fillStyle = '#f1ead8'; ctx.beginPath(); ctx.moveTo(r * 2.4, 0); ctx.lineTo(-r * 1.2, -r * 0.6); ctx.lineTo(-r * 0.6, 0); ctx.lineTo(-r * 1.2, r * 0.6); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = DPR; ctx.stroke(); }
     else if (p.col === ELCOL.cold) { ctx.rotate(an); ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(r * 1.9, 0); ctx.lineTo(0, -r * 0.8); ctx.lineTo(-r * 1.3, 0); ctx.lineTo(0, r * 0.8); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(r * 1.2, 0); ctx.lineTo(0, -r * 0.3); ctx.lineTo(-r * 0.5, 0); ctx.lineTo(0, r * 0.3); ctx.closePath(); ctx.fill(); }
@@ -516,14 +581,16 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
         ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
         ctx.strokeStyle = hexA('#ffffff', 0.9 * (1 - k)); ctx.lineWidth = Math.max(DPR, TS * 0.05); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(X, Y, R, Math.max(at, ah - 1.1), ah); ctx.stroke();
       }
+      if (f.arc < 5.5) { const w = R * 1.15, hgt = Math.min(2.3, Math.max(0.9, f.arc)) * R * 0.95; fxDraw('fx_slash', k, X + Math.cos(f.dir) * R * 0.5, Y + Math.sin(f.dir) * R * 0.5, w, f.dir, 0.95, [1, hgt / w]); }
     }
     else if (f.k === 'ring') {
       const X = sx(f.x), Y = sy(f.y), R = f.r * TS * (0.25 + 0.75 * (k * (2 - k)));
       ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fillStyle = hexA(f.col, 0.2 * (1 - k) * (1 - k)); ctx.fill(); ctx.strokeStyle = hexA(f.col, 0.95 * (1 - k)); ctx.lineWidth = TS * 0.2 * (1 - k) + DPR; ctx.stroke();
       ctx.strokeStyle = hexA('#ffffff', 0.5 * (1 - k)); ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(X, Y, R * 0.82, 0, 6.283); ctx.stroke();
+      { const pk = fxKey(f.col); if (pk) fxDraw(pk, k, X, Y - TS * 0.15, f.r * TS * 2.5, f.x * 7, 1); }
       if (f.r > 1.4) { ctx.strokeStyle = hexA(f.col, 0.7 * (1 - k)); ctx.lineWidth = DPR * 1.5; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 + f.x; ctx.moveTo(X + Math.cos(a) * R * 1.02, Y + Math.sin(a) * R * 1.02); ctx.lineTo(X + Math.cos(a) * R * 1.14, Y + Math.sin(a) * R * 1.14); } ctx.stroke(); }
     }
-    else if (f.k === 'part') { ctx.fillStyle = hexA(f.col, 1 - k); const s = Math.max(DPR * 2, TS * 0.1) * (1 - k * 0.5); ctx.fillRect(sx(f.x) - s / 2, sy(f.y) - TS * 0.2 - s / 2, s, s); }
+    else if (f.k === 'part') { const s = Math.max(DPR * 2, TS * 0.1) * (1 - k * 0.5), X = sx(f.x), Y = sy(f.y) - TS * 0.2; if (S.pixel) { ctx.fillStyle = hexA(f.col, 1 - k); ctx.fillRect(X - s / 2, Y - s / 2, s, s); } else { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(f.col, 0.35 * (1 - k)); ctx.beginPath(); ctx.arc(X, Y, s * 1.3, 0, 6.283); ctx.fill(); ctx.fillStyle = hexA(f.col, 1 - k); ctx.beginPath(); ctx.arc(X, Y, s * 0.55, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; } }
     else if (f.k === 'bolt') { // lightning: a jagged core in a wider glow, re-forked many times a second
       const step = Math.floor(f.t / 0.045); if (f.js !== step) { f.js = step; f.j = []; for (let i = 0; i < f.pts.length - 1; i++) { const a = f.pts[i], b = f.pts[i + 1], seg = [[a[0], a[1]]], n = Math.max(3, Math.ceil(dist(a[0], a[1], b[0], b[1]) * 1.6)); for (let j = 1; j < n; j++) seg.push([a[0] + (b[0] - a[0]) * j / n + rnd(-0.22, 0.22), a[1] + (b[1] - a[1]) * j / n + rnd(-0.22, 0.22)]); seg.push([b[0], b[1]]); f.j.push(seg); if (n > 3) { const q = seg[rint(1, n - 1)], an = rnd(6.28); f.j.push([q, [q[0] + Math.cos(an) * 0.5, q[1] + Math.sin(an) * 0.5], [q[0] + Math.cos(an + 0.5) * 0.9, q[1] + Math.sin(an + 0.5) * 0.9]]); } } }
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'lighter';
@@ -535,6 +602,7 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
       ctx.globalAlpha = k < 0.5 ? 1 : (1 - k) * 2; drawSprX(img, f.x, f.y + 0.22 * f.sc, f.sc, f.face < 0, 0, POSE); ctx.globalAlpha = 1;
     }
     else if (f.k === 'ghost') { ctx.globalAlpha = 0.45 * (1 - k); drawSpr(heroArt(1, true) || hd('hero', null, true), f.x, f.y + 0.22, 1, G.pl && G.pl.face < 0); ctx.globalAlpha = 1; }
+    else if (f.k === 'impact' && fxDraw('fx_hit', k, sx(f.x), sy(f.y), f.r * TS * 3.4, f.x * 5 + f.y * 3, 1)) { /* painted */ }
     else if (f.k === 'impact') { const X = sx(f.x), Y = sy(f.y), R = f.r * TS; ctx.strokeStyle = hexA(f.col, 1 - k); ctx.lineWidth = Math.max(DPR, TS * 0.07 * (1 - k)); ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < f.n; i++) { const a = i / f.n * 6.283 + f.x * 3; ctx.moveTo(X + Math.cos(a) * R * (0.25 + k * 0.5), Y + Math.sin(a) * R * (0.25 + k * 0.5)); ctx.lineTo(X + Math.cos(a) * R * (0.55 + k * 0.45), Y + Math.sin(a) * R * (0.55 + k * 0.45)); } ctx.stroke(); if (k < 0.5) { ctx.fillStyle = hexA('#ffffff', 0.8 * (1 - k * 2)); ctx.beginPath(); ctx.arc(X, Y, R * 0.28, 0, 6.283); ctx.fill(); } }
     else if (f.k === 'shock') { const X = sx(f.x), Y = sy(f.y), R = f.r * TS * (k * (2 - k)); ctx.strokeStyle = hexA(f.col, 0.8 * (1 - k)); ctx.lineWidth = TS * 0.3 * (1 - k) + DPR; ctx.beginPath(); ctx.ellipse(X, Y, R, R * 0.62, 0, 0, 6.283); ctx.stroke(); ctx.strokeStyle = hexA('#ffffff', 0.5 * (1 - k)); ctx.lineWidth = DPR; ctx.beginPath(); ctx.ellipse(X, Y, R * 0.7, R * 0.43, 0, 0, 6.283); ctx.stroke(); }
     else if (f.k === 'circle') { // a sigil on the floor that turns while it lasts
@@ -570,7 +638,38 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
   ctx.globalCompositeOperation = 'source-over';
 }
 // drawn over the lit scene: floor-arrival iris and brief colour flashes
+/* ---- boss entrances: the fight holds its breath, the view swings to the boss, it roars, and its name is struck across the screen ---- */
+let UI_BANNER = null;
+const BOSS_TITLE = { 'The Bone King': 'Warden of the Crypt', 'Broodmother': 'Queen of the Gnawed Caverns', 'The Frost Lich': 'Master of the Frozen Vault', 'The Pit Lord': 'Tyrant of the Hellforge', 'Ysolde, the Last Lantern': 'Keeper of the First Flame' };
+// called at the top of the world update. Returns true while the world should stand still.
+function flairIntro(dt) {
+  const b = G.boss;
+  if (!FL.intro && b && b.aggro && !b.dead && !b._intro) { b._intro = 1; if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) FL.intro = { e: b, t: 0, dur: 2.3, roar: false, sub: BOSS_TITLE[b.name] || (b.name.slice(0, 8) === 'Guardian' ? 'It will not let you pass' : (CHAPTERS[Math.min(4, Math.floor((G.floor - 1) / 5))] || CHAPTERS[4]).name) }; }
+  const I = FL.intro; if (!I) return false;
+  I.t += dt; if (I.t >= I.dur || I.e.dead || !G.pl || G.pl.dead) { FL.intro = null; return false; }
+  if (!I.roar && I.t > 0.55) { I.roar = true; I.e.castAt = G.time; I.e.face = G.pl.x < I.e.x ? -1 : 1; G.shake = 0.5; sfx('growl'); kick(Math.atan2(G.pl.y - I.e.y, G.pl.x - I.e.x), 0.25); fxPush({ k: 'shock', x: I.e.x, y: I.e.y, r: 3.2, col: ELCOL[I.e.el] || '#ffd9a0', dur: 0.6 }); light(I.e.x, I.e.y, 6, ELCOL[I.e.el] || '#ffd9a0', 0.7); }
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.4);
+  for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.dur);
+  return true;
+}
+// how far the view has swung from the hero (0) to the boss (1)
+function introPan() { const I = FL.intro; if (!I) return 0; const a = Math.min(1, I.t / 0.45), z = Math.min(1, (I.dur - I.t) / 0.4), k = Math.min(a, z); return k * k * (3 - 2 * k) * 0.72; }
+function flairIntroDraw() {
+  const I = FL.intro; if (!I) return;
+  const a = Math.min(1, I.t / 0.3), z = Math.min(1, (I.dur - I.t) / 0.3), k = Math.min(a, z), bar = Math.round(VH * 0.09 * k);
+  ctx.fillStyle = '#050303'; ctx.fillRect(0, 0, VW, bar + safeTop * k); ctx.fillRect(0, VH - bar, VW, bar);
+  const s = Math.min(1, Math.max(0, (I.t - 0.5) / 0.22)), o = Math.min(1, (I.dur - I.t) / 0.3); if (s <= 0) return;
+  const W = Math.min(VW * 0.94, 460 * DPR), H = W * 0.3, cx = VW / 2, cy = Math.round(VH * 0.635), sc = 1 + (1 - s) * (1 - s) * 0.5;
+  ctx.save(); ctx.globalAlpha = s * o; ctx.translate(cx, cy); ctx.scale(sc, sc);
+  if (UI_BANNER && !S.pixel) { ctx.imageSmoothingEnabled = true; ctx.drawImage(UI_BANNER, -W / 2, -H / 2, W, H); ctx.imageSmoothingEnabled = false; }
+  else { const g = ctx.createLinearGradient(-W / 2, 0, W / 2, 0); g.addColorStop(0, 'rgba(8,5,4,0)'); g.addColorStop(0.2, 'rgba(8,5,4,0.86)'); g.addColorStop(0.8, 'rgba(8,5,4,0.86)'); g.addColorStop(1, 'rgba(8,5,4,0)'); ctx.fillStyle = g; ctx.fillRect(-W / 2, -H * 0.36, W, H * 0.72); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const pb = UI_BANNER && !S.pixel; let fs = Math.round(H * (pb ? 0.2 : 0.3)); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; const mw = W * 0.6, tw = ctx.measureText(I.e.name).width; if (tw > mw) { fs = Math.floor(fs * mw / tw); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; }
+  ctx.fillStyle = 'rgba(0,0,0,0.85)'; const ny = pb ? H * 0.01 : -H * 0.07; ctx.fillText(I.e.name, DPR, ny + DPR * 2); ctx.fillStyle = '#f3d28a'; ctx.fillText(I.e.name, 0, ny);
+  ctx.font = `500 ${Math.round(H * (pb ? 0.085 : 0.115))}px ${FB}`; ctx.fillStyle = '#cbbfa8'; ctx.fillText(I.sub, 0, pb ? H * 0.185 : H * 0.17);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
+}
 function flairOverlay() {
+  flairIntroDraw();
   if (FL.flash > 0.01) { ctx.fillStyle = hexA(FL.flashCol, Math.min(0.6, FL.flash)); ctx.fillRect(0, 0, VW, VH); }
   if (FL.iris > 0) { const k = FL.iris, e = 1 - (1 - k) * (1 - k), R = Math.hypot(VW, VH) * 0.6 * e; ctx.fillStyle = '#060404'; ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(heroSX, heroSY - TS * 0.3, Math.max(1, R), 0, 6.283, true); ctx.fill('evenodd'); ctx.strokeStyle = 'rgba(226,98,43,' + (0.7 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = DPR * 3; ctx.beginPath(); ctx.arc(heroSX, heroSY - TS * 0.3, Math.max(1, R), 0, 6.283); ctx.stroke(); }
 }

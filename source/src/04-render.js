@@ -111,7 +111,7 @@ function render() {
   const demo = G.mode === 'title' || G.mode === 'camp' || !G.pl;
   let fx, fy;
   if (demo) { fx = m.start.cx + 0.5 + Math.sin(G.time * 0.13) * 2.5; fy = m.start.cy + 0.5 + Math.cos(G.time * 0.1) * 2; }
-  else { fx = G.pl.x; fy = G.pl.y; }
+  else { fx = G.pl.x; fy = G.pl.y; if (FL.intro) { const k = introPan(); fx += (FL.intro.e.x - fx) * k; fy += (FL.intro.e.y - fy) * k; } }
   { // how close the view is: near by default, the old distance for a boss or when "Wider view" is on
     const far = S.far || (!demo && (G.boss && G.boss.aggro && !G.boss.dead || G.fin)), zt = far ? 1 : CAM_NEAR, now = performance.now(), k = camZ ? Math.min(1, (now - camT) / 1000 * 2.2) : 1; camT = now;
     camZ = camZ ? camZ + (zt - camZ) * k : zt; if (Math.abs(zt - camZ) < 0.004) camZ = zt;
@@ -287,9 +287,8 @@ function render() {
   if (!demo) {
     heroSX = sx(G.pl.x); heroSY = sy(G.pl.y);
     const vk = Math.min(1, (G.visR || 8) / 8), lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 * vk + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
-    const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R);
-    grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)');
-    ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH);
+    if (S.pixel || !juicy()) { const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R); grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
+    else flairDark(sx, sy, m, lit, seenAt, lx, ly, TS * 1.5 * vk, R);
     ctx.globalCompositeOperation = 'lighter';
     const tg = ctx.createRadialGradient(lx, ly, 0, lx, ly, TS * 4.5); tg.addColorStop(0, hexA(TINT[ti], 0.11)); tg.addColorStop(1, hexA(TINT[ti], 0));
     ctx.fillStyle = tg; ctx.fillRect(lx - TS * 4.5, ly - TS * 4.5, TS * 9, TS * 9);

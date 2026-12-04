@@ -424,3 +424,9 @@ body.art #toasts div { border-radius: 3px; }
 @keyframes dollBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.022); } }
 .doll img { animation: dollBreathe 3.4s ease-in-out infinite; transform-origin: 50% 93%; }
 @media (prefers-reduced-motion: reduce) { .doll img { animation: none; } }
+/* painted skill icons */
+.sic { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sic.hud { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+.sk .cd { z-index: 1; } .sk .key { z-index: 2; text-shadow: 0 1px 2px #000, 0 0 3px #000; color: #f1ead8; }
+.rune:has(.sic) { padding: 0; overflow: hidden; background: #0c0908; } .rune .sic.off { filter: grayscale(1) brightness(.55); }
+.sic.bar { width: 30px; height: 30px; margin: 0 auto 3px; border-radius: 4px; }
