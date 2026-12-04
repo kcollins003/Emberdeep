@@ -348,19 +348,20 @@ function thinBar(x, y, w, f, col, ghost) {
 function hexA(hex, a) { const n = parseInt(hex.slice(1, 7), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
 function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   shadow(pl.x, pl.y, 0.3);
-  if (pl.inv > 0 && Math.sin(G.time * 50) > 0.3 && !pl.leap) return;
+  if (pl.inv > 0 && Math.sin(G.time * 50) > 0.3 && !pl.leap && !pl.roll) return;
   const moving = Math.hypot(input.mx, input.my) > 0.15;
   const lift = (pl.hop || 0) + (moving ? Math.abs(Math.sin(pl.step * 2.2)) * 0.05 : 0);
   let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
   const HA = heroAnim(); HERO_AN.on = false;
-  { const Q = posePlayer(pl, moving); if (HA) heroDraw(pl, HA, moving, Q, drawSprX, pl.x + lx, pl.y + ly + 0.22, lift); else drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
+  { const Q = posePlayer(pl, moving); if (HA) heroDraw(pl, HA, moving, Q, drawSprX, pl.x + lx, pl.y + ly + 0.22, lift, sx, sy); else drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
   if (HA && pl.dead) { ctx.imageSmoothingEnabled = false; return; }
+  const FULL = HA && HERO_AN.full;     // the painted set draws the weapon and off-hand itself, in the hand
   const oh = P.equip.offhand;
-  if (oh && !pl.whirl) { const pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
+  if (oh && !pl.whirl && !FULL && oh.base !== 'pal' && oh.base !== 'bracer') { const pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
   const sets = G.st && G.st.sets; if (sets) for (const k in sets) if (sets[k] >= 3) { ctx.strokeStyle = 'rgba(63,208,112,' + (0.35 + Math.sin(G.time * 3) * 0.15).toFixed(2) + ')'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.ellipse(sx(pl.x), sy(pl.y) + TS * 0.06, TS * 0.42, TS * 0.2, 0, 0, 6.283); ctx.stroke(); break; }
   const w = P.equip.weapon;
-  if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + pl.face * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
-  if (w) {
+  if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + pl.face * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = FULL ? sy(pl.y + ly + 0.22) + (HERO_AN.hy - 0.05) * TS : HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
+  if (w && !FULL) {
     const b = BASES[w.base], pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = HA ? sx(pl.x + lx) + HERO_AN.hx * TS : sx(pl.x + lx) + pl.face * TS * 0.2, hy = HA ? sy(pl.y + ly) + (0.22 + HERO_AN.hy) * TS : sy(pl.y + ly) - TS * (0.22 + lift);
     ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));
     if (pl.whirl > 0) ctx.rotate((pl.spin || 0) + 0.785);

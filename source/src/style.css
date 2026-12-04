@@ -443,3 +443,10 @@ body.art #toasts div { border-radius: 3px; }
 #tut button { color: #6b5a44; }
 body.tuton #banner, body.tuton #toasts { display: none; }
 body.art #tut { border: 1px solid transparent; border-image: var(--ui-parch) 26 fill / 13px / 1px stretch; background: none; box-shadow: none; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .75)); padding: 16px 19px 16px; }
+.campwhy { background: rgba(243, 201, 138, .08); border-left: 3px solid var(--gold); padding: 8px 11px; margin: 0 0 10px; color: var(--bone); }
+.entry .sig { margin-top: 2px; font-style: italic; color: var(--dim); text-align: right; }
+/* off-hand jobs and care */
+li.offh { color: #d9cdb4; } li.offh.kept { color: #f3c98a; } li.offh.lost { color: var(--dim); text-decoration: line-through; }
+li.care { display: flex; align-items: center; gap: 8px; margin-top: 4px; } li.care span { min-width: 64px; color: var(--bone); }
+li.care i { flex: 1; height: 8px; background: #1a1310; border: 1px solid #4a3523; border-radius: 4px; overflow: hidden; display: block; } li.care i b { display: block; height: 100%; background: linear-gradient(#f3c98a, #b9832f); }
+li.care button { padding: 4px 12px; } li.care small { color: var(--dim); }

@@ -154,10 +154,11 @@ function heroFrame(A, i, white) {
   let c = A.f[i]; if (!c) return null;
   if (A.mix) {
     const E = P.equip, look = heroLook(), tint = [E.helm, E.chest, E.gloves, E.boots].map(it => it && it.rar >= 3 ? RAR[it.rar].col : ''), T = [A.L, A, A.H];
-    const same = look[0] === look[1] && look[1] === look[2] && look[2] === look[3] && !tint.some(v => v);
+    const brace = E.offhand && E.offhand.base === 'bracer' ? ['#8d6a45', '#aeb6c0', '#e2c46a'][itemTier(E.offhand)] : '';      // vambraces show as leather, steel or gilt along the arms
+    const same = look[0] === look[1] && look[1] === look[2] && look[2] === look[3] && !tint.some(v => v) && !brace;
     if (same) c = T[look[0]].f[i] || c;
     else {
-      const id = look.join('') + tint.join(','), HC = A.hc || (A.hc = {}); let fr = HC[id];
+      const id = look.join('') + tint.join(',') + brace, HC = A.hc || (A.hc = {}); let fr = HC[id];
       if (!fr) { const ks = Object.keys(HC); if (ks.length > 5) delete HC[ks[0]]; fr = HC[id] = []; }
       if (!fr[i]) {
         const C = c.width, o = document.createElement('canvas'), t = document.createElement('canvas'), R = heroRegions(A, i); o.width = o.height = t.width = t.height = C; o.art = c.art; o.fk = c.fk;
@@ -165,6 +166,7 @@ function heroFrame(A, i, white) {
         for (let r = 0; r < 4; r++) {
           tx.globalCompositeOperation = 'source-over'; tx.globalAlpha = 1; tx.clearRect(0, 0, C, C); tx.drawImage(T[look[r]].f[i] || c, 0, 0);
           if (tint[r]) { tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = 0.22; tx.fillStyle = tint[r]; tx.fillRect(0, 0, C, C); tx.globalAlpha = 1; }
+          if (r === 2 && brace) { tx.globalCompositeOperation = 'source-atop'; tx.globalAlpha = 0.62; tx.fillStyle = brace; tx.fillRect(0, 0, C, C); tx.globalAlpha = 0.35; const sh = tx.createLinearGradient(0, 0, C, C); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, '#fff'); sh.addColorStop(0.65, 'rgba(255,255,255,0)'); tx.fillStyle = sh; tx.fillRect(0, 0, C, C); tx.globalAlpha = 1; }
           tx.globalCompositeOperation = 'destination-in'; tx.drawImage(R[r], 0, 0); x.drawImage(t, 0, 0);
         }
         fr[i] = o;
@@ -186,6 +188,19 @@ function heroPick(pl, A, moving) {
     for (let q = 0; q < fr.length - 1; q++) { const d = ms[q] / 1000; if (age < acc + d) { i = q; k = (age - acc) / d; break; } acc += d; }
     AN.act = 'death'; AN.i = fr[i]; if (i < fr.length - 1 && k > 0.55) { AN.j = fr[i + 1]; const u = (k - 0.55) / 0.45; AN.k = u * u * (3 - 2 * u); } return AN; }
   H.dead = 0;
+  if (A.M.hero === 2) {
+    // the full set: a painted roll, and a strike that suits the weapon in hand (a sword slashes, an axe or mace chops overhead, a dagger, spear or staff thrusts)
+    const st = heroStyle(), sw = M[st][0];
+    if (pl.roll) seq('roll', M.roll[0], pl.roll.t / pl.roll.dur);
+    else if (pl.leap) { const k = Math.min(1, pl.leap.t / pl.leap.dur); AN.act = 'leap'; AN.i = M.chop[0][k < 0.62 ? 0 : 2]; }
+    else if (pl.whirl > 0) { AN.act = 'whirl'; AN.i = M.slash[0][2]; }
+    else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), cut = [0, 0.17, 0.33, 0.68]; let fi = 0; for (let q = 0; q < 4; q++) if (k >= cut[q]) fi = q; AN.act = 'attack'; AN.i = sw[fi]; const nx = fi < 3 ? cut[fi + 1] : 1, u = (k - cut[fi]) / (nx - cut[fi]); if (fi < 3 && fi !== 0 && u > 0.55) { AN.j = sw[fi + 1]; AN.k = (u - 0.55) / 0.45; } }
+    else if (t - H.cs < 0.5) { const fr = M.cast[0], p = (t - H.cs) / 0.5, q = clamp(p, 0, 0.999) * fr.length, fi = Math.floor(q), fk = q - fi; AN.act = 'cast'; AN.i = fr[fi]; if (fi < fr.length - 1 && fk > 0.5) { AN.j = fr[fi + 1]; AN.k = (fk - 0.5) / 0.5; } }
+    else if (t - H.ht < 0.26) seq('hit', M.hit[0], (t - H.ht) / 0.26);
+    else if (moving) loop('walk', M.walk[0], pl.step / 2.3, 0.45);
+    else loop('idle', M.idle[0], t / (M.idle[1] / 1000 * M.idle[0].length), ANIM_FADE);
+    return AN;
+  }
   const atk = M.attack ? M.attack[0] : null, n = atk ? atk.length : 0;
   if (pl.roll) { AN.act = 'roll'; AN.i = M.walk ? M.walk[0][2 % M.walk[0].length] : M.idle[0][0]; }
   else if (atk && pl.leap) { const k = Math.min(1, pl.leap.t / pl.leap.dur); AN.act = 'attack'; AN.i = atk[k < 0.6 ? Math.min(1, n - 1) : Math.min(3, n - 1)]; }
@@ -201,16 +216,52 @@ function heroPick(pl, A, moving) {
   else loop('idle', M.idle[0], t / (M.idle[1] / 1000 * M.idle[0].length), ANIM_FADE);
   return AN;
 }
-// draw the hero from painted frames and note where the weapon hand is on screen (HERO_AN.hx, hy: offsets from the hero's ground point, in tiles)
-function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift) {
-  const F = heroPick(pl, A, moving), H = HERO_AN, white = pl.flash > 0 && !pl.dead, free = pl.roll || pl.leap || pl.whirl > 0;
+// how the weapon in hand is used, where its grip is on its picture (fractions; the picture lies grip bottom-left, tip top-right) and how long it is drawn, in tiles
+const WPN = { sword: ['slash', 0.2, 0.8, 1.0], axe: ['chop', 0.2, 0.8, 1.02], mace: ['chop', 0.2, 0.8, 0.95], dagger: ['thrust', 0.24, 0.76, 0.72], spear: ['thrust', 0.4, 0.6, 1.5], staff: ['thrust', 0.38, 0.62, 1.35] };
+function heroStyle() { const w = P.equip.weapon; return w && WPN[BASES[w.base].icon] ? WPN[BASES[w.base].icon][0] : 'slash'; }
+// draw the hero from painted frames. With the full set (hero 2) this also draws what he holds: the off-hand on the leading arm, the weapon in the fist at the angle that frame
+// calls for, and then the fist again over the handle, so the weapon is gripped rather than floating beside him. HERO_AN.hx, hy: the fist, in tiles from his ground point.
+function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
+  const F = heroPick(pl, A, moving), H = HERO_AN, white = pl.flash > 0 && !pl.dead, full = A.M.hero === 2, free = full ? pl.whirl > 0 : pl.roll || pl.leap || pl.whirl > 0;
   if (!free) { Q.r *= 0.25; Q.sx = 1 + (Q.sx - 1) * 0.4; Q.sy = 1 + (Q.sy - 1) * 0.4; }
-  if (F.act === 'death') { Q.r = 0; Q.sx = Q.sy = 1; Q.lift = 0; lift = 0; }
-  const flip = pl.face < 0, ga = ctx.globalAlpha, c0 = heroFrame(A, F.i, white);
-  if (F.j >= 0 && !white) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga * F.k; drawSprX(heroFrame(A, F.j, false), x, y, 1, flip, lift, Q); ctx.globalAlpha = ga; }
-  else drawSprX(c0, x, y, 1, flip, lift, Q);
-  // the hand, blended across the fade so the weapon glides with it
-  const hs = A.M.hands, s = c0.art, fk = c0.fk; H.act = F.act; H.on = true;
-  if (hs) { let a = hs[F.i], u = a[0], v = a[1]; if (F.j >= 0) { const b = hs[F.j]; u += (b[0] - u) * F.k; v += (b[1] - v) * F.k; } H.hx = (flip ? -1 : 1) * Q.sx * (u - 0.5) * s; H.hy = 0.17 - (lift + Q.lift) + Q.sy * (v - fk) * s; }
-  else { H.hx = pl.face * 0.2; H.hy = -0.44 - lift; }
+  if (F.act === 'death' || F.act === 'roll') { Q.r = 0; Q.sx = Q.sy = 1; if (F.act === 'death') { Q.lift = 0; lift = 0; } }
+  const flip = pl.face < 0, ga = ctx.globalAlpha, c0 = heroFrame(A, F.i, white), c1 = F.j >= 0 && !white ? heroFrame(A, F.j, false) : null, s = c0.art, fk = c0.fk;
+  const body = () => { if (c1) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga * F.k; drawSprX(c1, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga; } else drawSprX(c0, x, y, 1, flip, lift, Q); };
+  H.act = F.act; H.on = true; H.full = full;
+  H.gw = F.act === 'roll' ? heroFrame(A, F.i, true) : null;      // the roll's ghost trail uses the frame being shown
+  if (!full) {
+    body(); const hs = A.M.hands;
+    if (hs) { let a = hs[F.i], u = a[0], v = a[1]; if (F.j >= 0) { const b = hs[F.j]; u += (b[0] - u) * F.k; v += (b[1] - v) * F.k; } H.hx = (flip ? -1 : 1) * Q.sx * (u - 0.5) * s; H.hy = 0.17 - (lift + Q.lift) + Q.sy * (v - fk) * s; } else { H.hx = pl.face * 0.2; H.hy = -0.44 - lift; }
+    return;
+  }
+  // a point of the frame (u, v as fractions of its cell) on screen
+  const X0 = sx(x), Y0 = sy(y) + TS * (0.17 - lift - (Q.lift || 0)), PX = u => X0 + (flip ? -1 : 1) * Q.sx * (u - 0.5) * s * TS, PY = v => Y0 + Q.sy * (v - fk) * s * TS;
+  const GR = A.M.grip, HD = A.M.heads; let g = GR && GR[F.i] ? GR[F.i].slice() : null;
+  if (g && F.j >= 0 && GR[F.j]) { const b = GR[F.j]; g[0] += (b[0] - g[0]) * F.k; g[1] += (b[1] - g[1]) * F.k; let d = b[2] - g[2]; d = ((d + 540) % 360) - 180; g[2] += d * F.k; }
+  const w = P.equip.weapon, oh = P.equip.offhand, dead = F.act === 'death', tumble = F.act === 'roll' && !g;
+  const weapon = () => {
+    if (!w || !g || dead) return; const b = BASES[w.base], W = WPN[b.icon] || WPN.sword, pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * W[3] * (pa ? 1 : 0.8)), pole = b.icon === 'spear' || b.icon === 'staff';
+    let ang = g[2]; if (pole && (F.act === 'idle' || F.act === 'walk' || F.act === 'hit')) ang = -78; if (F.act === 'whirl') ang = (pl.spin || 0) * 57.3 * (flip ? -1 : 1);
+    if (F.act === 'idle') ang += Math.sin(G.time * 2.2) * 1.5;
+    ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(img, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;
+  };
+  if (g && g[3]) weapon();
+  body();
+  // the off-hand rides on the leading arm, a little ahead of the chest
+  const ohk = oh ? oh.base : '';
+  if (ohk === 'ward' && HD && !dead) {
+    // the ward: an orb circling the hero, and while its barrier holds, a shell of light around him
+    const hd0 = HD[F.i], cxw = PX(hd0[0]), cyw = PY(hd0[1] + 0.22), t = G.time, full2 = pl.ward > 0, R = s * TS * 0.3, col = RAR[oh.rar].col;
+    if (full2) { const k = Math.min(1, pl.ward / (G.st.maxHp * 0.2)), hit = Math.max(0, 1 - (t - (pl.wardHit || -9)) * 3); ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g2 = ctx.createRadialGradient(cxw, cyw, R * 0.55, cxw, cyw, R * 1.25); g2.addColorStop(0, 'rgba(120,200,255,0)'); g2.addColorStop(0.8, 'rgba(120,200,255,' + (0.1 + 0.14 * k + hit * 0.4).toFixed(2) + ')'); g2.addColorStop(1, 'rgba(120,200,255,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.ellipse(cxw, cyw, R * 1.25, R * 1.45, 0, 0, 6.283); ctx.fill(); ctx.strokeStyle = 'rgba(190,230,255,' + (0.25 + 0.3 * k + hit * 0.4).toFixed(2) + ')'; ctx.lineWidth = DPR * 1.2; ctx.setLineDash([R * 0.5, R * 0.22]); ctx.lineDashOffset = -t * R * 0.9; ctx.beginPath(); ctx.ellipse(cxw, cyw, R * 1.12, R * 1.3, 0, 0, 6.283); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+    const oa = t * 2.1, ox = cxw + Math.cos(oa) * R * 1.25, oy = cyw - R * 0.2 + Math.sin(oa) * R * 0.5, pa = pic(itemKey(oh)), os = Math.round(TS * 0.34);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const og = ctx.createRadialGradient(ox, oy, 0, ox, oy, os); og.addColorStop(0, hexA(col, full2 ? 0.55 : 0.2)); og.addColorStop(1, hexA(col, 0)); ctx.fillStyle = og; ctx.fillRect(ox - os, oy - os, os * 2, os * 2); ctx.restore();
+    if (pa) { ctx.imageSmoothingEnabled = true; ctx.drawImage(pa, Math.round(ox - os / 2), Math.round(oy - os / 2), os, os); ctx.imageSmoothingEnabled = false; } else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox, oy, os * 0.22, 0, 6.283); ctx.fill(); }
+  }
+  if (oh && (ohk === 'shield' || ohk === 'tome') && HD && !dead && !tumble && F.act !== 'roll' && !pl.whirl) { const hd0 = HD[F.i], pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.56 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }), two = F.act === 'attack' && heroStyle() === 'chop'; if (!two) { ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(PX(hd0[0] + 0.13) - os / 2), Math.round(PY(hd0[1] + 0.3) - os / 2), os, os); ctx.imageSmoothingEnabled = false; } }
+  if (g && !g[3]) {
+    weapon();
+    // the fist again, over the handle
+    if (w && !dead) { ctx.save(); ctx.beginPath(); ctx.arc(PX(g[0]), PY(g[1]), s * TS * 0.036, 0, 6.283); ctx.clip(); body(); ctx.restore(); }
+  }
+  if (g) { H.hx = (PX(g[0]) - sx(x)) / TS; H.hy = (PY(g[1]) - sy(y)) / TS; } else { H.hx = 0; H.hy = -0.3; }
 }

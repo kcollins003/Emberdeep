@@ -545,6 +545,14 @@ function tryPickup(dt) {
 }
 
 /* ---- damage to player ---- */
+/* ---- off-hands: each kind does its own job (OFFH in the data) and wears with use ---- */
+function offWear(mult) { const oh = G.st.oh; if (!oh) return; const it = oh.it, was = it.care >= 40; it.care = Math.max(0, it.care - OFFH[oh.k].wear * (mult || 1)); if (was && it.care < 40) { oh.kept = false; toast(OFFH[oh.k].low, '#f3c98a'); sfx('hit'); } }
+// keep exactly one hound at heel while a companion is in the off-hand
+function palSync() {
+  const want = G.st.oh && G.st.oh.k === 'pal', have = G.allies.find(a => a.kind === 'pal' && !a.dead);
+  if (want && !have && G.pl && !G.pl.dead) { const a = summonAlly('pal', G.pl.x - G.pl.face * 0.7, G.pl.y + 0.3, { inv: 1, dmgM: 0.45 }); a.pet = 1; }
+  else if (!want && have) { have.dead = true; parts(have.x, have.y, 6, '#b98a5a'); }
+}
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
@@ -554,11 +562,18 @@ function hurtPlayer(amount, el, src, o) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); if (st.pw.wind) setBuff('wind', 3); return; }
     if (st.block && chance(st.block / 100)) {
       num(pl.x, pl.y, 'Block', '#aab0b8'); sfx('block');
+      if (st.oh && st.oh.k === 'shield') { if (st.oh.kept && src && !src.dead && !src.boss) { src.stun = Math.max(src.stun || 0, 0.7); light(pl.x, pl.y, 2.2, '#fff3d0', 0.25); } offWear(); }
       if (st.pw.briar) { ring(pl.x, pl.y, 2.2, '#8fdc4a'); aoe(pl.x, pl.y, 2.2, t => playerHit(t, 1.2, { noProc: 1 })); }
       return;
     }
   }
+  if (!o.dot && st.oh) {
+    // the hound throws itself in the way
+    if (st.oh.k === 'pal' && !(pl.palCd > 0) && !o.aoe) { const pal = G.allies.find(a => a.kind === 'pal' && !a.dead); if (pal) { pl.palCd = st.oh.kept ? 5 : 8; pal.x = pl.x + (src ? Math.sign(src.x - pl.x) * 0.5 : 0.4); pal.y = pl.y + (src ? Math.sign(src.y - pl.y) * 0.3 : 0); pal.flash = 0.2; num(pl.x, pl.y, 'Guarded', '#e0b070'); sfx('block'); parts(pal.x, pal.y, 6, '#e0b070', 3); offWear(); return; } }
+  }
   let dmg = amount;
+  // vambraces turn a blow: half damage, and a strike back
+  if (!o.dot && !o.aoe && st.oh && st.oh.k === 'bracer' && chance(1 / 7)) { dmg *= 0.5; num(pl.x, pl.y, 'Turned', '#c9d2dc'); sfx('block'); if (src && !src.dead && dist(pl.x, pl.y, src.x, src.y) < 2.6) { G.fx.push({ k: 'impact', x: src.x, y: src.y, r: 0.4, n: 5, col: '#fff', t: 0, dur: 0.2 }); playerHit(src, st.oh.kept ? 1.6 : 0.8, { noProc: 1 }); } offWear(); }
   if (el === 'phys') { const wc = buffOn('warcry'); dmg *= 1 - armorDR(st.armor * (wc ? 1 + wc.v.armor : 1), G.floor); }
   else dmg *= (1 - st.res[el] / 100) * (1 - 0.35 * armorDR(st.armor, G.floor));
   if (st.tal.thick) dmg *= 0.9;
@@ -569,6 +584,7 @@ function hurtPlayer(amount, el, src, o) {
   dmg = Math.max(1, dmg * boonTake()) + (o.raw || 0);
   if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
   if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
+  if (st.oh && st.oh.k === 'ward' && pl.ward > 0 && !o.raw) { const take = Math.min(pl.ward, dmg); pl.ward -= take; dmg -= take; pl.wardHit = G.time; if (pl.ward <= 0.5) { pl.ward = 0; sfx('boom'); ring(pl.x, pl.y, 2.6, ELCOL.cold, 0.35); if (st.oh.kept) aoe(pl.x, pl.y, 2.6, t => { playerHit(t, 1.5, { noProc: 1, school: 'sorcery' }); t.chillT = Math.max(t.chillT || 0, 2.5); }); offWear(); } if (dmg <= 0) { num(pl.x, pl.y, 'Warded', '#9fd8ff'); return; } }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
@@ -730,7 +746,7 @@ function castSkill(id, free) {
   }
   if (!ok) return false;
   if (!free) {
-    if (!(st.pw.set_archon && chance(0.2))) { if (lifeCost) { pl.hp -= lifeCost; num(pl.x, pl.y - 0.2, '-' + lifeCost, '#c8352f'); } else pl.mp -= skillCost(id); }
+    if (!(st.pw.set_archon && chance(0.2))) { if (lifeCost) { pl.hp -= lifeCost; num(pl.x, pl.y - 0.2, '-' + lifeCost, '#c8352f'); } else { const c0 = skillCost(id); pl.mp -= c0; if (st.oh && st.oh.k === 'tome') { if (st.oh.kept) pl.mp = Math.min(st.maxMp, pl.mp + c0 / 6); offWear(); } } }
     if (pl.souls > 0) { setBuff('souls', 5, pl.souls * 0.12); num(pl.x, pl.y - 0.7, pl.souls + ' souls', '#a878e8', true); ring(pl.x, pl.y, 1.6, '#a878e8', 0.4); pl.souls = 0; }
     pl.castN = (pl.castN || 0) + 1;
     if (st.pw.starfall && pl.castN % 5 === 0) { const t = nearestEnemy(8, true); if (t) { G.zones.push({ k: 'meteor', x: t.x, y: t.y, r: 2.5, t: 0, delay: 1, coeff: 4.5 + Math.max(1, rank('meteor')) * 0.8, conv: 'fire', col: ELCOL.fire }); num(pl.x, pl.y - 0.7, 'Starfall', '#ff7a2f', true); } else pl.castN--; }
@@ -778,6 +794,9 @@ function updatePlayer(dt) {
   // timers
   for (const k in pl.cds) if (pl.cds[k] > 0) pl.cds[k] -= dt;
   pl.ooc = (pl.ooc || 0) + dt;      // seconds since the hero last struck or was struck
+  if (pl.palCd > 0) pl.palCd -= dt;
+  if (st.oh && st.oh.k === 'ward') { const mx = st.maxHp * 0.2; if (pl.ward === undefined) pl.ward = mx; if (pl.ooc > 4 && pl.ward < mx) pl.ward = Math.min(mx, pl.ward + mx * dt * 0.5); if (pl.ward > mx) pl.ward = mx; } else pl.ward = undefined;
+  pl.palT = (pl.palT || 0) - dt; if (pl.palT <= 0) { pl.palT = 0.6; palSync(); }
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && !(SHRINES[k] && pl.ooc > 4)) pl.buffs[k].t -= dt;      // a shrine's blessing only burns down while there is fighting
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }

@@ -24,6 +24,10 @@ const BASES = {
   staff: { slot: 'weapon', g: 'W', kind: 'Staff', names: ['Gnarled Staff', 'Cedar Staff', 'Rune Staff', 'Battle Staff', 'Archon Staff', 'Starcaller'], dmg: [3, 7], aps: 1.2, range: 5.5, proj: 1, attr: 'int', icon: 'staff', innate: { mana: 15 }, maxSock: 2 },
   shield: { slot: 'offhand', g: 'O', kind: 'Shield', names: ['Buckler', 'Round Shield', 'Kite Shield', 'Tower Shield', 'Aegis', 'Bastion'], armor: 8, icon: 'shield', innate: { block: 14 }, maxSock: 2 },
   tome: { slot: 'offhand', g: 'T', kind: 'Tome', names: ['Worn Tome', 'Grimoire', 'Codex', 'Spellbook', 'Librum', 'Black Atlas'], icon: 'tome', innate: { skillDmg: 8, mana: 12 }, maxSock: 1 },
+  // off-hands that are not a shield: each does a different job (see OFFH) and each wants a different kind of care
+  bracer: { slot: 'offhand', g: 'O', kind: 'Vambraces', names: ['Leather Bracers', 'Splint Vambraces', 'Steel Vambraces', "Duelist's Guards", 'Runed Vambraces', "Titan's Grasp"], armor: 5, icon: 'bracer', innate: { aspd: 8 }, maxSock: 1 },
+  pal: { slot: 'offhand', g: 'O', kind: 'Companion', names: ['Stray Pup', 'Loyal Hound', 'War Hound', 'Dire Wolf', 'Ember Wolf', "Fenrir's Get"], icon: 'pal', innate: { life: 20 }, maxSock: 1 },
+  ward: { slot: 'offhand', g: 'T', kind: 'Ward', names: ['Charm Stone', 'Warding Orb', 'Aegis Rune', 'Mirror Ward', 'Star Ward', 'Heart of Glass'], icon: 'ward', innate: { mana: 15 }, maxSock: 1 },
   helm: { slot: 'helm', g: 'A', kind: 'Helm', names: ['Leather Cap', 'Skull Cap', 'Sallet', 'Great Helm', 'Armet', 'Dread Visor'], armor: 6, icon: 'helm', maxSock: 2 },
   chest: { slot: 'chest', g: 'A', kind: 'Chest', names: ['Quilted Vest', 'Hauberk', 'Scale Mail', 'Plate Mail', 'Gothic Plate', 'Dread Carapace'], armor: 12, icon: 'chest', maxSock: 2 },
   gloves: { slot: 'gloves', g: 'A', kind: 'Gloves', names: ['Wraps', 'Leather Gloves', 'Chain Mitts', 'Gauntlets', 'War Fists', 'Ogre Grips'], armor: 4, icon: 'gloves', maxSock: 1 },
@@ -31,7 +35,7 @@ const BASES = {
   amulet: { slot: 'amulet', g: 'J', kind: 'Amulet', names: ['Amulet', 'Pendant', 'Talisman', 'Periapt', 'Torc', 'Phylactery'], icon: 'amulet', maxSock: 0 },
   ring: { slot: 'ring', g: 'J', kind: 'Ring', names: ['Ring', 'Band', 'Signet', 'Loop', 'Seal', 'Coil'], icon: 'ring', maxSock: 0 },
 };
-const BASE_WEIGHTS = { sword: 9, axe: 8, mace: 8, dagger: 8, spear: 7, staff: 8, shield: 8, tome: 6, helm: 10, chest: 10, gloves: 10, boots: 10, amulet: 5, ring: 9 };
+const BASE_WEIGHTS = { sword: 9, axe: 8, mace: 8, dagger: 8, spear: 7, staff: 8, shield: 5, tome: 5, bracer: 4, pal: 4, ward: 4, helm: 10, chest: 10, gloves: 10, boots: 10, amulet: 5, ring: 9 };
 
 // stat formatting
 const STAT_FMT = {
@@ -235,6 +239,15 @@ const ELITE_MODS = {
   molten: { name: 'Molten', desc: 'explodes on death' }, frost: { name: 'Glacial', desc: 'frost pulses' }, shock: { name: 'Charged', desc: 'sparks when struck' },
   shield: { name: 'Shielded', desc: 'turns invulnerable' }, tele: { name: 'Blinking', desc: 'teleports' }, regen: { name: 'Undying', desc: 'regenerates' },
 };
+// What each kind of off-hand does, and how it is looked after. Care runs from 0 to 100 and wears down with use; at 40 or more the item is "kept" and its second line works too.
+// Care is given at camp with one tap and costs nothing: it is a small ritual, not a tax. verb: the button; done: what the game says; low: the warning when it slips under 40.
+const OFFH = {
+  shield: { does: 'Blocks blows outright.', kept: 'Polished: a blocked blow dazzles the attacker for a moment.', verb: 'Polish', state: ['Dull', 'Polished'], done: 'You work the rag until the boss shines.', low: 'Your shield has gone dull. Polish it at camp.', wear: 4 },
+  bracer: { does: 'Turns aside 1 blow in 7, halving it, and you strike back.', kept: 'Oiled: the strike back hits twice as hard.', verb: 'Oil', state: ['Stiff', 'Oiled'], done: 'Oil worked into every strap and hinge.', low: 'Your vambraces are stiff. Oil them at camp.', wear: 5 },
+  pal: { does: 'A hound fights beside you and takes a blow meant for you every 8 seconds.', kept: 'Fed: it guards you every 5 seconds and bites harder.', verb: 'Feed', state: ['Hungry', 'Fed'], done: 'Gone in three bites. The tail has not stopped.', low: 'Your companion is hungry. Feed it at camp.', wear: 6 },
+  ward: { does: 'A barrier soaks damage up to a fifth of your life and returns when the fighting stops.', kept: 'Attuned: when the barrier breaks it bursts, hurting and chilling everything near.', verb: 'Attune', state: ['Faint', 'Attuned'], done: 'You breathe with it until the hum matches your pulse.', low: 'Your ward has drifted out of tune. Attune it at camp.', wear: 12 },
+  tome: { does: 'Strengthens skills and deepens mana.', kept: 'Studied: every skill you cast gives back a sixth of its mana.', verb: 'Study', state: ['Unread', 'Studied'], done: 'An hour by the fire with the hard chapters.', low: 'Your tome wants study. Read it at camp.', wear: 0.6 },
+};
 const SHRINES = {
   power: { name: 'Shrine of Fury', desc: '+50% damage', col: '#ff5a3a' }, guard: { name: 'Shrine of Stone', desc: '-50% damage taken', col: '#b9b3a5' },
   fortune: { name: 'Shrine of Fortune', desc: '+100% magic and gold find', col: '#f4d24a' }, haste: { name: 'Shrine of Gales', desc: '+30% move and attack speed', col: '#8fdc4a' },
@@ -284,6 +297,8 @@ const SPR = {
   potion: '...ww.../...hh.../...mm.../..mrrm../.mrwrrm./.mrrrrm./.mrrrrm./..mmmm..',
   coin: '......../..yyyy../.yywwyy./.ywyyyy./.yyyyyy./.yyyyyy./..yyyy../........',
 };
+SPR.bracer = SPR.gloves; SPR.pal = SPR.hound; SPR.ward = SPR.gem;      // pixel-mode stand-ins for the newer off-hands
+
 const BASEPAL = { k: '#140f0d', w: '#f1ead8', f: '#e0b08a', m: '#aab0b8', h: '#6a4a2a', g: '#4ad0c0', y: '#e0b23c', r: '#d8352f', l: '#3a2a1a', b: '#7a5a3a', d: '#4a3622', s: '#8a8a94', t: '#5a4a3a' };
 
 /* ---- phase 1: runes, sets, events ---- */
@@ -333,6 +348,7 @@ ORIGINS.conjurer = { name: 'Gravecaller', blurb: 'Lets the dead do the dying. Ev
 const ALLY = {
   skel: { spr: 'skel', pal: { w: '#9fe0d0' }, r: 0.3, spd: 4.3, aps: 1, scale: 1 },
   wolf: { spr: 'hound', pal: { h: '#8fd8f0' }, r: 0.28, spd: 5.6, aps: 1.7, scale: 0.95 },
+  pal: { spr: 'hound', pal: { h: '#b98a5a' }, r: 0.24, spd: 5.9, aps: 1.3, scale: 0.72, _an: 'wolf', pet: 1 },      // the companion off-hand: a real hound at heel
   golem: { spr: 'ogre', art: 'golem', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
 };
 MON.priest = { name: 'Grave Priest', spr: 'mage', pal: { p: '#c9c2a0', s: '#e0b23c', y: '#8fdc4a' }, hp: 0.9, dmg: 0.7, spd: 2.3, ai: 'healer', el: 'phys', r: 0.32, pcol: '#c9f0a0', xp: 1.5 };
@@ -381,7 +397,7 @@ const AMB = [
 const TINT = ['#ffb070', '#b0d090', '#80c0ff', '#ff6040', '#a070ff'];
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.4.1';
+const VERSION = '3.5.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],

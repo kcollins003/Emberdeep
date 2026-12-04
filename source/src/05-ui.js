@@ -200,6 +200,7 @@ const TABS = {
   camp() {
     const f = UI.floor = clamp(UI.floor, 1, P.maxFloor), th = themeFor(f), boss = f % 5 === 0;
     return `<h3>The Last Fire <small>${P.story.end ? ENDINGS[P.story.end].title + ' · ' : ''}Level ${P.level} ${ORIGINS[P.origin].name}</small></h3>${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
+    <p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. Sell and forge what you found, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>
     ${descentHTML()}
     <div class="slab">
       <div class="floorsel">
@@ -387,6 +388,7 @@ function renderSheet() {
   if (it.armor) s += `<div class="base">${Math.round(it.armor * tm)} armor</div>`;
   s += '<ul>';
   if (b.innate) for (const k in b.innate) s += `<li class="inn">${STAT_FMT[k](b.innate[k])}</li>`;
+  if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li>`; }
   const canEnch = camp && own && it.aff.length;
   it.aff.forEach((a, i) => { s += `<li><span>${affText(a)}</span>${canEnch && (it.ench === undefined || it.ench === i) ? `<button type="button" data-act="ench" data-i="${i}" ${canPay(enchCost(it)) ? '' : 'disabled'}>Reroll</button>` : ''}</li>`; });
   it.sock.forEach(g => { if (g && g.L) { const lg = P.lgems[g.L]; s += `<li class="gem"><span style="color:${LGEMS[g.L].col}">◆ ${LGEMS[g.L].name}${lg ? ' · rank ' + lg.r : ''}: ${LGEMS[g.L].desc(lg ? lg.r : 1)}</span></li>`; } else if (g) { const gs = gemStat(g, it.base); s += `<li class="gem"><span>◆ ${gemName(g)}: ${STAT_FMT[gs[0]](gs[1])}</span></li>`; } else s += `<li class="empty">◇ Empty socket</li>`; });
@@ -562,6 +564,7 @@ const ACT = {
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   gsec(d) { if (UI.modal) { UI.modal.page = +d.i; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
   attr(d) { const n = Math.min(+d.n, P.pts); if (n <= 0) return; P.attr[d.k] += n; P.pts -= n; (UI.undo = UI.undo || []).push({ k: d.k, n }); },
+  care() { const f = findItem(UI.sheet.id); if (!f || !OFFH[f.it.base] || G.mode !== 'camp') return; f.it.care = 100; sfx('gem'); toast(OFFH[f.it.base].done, '#f3c98a'); recalc(); },
   attrundo() { const u = UI.undo && UI.undo.pop(); if (!u || P.attr[u.k] - u.n < 0) return; P.attr[u.k] -= u.n; P.pts += u.n; },
   learnundo() { const id = UI.undoSk && UI.undoSk.pop(); if (!id || !P.skills[id]) return; P.skills[id]--; P.sp++; if (!P.skills[id]) { delete P.skills[id]; const i = P.bar.indexOf(id); if (i >= 0) P.bar[i] = null; } },
   learn(d) { const id = d.id; if (P.sp < 1 || rank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = rank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
@@ -789,7 +792,7 @@ function bindInput() {
   $('bBag').addEventListener('click', () => openPanel('bag'));
   $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts ? 'skills' : 'hero'));
   let portalT = 0;
-  $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Leave floor?'; portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
+  $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Go to camp?'; banner('Return to camp?', G.tut ? 'Tap Camp again to leave the Threshold.' : 'You keep all you carry. This floor starts over when you come back. Tap again to go.'); portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
   $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
   $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {

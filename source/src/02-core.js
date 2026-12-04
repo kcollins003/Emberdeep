@@ -151,6 +151,7 @@ function computeStats(swap) {
     if (it.armor) s.armor += it.armor * (1 + 0.08 * it.plus);
     if (slot === 'weapon') w = it;
     if (it.base === 'shield') shield = true;
+    if (slot === 'offhand' && OFFH[it.base]) { if (it.care === undefined) it.care = 100; s.oh = { k: it.base, it, kept: it.care >= 40 }; }
     if (b.innate) for (const k in b.innate) s[k] += b.innate[k];
     for (const a of it.aff) s[AFFIXES[a.a].stat] += a.v;
     for (const g of it.sock) if (g) { if (g.L) { if (P.lgems && P.lgems[g.L]) pw['lg_' + g.L] = P.lgems[g.L].r; } else { const gs = gemStat(g, it.base); s[gs[0]] += gs[1]; } }

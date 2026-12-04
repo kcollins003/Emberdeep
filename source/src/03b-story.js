@@ -579,18 +579,19 @@ function floorNote(f) {
 function chronHTML() {
   const s = P.story, reach = Math.min(P.maxFloor, LAST_FLOOR), cur = chapterIdx(reach), open = UI.chOpen === undefined ? cur : UI.chOpen;
   const nOm = Object.keys(s.o).length, nE = Object.keys(s.e).length;
-  let h = `<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
+  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you, signed with the writer's name. Each zone asks one question; its boss holds the answer.</p><h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
     <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
     <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
     <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
   if (s.end) h += `<div class="slab chap notip"><div class="entry answer${s.nw.end ? ' new' : ''}" style="border-top:0"><small>Ending · ${ENDINGS[s.end].title}</small><p>${ENDINGS[s.end].text}</p><p class="spk">Boon: ${ENDINGS[s.end].boon}.</p></div></div>`;
   CHAPTERS.forEach((C, i) => {
-    const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '';
+    const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '', miss = 0;
     for (let f = C.from; f <= C.to; f++) {
-      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; body += got ? `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>Echo · floor ${f} · ${esc(ECHOES[f][0])}</small><p>${esc(ECHOES[f][1])}</p></div>` : `<div class="entry miss"><small>Echo · floor ${f}</small><p>Not yet found.</p></div>`; }
+      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">written by ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }
+    if (miss) body += `<div class="entry miss"><small>${miss} more ${miss === 1 ? 'note' : 'notes'} to find on these floors</small></div>`;
     all++; const ans = i < 4 ? !!s.b[C.to] : !!s.fin; if (ans) have++; if (s.nw['b' + C.to]) fresh = true;
     body += ans ? `<div class="entry answer${s.nw['b' + C.to] ? ' new' : ''}"><small>${i < 4 ? 'Answered · spark kindled' : 'Answered at the First Flame'}</small><p>${C.a}</p></div>` : `<div class="entry miss"><small>The answer</small><p>${i < 4 ? 'Held by whatever guards floor ' + C.to + '.' : 'At the bottom of the stair.'}</p></div>`;
     h += `<div class="slab chap${reached ? '' : ' locked'}"><button type="button" class="chead" data-act="chap" data-i="${i}" ${reached ? '' : 'disabled'}><b>${C.n} · ${reached ? C.name : 'Not yet reached'}${fresh && open !== i ? '<span class="ndot"></span>' : ''}</b><small>floors ${C.from} to ${C.to}${reached ? ' · ' + have + ' of ' + all + ' found' : ''}</small></button>`;
