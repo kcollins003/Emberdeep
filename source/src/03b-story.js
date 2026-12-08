@@ -4,7 +4,12 @@
 // e: echoes found by floor · o: omens (1 seen, 2 goal met) · s: sparks held · b: boss answers · c: chapter cards shown
 // nw: Chronicle entries not yet read · fin: the Last Lantern has been beaten · end: the ending chosen · dl: floors of recent deaths
 function storyDefaults() {
-  const d = P.story = Object.assign({ e: {}, o: {}, s: {}, b: {}, c: {}, nw: {}, fin: 0, won: 0, end: null, intro: 0, dl: [] }, P.story);
+  const d = P.story = Object.assign({ e: {}, o: {}, s: {}, b: {}, c: {}, nw: {}, fin: 0, won: 0, end: null, intro: 0, dl: [], ur: {}, hw: {}, lastHw: null, since: {}, bet: null, betDay: '', betN: 0 }, P.story);
+  // 3.9 Voices: unread notes, the Hollow's lines heard, camp visits (a save from before has none of these; P.v stays 5)
+  for (const k of ['ur', 'hw', 'since']) if (!d[k] || typeof d[k] !== 'object') d[k] = {};
+  d.cv = Object.assign({ n: 0, seen: {}, last: null, cur: null, ctx: null, away: 0, res: null }, d.cv && typeof d.cv === 'object' ? d.cv : {});
+  if (!d.cv.seen || typeof d.cv.seen !== 'object') d.cv.seen = {};
+  if (d.bet && (typeof d.bet !== 'object' || !d.bet.t)) d.bet = null;
   // a hero who is already past a zone boss must have slain it: the spark and the answer are theirs
   for (const f of [5, 10, 15, 20]) if (P.maxFloor > f && !d.b[f]) { d.b[f] = 1; d.s['b' + f] = 1; d.nw['b' + f] = 1; }
 }
@@ -85,43 +90,51 @@ function onPlate(x, y) { for (const p of G.props) if (p.k === 'plate' && dist(x,
 /* ---- arriving on a floor ---- */
 function storyFloor(f) {
   const m = G.map, s = P.story, others = m.rooms.filter(r => r !== m.start && !r.boss);
+  G.urF = f; G.floorSecs = 0; if (f > P.maxFloor) sinceGet().newDeep = 1; betFloor(f);
   if (ECHOES[f] && !s.e[f] && others.length) { const pool = others.filter(r => r !== m.end), q = storySpot(pick(pool.length ? pool : others), 1.4); G.props.push({ k: 'echo', x: q.x, y: q.y, f }); }
   const ch = Math.min(4, Math.floor((f - 1) / 5));
-  if (f <= LAST_FLOOR && (f - 1) % 5 === 0 && !s.c[ch]) { s.c[ch] = 1; const C = CHAPTERS[ch]; showLore('Chapter ' + C.n + ' · ' + C.name, C.q, C.to === LAST_FLOOR ? 'The answer waits at the bottom of the stair.' : 'The answer lies with whatever guards floor ' + C.to + '.', 10000); }
+  if (f <= LAST_FLOOR && (f - 1) % 5 === 0 && !s.c[ch]) { s.c[ch] = 1; const C = CHAPTERS[ch]; toast('Chapter ' + C.n + ' · ' + C.q, '#f3c98a', 8000); }   // 3.9: the chapter's question as a long line, never a card
   // below the Flame the old omens come round again, one every third floor; only the first ten hold sparks
-  const again = !OMENS[f] && f > LAST_FLOOR && f % 3 === 0 && f % 5 !== 0, D = again ? OMENS[OMEN_FLOORS[(Math.floor(f / 3) - Math.floor(f / 15)) % OMEN_FLOORS.length]] : OMENS[f];
+  const again = !OMENS[f] && f > LAST_FLOOR && f % 3 === 0 && f % 5 !== 0, of = again ? OMEN_FLOORS[(Math.floor(f / 3) - Math.floor(f / 15)) % OMEN_FLOORS.length] : f, D = OMENS[of];
   if (D) {
-    const o = G.omen = { id: D.id, f, def: D, n: 0, need: 1, again }, first = !again && !s.o[f];
-    if (first) { s.o[f] = 1; s.nw['o' + f] = 1; }
+    const o = G.omen = { id: D.id, f, def: D, n: 0, need: 1, again, key: 'o' + of }, first = !again && !s.o[f];
+    if (first) { s.o[f] = 1; s.nw['o' + f] = 1; urMark('o' + f); }
     OM[D.id].setup(o, m, others);
-    const rule = () => showLore((again ? 'An omen returns' : 'Omen') + ' · floor ' + f + ' · the rule', D.name, D.rule + (o.note ? ' ' + o.note : ''), 14000);
-    if (first) showLore('Omen · floor ' + f, D.name, D.lore, 9000, rule); else rule();
+    // 3.9: the rule in one line, tappable for the whole card; the first time a hero meets this omen the card opens by itself, paused
+    later(first ? 0.4 : 2.6, () => { if (G.mode === 'dungeon' && G.omen === o) hookToast((typeof OMEN_SHORT !== 'undefined' && OMEN_SHORT[of]) || D.rule, null, 'o' + of, '#ffd9a0'); });   // after the floor's banner, not under it
+    if (first) readAuto(['o' + f]);
   }
   if (f === LAST_FLOOR) finaleSetup(m);
 }
-function storyLeave() { G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
+function storyLeave() { urLeave(); G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
 
 /* ---- every frame ---- */
 function storyUpdate(dt) {
   const pl = G.pl; if (!pl || pl.dead) return;
+  G.floorSecs = (G.floorSecs || 0) + dt;
   for (const p of G.props) if (p.k === 'echo' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) echoFind(p);
-  const o = G.omen; if (o) OM[o.id].update(o, dt);
+  // the first echo ever opens itself, once, to teach the reader: but only when nothing is coming at the hero
+  if (G.read1 && !UI.modal && !G.ens.some(e => !e.dead && e.aggro && !e.sleep && !e.ice && dist(e.x, e.y, pl.x, pl.y) < 9)) { const k = G.read1; G.read1 = null; try { localStorage.setItem('emberdeep.read1', '1'); } catch (e) { /* optional */ } readAuto([k]); }
+  const o = G.omen; if (o) { OM[o.id].update(o, dt); hollowFell(); }
   if (G.fin) finaleUpdate(dt);
 }
 function echoFind(p) {
   const f = p.f, E = ECHOES[f], s = P.story; p.used = true; if (!E) return;
-  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; }
+  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; urMark('e' + f); sinceGet().echoes.push(f); }
   ring(p.x, p.y, 1.6, '#9fd8ff', 0.6); parts(p.x, p.y, 14, '#eaf6ff', 4); sfx('lore');
-  showLore('Echo · floor ' + f, E[0], E[1], 15000, null, ECHO_FACE[f]);
+  // 3.9 the Quiet Read: no card, a line in the corner; tap it to read
+  hookToast((typeof ECHO_HOOKS !== 'undefined' && ECHO_HOOKS[f]) || E[0], ECHO_FACE[f], 'e' + f);
+  let r1 = false; try { r1 = localStorage.getItem('emberdeep.read1') === '1'; } catch (e) { r1 = true; }
+  if (!r1) G.read1 = 'e' + f;
   if (Object.keys(s.e).length >= ECHO_COUNT) sparkGain('tale', p.x, p.y);
   hudDirty(); saveLocal();
 }
 // an omen's goal is met: the spark (once), a line of lore, and a chest for the trouble
 function omenDone(o, x, y) {
-  o.done = true; if (!o.again) P.story.o[o.f] = 2;
+  o.done = true; if (!o.again) { P.story.o[o.f] = 2; sinceGet().omen = 1; }
   const got = !o.again && sparkGain('o' + o.f, x, y);
   banner(o.def.name, got ? 'The spark here is yours' : 'Done again, and still worth doing');
-  if (got) later(1.2, () => { if (G.mode === 'dungeon' && G.omen === o) showLore('Omen · floor ' + o.f, o.def.name, o.def.done, 11000); });
+  if (got) later(1.2, () => { if (G.mode === 'dungeon' && G.omen === o) hookToast(o.def.done, null, 'o' + o.f, '#ffd27a'); });
   const q = freeSpotNear(x, y, 1, 1.9); G.props.push({ k: 'chest', x: q[0], y: q[1], vault: 1 });
   saveLocal();
 }
@@ -212,7 +225,7 @@ const OM = {
         if (!holdNear(p, dt, 1.05, 1)) continue;
         p.used = true; o.n++; const g = G.allies.find(a => a.who === p.who && !a.dead);
         if (g) { g.dead = true; parts(g.x, g.y, 16, '#9fe0d0', 4); ring(g.x, g.y, 1.2, '#9fe0d0', 0.6); }
-        sfx('lore'); showLore('The Lantern Company', COMPANY[p.who][0], COMPANY[p.who][1], 9000, null, p.who);
+        sfx('lore'); urMark('c' + p.who); hookToast(COMPANY[p.who][0], p.who, 'c' + p.who, '#9fe0d0');
         if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
       }
     },
@@ -370,15 +383,16 @@ function storyKill(e) {
 function storyBoss(e, f) {
   const s = P.story;
   if (e.fin) {
-    const F = G.fin; s.fin = 1; if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
+    const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
     for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
     later(1.8, () => { if (G.mode === 'dungeon' && G.fin) showLore('Floor 25', 'She kneels', 'Take what she dropped. Then stand in the light of the First Flame.', 13000, null, 'ysolde'); });
     return;
   }
   const ch = f / 5 - 1, C = CHAPTERS[ch]; if (f > 20 || f % 5 !== 0 || !C) return;
-  const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; }
+  const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; urMark('b' + f); }
+  sinceGet().bosses.push(f);
   sparkGain('b' + f, e.x, e.y);
-  if (first) later(2.4, () => { if (G.mode === 'dungeon') showLore('Chapter ' + C.n + ' · answered', C.q, C.a, 20000, null, BOSS_FACE[ch]); });
+  if (first) later(2.4, () => { if (G.mode === 'dungeon') hookToast((typeof ANSWER_HOOKS !== 'undefined' && ANSWER_HOOKS[f]) || 'Chapter ' + C.n + ' is answered.', BOSS_FACE[ch], 'b' + f, '#f3c98a'); });
 }
 
 /* ---- floor 25: the Last Lantern and the First Flame ---- */
@@ -457,12 +471,13 @@ function storyLabels(sx, sy, lit) {
 // cold iron plates lie under everything else on the floor
 function storyDrawFloor(sx, sy, seenAt) { if (!omenIs('bellows')) return; for (const p of G.props) if (p.k === 'plate' && seenAt(p.x, p.y)) storyDrawProp(p, null, sx, sy); }
 function drawStoryChip(top, bb) {
-  const c = G.rift ? null : storyChip(); if (!c) return;
+  const c = G.rift ? null : storyChip(); UI.chipBox = null; if (!c) return;
   const maxW = VW - 124 * DPR, cx = (10 * DPR + VW - 104 * DPR) / 2; let size = 16, w;
   ctx.textAlign = 'center';
   do { size--; ctx.font = `${Math.round(size * DPR)}px ${FB}`; w = ctx.measureText(c[0]).width + 16 * DPR; } while (w > maxW && size > 10);
   w = Math.min(w, maxW); const y = Math.max(top + (bb ? 112 : 102) * DPR, ((UI.loreB || 0) + (bb ? 46 : 6)) * DPR);
   ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(cx - w / 2, y, w, 22 * DPR);
+  if (G.omen && G.omen.key) UI.chipBox = [(cx - w / 2) / DPR, y / DPR, w / DPR, 22];   // 3.9: the omen chip opens the rule when tapped
   ctx.fillStyle = c[2]; ctx.fillRect(cx - w / 2, y + 20 * DPR, w * clamp(c[1], 0, 1), 2 * DPR); ctx.fillText(c[0], cx, y + 15 * DPR);
 }
 function holdArc(p, X, Y, col) {
@@ -570,19 +585,20 @@ function descentHTML() {
   return `<div class="slab descent"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">The Descent</b><span class="hint">floor ${f} of ${LAST_FLOOR}</span></div>
     <div class="dbar"><i style="width:${Math.round(f / LAST_FLOOR * 100)}%"></i></div>
     <p class="hint">${line}</p>
-    <div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button>${hallReady() ? `<button type="button" class="btn" data-act="modal" data-k="feats">Trophy hall${trophyCount() > (P.th | 0) ? '<span class="ndot"></span>' : ''}<small>${trophyCount()} of ${TROPHIES.length} trophies</small></button>` : `<button type="button" class="btn" data-act="modal" data-k="feats">Feats<small>${FEATS.filter(f => P.feats[f[0]]).length} of ${FEATS.length}</small></button>`}</div></div>`;
+    ${urList().length ? `<button type="button" class="btn readall" data-act="readall">Read · ${urList().length} unread<small>oldest first</small></button>` : ''}<div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button>${hallReady() ? `<button type="button" class="btn" data-act="modal" data-k="feats">Trophy hall${trophyCount() > (P.th | 0) ? '<span class="ndot"></span>' : ''}<small>${trophyCount()} of ${TROPHIES.length} trophies</small></button>` : `<button type="button" class="btn" data-act="modal" data-k="feats">Feats<small>${FEATS.filter(f => P.feats[f[0]]).length} of ${FEATS.length}</small></button>`}</div></div>`;
 }
 function floorNote(f) {
   const s = P.story, D = OMENS[f]; let t = '';
   if (f === LAST_FLOOR) t += ' · the First Flame';
   if (D) t += s.o[f] === 2 ? ' · ' + D.name + ', spark claimed' : s.o[f] ? ' · ' + D.name + ', spark unclaimed' : ' · an omen';
-  if (ECHOES[f] && !s.e[f]) t += ' · echo unread';
+  if (ECHOES[f] && !s.e[f]) t += ' · echo not found';
   return t;
 }
 function chronHTML() {
   const s = P.story, reach = Math.min(P.maxFloor, LAST_FLOOR), cur = chapterIdx(reach), open = UI.chOpen === undefined ? cur : UI.chOpen;
   const nOm = Object.keys(s.o).length, nE = Object.keys(s.e).length;
-  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you, signed with the writer's name. Each zone asks one question; its boss holds the answer.</p><h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
+  const nu = urList().length, hw = s.lastHw ? hwLastText() : '';
+  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you. A line comes up when you find one: tap it to read the note then, or read it here later. Each zone asks one question; its boss holds the answer.</p>${nu ? `<div class="unread"><span>${nu} unread</span><button type="button" class="btn" data-act="readall">Read</button></div>` : ''}${hw ? `<p class="darksaid"><small>The dark said</small><i>${esc(hw)}</i></p>` : ''}<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
     <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
     <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
     <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
@@ -603,7 +619,7 @@ function chronHTML() {
     h += `</div>`;
   });
   delete s.nw.sparks; delete s.nw.end;
-  return h + `<p class="hint">A pale arrow points to an unread echo when you are near one. An omen's rule is shown when you arrive on its floor.</p>`;
+  return h + `<p class="hint">A pale arrow points to an echo you have not found when you are near one. An omen's rule comes up as a line when you arrive; tap it for the whole card.</p>`;
 }
 // 3.8: the finale's painting as a band at the head of the card, when it is in (asked for, and the card redrawn, when it is not)
 function finPic(name, cls) {

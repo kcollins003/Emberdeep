@@ -719,9 +719,10 @@ function die() {
     sfx('die');
     try { const g = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); g.unshift({ o: P.origin, l: P.level, p: P.pg.lvl, f: G.rift ? (G.rift.daily ? 'the daily trial' : 'rift ' + G.rift.L) : 'floor ' + G.floor }); localStorage.setItem('emberdeep.graves', JSON.stringify(g.slice(0, 5))); localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage optional */ }
     if (cloud.doc) cloud.doc.delete().catch(() => { });
+    hollowAtDeath((P.deaths | 0) + 1, 0);   // 3.9: the Hollow speaks before the hero is gone; nothing is saved
     P.dead = true; showDeath(0, true); return;
   }
-  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath();
+  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath(); hollowAtDeath(P.deaths, lost);
   sfx('die'); saveLocal(); showDeath(lost);
 }
 

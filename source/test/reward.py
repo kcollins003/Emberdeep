@@ -1,7 +1,7 @@
 ST = r'''
 window.__want = function(ns){ for(const n of ns) if(SCENE_SRC[n]) sceneLoad(n); return ns.filter(n=>SCENE_SRC[n]); };
 window.__have = function(ns){ return ns.every(n=>!SCENE_SRC[n] || (SCENES[n]&&SCENES[n].ok)); };
-window.__apics = sel => document.querySelectorAll((sel||'body')+' .apic').length;
+window.__apics = sel => document.querySelectorAll((sel||'body')+' .apic:not(.face)').length;   // 3.9: the people at the fire show their faces from floor 1; this counts emblems
 window.__box = el => { if(typeof el==='string') el=document.querySelector(el); if(!el) return null; const r=el.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)]; };
 // a descent in progress with the boon modal forced to hold the given choices
 window.__boon = function(opts){ if(!G.run) G.run={k:P.kills,g:P.gold,f:0,l:0}; if(!G.run.boons) G.run.boons={st:{},pw:{},sk:{}}; UI.boon={opts, next:()=>{}}; openModal('boon'); };
@@ -92,8 +92,8 @@ with sync_playwright() as p:
     if FACES:
         ev("__hero(17,'warrior'); __enter(6)"); page.wait_for_timeout(300); load(page, ['faces'])
         ev("echoFind({f:6,x:G.pl.x,y:G.pl.y,k:'echo'})"); page.wait_for_timeout(400)
-        chk('echo card on floor 6 carries a face', ev("$('lore').classList.contains('hasface') && !!$('lore').querySelector('.face')")); page.screenshot(path='shots/reward-echo.png')
-        ev("hideLore(true); enterCamp(); P.story.e={1:1,5:1,6:1,16:1}; P.story.b={5:1}; P.story.nw={}; openPanel('chron')")
+        chk('echo on floor 6 (3.9: a hook, then the reader) carries a face', ev("!!document.querySelector('#toasts .tap .face')") and ev("openRead(['e6'],'tap') && !!document.querySelector('#mcard .readhead .face')")); page.screenshot(path='shots/reward-echo.png')
+        ev("closeModal(); enterCamp(); P.story.e={1:1,5:1,6:1,16:1}; P.story.b={5:1}; P.story.nw={}; openPanel('chron')")
         sig = []; ans = []
         for i in [0, 1, 3]:
             ev("UI.chOpen=%d; renderPanel()" % i); page.wait_for_timeout(150)
@@ -227,17 +227,17 @@ with sync_playwright() as p:
     ev("UI.tab='system'; renderPanel()"); page.tap('#pbody [data-k="feats"]'); page.wait_for_timeout(600)
     f1 = ev("!document.querySelector('.hall') && document.querySelectorAll('#mcard .feat').length===FEATS.length"); ev("closeModal(); renderPanel()"); lbl = ev("document.querySelector('#pbody [data-k=feats]').textContent")
     ev("P.story.fin=1; openModal('fin',1)"); page.wait_for_timeout(400); fp = ev("!!document.querySelector('.finpic')"); ev("closeModal()")
-    ev("__enter(3)"); page.wait_for_timeout(200); ev("echoFind({f:3,x:G.pl.x,y:G.pl.y,k:'echo'})"); lf = ev("$('lore').classList.contains('hasface')")
+    ev("__enter(3)"); page.wait_for_timeout(200); ev("echoFind({f:3,x:G.pl.x,y:G.pl.y,k:'echo'})"); lf = ev("!!document.querySelector('#toasts .tap .face')")
     ev("hurtPlayer(1e9,'phys',null,{aoe:1})"); page.wait_for_timeout(1600); ds = ev("$('death').classList.contains('scene') || !$('death').querySelector('.dscene').hidden")
     chk('files blocked: boon modal, Codex, card, Forge, Chronicle without pictures', a1 == 0 and a2 == 0 and a3 == 0 and a4 == 0 and a5 == 0, [a1, a2, a3, a4, a5])
     chk('files blocked: feats list, button back to "View feats"', f1 and lbl == 'View feats', lbl)
-    chk('files blocked: no finale painting, no face on the lore card, red death wash', not fp and not lf and not ds, [fp, lf, ds])
+    chk('files blocked: no finale painting, no face on the echo hook, red death wash', not fp and not lf and not ds, [fp, lf, ds])
     chk('files blocked: at most one icons request while the Codex is drawn ten times', n1 - n0 <= 1, [n0, n1])
     page.screenshot(path='shots/reward-blocked-death.png'); ctx.close()
     if ICONS and FACES:
         ctx, page = boot(b, block='**/scene/icons.*'); hero(page); ev = page.evaluate
         ev("__hero(12,'warrior'); __enter(6)"); load(page, ['faces']); ev("echoFind({f:6,x:G.pl.x,y:G.pl.y,k:'echo'})"); page.wait_for_timeout(200)
-        chk('icons blocked: faces still show', ev("$('lore').classList.contains('hasface')")); ctx.close()
+        chk('icons blocked: faces still show', ev("!!document.querySelector('#toasts .tap .face')")); ctx.close()
     if HALL and TRO:
         ctx, page = boot(b, block='**/scene/trophies.*'); hero(page); ev = page.evaluate
         ev("__hero(12,'warrior'); P.kills=50; enterCamp(); UI.tab='system'; renderPanel()"); page.tap('#pbody [data-k="feats"]'); page.wait_for_timeout(800)

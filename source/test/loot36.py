@@ -71,6 +71,7 @@ with sync_playwright() as p:
 
     # ---------- 2. a fresh hero on the new build ----------
     page = ctx_page(INIT); page.goto(NEW); page.wait_for_timeout(500); page.tap('[data-k="warrior"]'); page.wait_for_timeout(200); ev = page.evaluate
+    ev("readAuto = function(){ return false; }")   # 3.9: an omen's card opens by itself on a first visit; this loot test plays on as a player who closes it at once
     check('new install: auto-equip on, filter shows all, auto-salvage off', ev("S.autoEq===true && S.filt===0 && S.asMagic===false"))
     ev("""(()=>{ Math.random=mulberry32(11); P.level=14; P.maxFloor=12; P.attr.str+=40; P.attr.vit+=25; P.gold=9000; P.mats.dust=400; P.mats.crystal=50;
       for(const b of ['sword','shield','helm','chest','gloves','boots','amulet','ring']){ const it=makeItem(10,{base:b,rar:2,smart:true}); it.sock=[]; P.equip[BASES[b].slot==='ring'?'ring1':BASES[b].slot]=it; }
@@ -254,6 +255,7 @@ with sync_playwright() as p:
 
     # ---------- 5. Part C: what opens when ----------
     page = ctx_page(INIT); page.goto(NEW); page.wait_for_timeout(500); page.tap('[data-k="sorcerer"]'); page.wait_for_timeout(200); ev = page.evaluate
+    ev("readAuto = function(){ return false; }")   # 3.9: an omen's card opens by itself on a first visit; this loot test plays on as a player who closes it at once
     KEYS = ['skill2','card','points','asMagic','runes','forge','trade','codex','schools','sock','shop','talents','sets','cx2','ember','gamble','rifts','boons','daily','cx3']
     r = json.loads(ev("""(()=>{ Math.random=mulberry32(7); const out={}; const tabs=()=>{ const m=G.mode; G.mode='camp'; const t=tabsFor().map(x=>x[0]); G.mode=m; return t; };
       for(const f of [1,2,3,5,6,8,10,11,15,25]){ startFloor(f); const o=UNLOCKS.filter(u=>!u[4]&&opened(u[0])).map(u=>u[0]); out[f]={open:o, tabs:tabs(), q:P.unq.slice(), cx:CODEX_SLOTS.filter((c,i)=>cxOpen(i)).length}; P.unq=[]; }

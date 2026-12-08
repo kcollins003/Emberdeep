@@ -3,6 +3,8 @@ from playwright.sync_api import sync_playwright
 BOT = r'''
 // 3.7: zone cards hold the world for 2.4 s of game time; the harness lays floors out for tests and the bot, so it uses the plain banner (test/place.py puts the card back)
 window.__zoneCard = window.__zoneCard || zoneCard; zoneCard = function(zi, a, b){ banner(a, b); };
+// 3.9: the game opens an omen's rule (first visit) and the first echo ever by itself, paused; the harness plays on as a player who closes it at once (test/voices.py puts it back)
+window.__readAuto = window.__readAuto || (typeof readAuto === 'function' ? readAuto : null); if (window.__readAuto) readAuto = function(){ return false; };
 window.__bfsStep = function(tx, ty){
   const m=G.map, pl=G.pl, W=m.w, sx=Math.floor(pl.x), sy=Math.floor(pl.y), gx=Math.floor(tx), gy=Math.floor(ty);
   if(sx===gx&&sy===gy) return [tx-pl.x, ty-pl.y];

@@ -61,12 +61,13 @@ def main():
             shot('f1-arrive')
             print(' echo prop', ev("JSON.stringify(G.props.filter(p=>p.k==='echo').map(p=>({x:p.x,y:p.y,f:p.f})))"), 'chapter shown', ev("JSON.stringify(P.story.c)"))
             ev("(()=>{const p=G.props.find(p=>p.k==='echo'); return __goto(p.x,p.y,60,0.5);})()"); print(' after echo', ev("__st()"), ev("JSON.stringify(P.story.e)"), ev("JSON.stringify(P.story.nw)"))
-            shot('f1-echo')
+            print(' hook (3.9, no card):', ev("[...document.querySelectorAll('#toasts .tap')].map(t=>t.textContent).pop()||'(none)'"), 'unread', ev("JSON.stringify(P.story.ur)"))
+            ev("openRead(['e1'],'tap')"); shot('f1-echo'); ev("closeModal()")
             ev("hideLore()"); ev("openPanel('chron')"); shot('chron-f1'); ev("closePanel()")
         # ---- omens ----
         if want('vigil'):
             ev("__hero(2)"); print('enter 2:', ev("__enter(2)"), ev("__st()")); shot('o2-arrive')
-            ev("hideLore()"); shot('o2-rule'); ev("hideLore()")
+            ev("openRead(['o2'],'tap')"); shot('o2-rule'); ev("closeModal()")
             r = ev("(()=>{ const out=[]; for(const p of G.props.filter(p=>p.k==='brazier')){ out.push(__goto(p.x,p.y,60,0.7)+':'+G.visR.toFixed(1)); if(G.props.indexOf(p)===G.props.findIndex(q=>q.k==='brazier')) window.__shotNow=1; } return out.join(' '); })()")
             print(' braziers', r, ev("__st()"), 'o:', ev("JSON.stringify(P.story.o)"), 's:', ev("JSON.stringify(P.story.s)")); shot('o2-done')
         if want('bell'):

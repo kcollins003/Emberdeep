@@ -22,10 +22,10 @@ def main():
             ev("__hero(5)"); print('enter 5:', ev("__enter(5)"), 'boss', ev("G.boss&&G.boss.name"), 'echo', ev("G.props.filter(p=>p.k==='echo').length"))
             ev("__goto(G.boss.x,G.boss.y,120,5)"); r = ev("__fight(180, ()=>!G.boss)")
             print(' fight', r, 'b:', ev("JSON.stringify(P.story.b)"), 's:', ev("JSON.stringify(P.story.s)"), 'stairs', ev("!!G.map.stairs"), 'maxFloor', ev("P.maxFloor"))
-            ev("__wait(2.6)"); print(' answer card:', ev("$('lore').hidden?'(none)':$('lore').innerText.slice(0,90)")); shot('boss5')
+            ev("__wait(4)"); print(' answer hook (3.9, no card):', ev("[...document.querySelectorAll('#toasts .tap')].map(t=>t.textContent).pop()||'(none)'"), 'card', ev("$('lore').hidden?'(none)':$('lore').innerText.slice(0,90)"), 'unread', ev("JSON.stringify(P.story.ur)")); shot('boss5')
             # killing it again gives no second spark and no second card
-            ev("hideLore(true)"); ev("__enter(5)"); ev("__goto(G.boss.x,G.boss.y,120,5)"); ev("__fight(180, ()=>!G.boss)"); ev("__wait(2.6)")
-            print(' again: sparks', ev("sparkCount()"), 'card', ev("$('lore').hidden?'(none)':$('lore').innerText.slice(0,40)"))
+            ev("hideLore(true); $('toasts').innerHTML=''"); ev("__enter(5)"); ev("__goto(G.boss.x,G.boss.y,120,5)"); ev("__fight(180, ()=>!G.boss)"); ev("__wait(4)")
+            print(' again: sparks', ev("sparkCount()"), 'card', ev("$('lore').hidden?'(none)':$('lore').innerText.slice(0,40)"), 'hook', ev("[...document.querySelectorAll('#toasts .tap')].map(t=>t.textContent).pop()||'(none)'"))
         if want('finale'):
             ev("__hero(25)"); ev("P.maxFloor=25")
             print('enter 25:', ev("__enter(25)"), 'boss', ev("G.boss&&G.boss.name+' fin:'+!!G.boss.fin+' hp '+Math.round(G.boss.maxHp)"), 'flame', ev("JSON.stringify(G.props.filter(p=>p.k==='flame').map(p=>[p.x,p.y]))"), 'echo', ev("G.props.filter(p=>p.k==='echo').length"), 'theme', ev("G.map.theme.name"))

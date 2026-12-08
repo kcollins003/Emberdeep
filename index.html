@@ -592,6 +592,70 @@ h3 > .face { margin-right: 10px; }
 .sphall span { font-size: 18px; }
 @media (orientation: landscape) { #death .dscene { transform: translate(-50%, -60%); } }   /* a wide screen shows a band of the tall painting: keep the lit patch above the words and the button */
 
+/* ---- 3.9 Voices: hooks, the reader, Read first, the Hollow's whisper, the people at the fire, Lucky's bets ---- */
+#toasts div.tap { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 10px 6px 8px; border-left-width: 4px; background: rgba(12, 14, 22, .9); box-shadow: 0 2px 10px rgba(0, 0, 0, .55); white-space: normal; line-height: 1.2; }
+#toasts div.tap .tt { display: block; }
+#toasts div.tap .tt small { display: block; margin-top: 2px; font-size: 13px; letter-spacing: .05em; color: #a8b4c8; text-transform: uppercase; }
+#toasts div.tap .face { flex: none; }
+#bReadFirst { position: absolute; left: 50%; bottom: 250px; transform: translateX(-50%); background: rgba(14, 18, 28, .92); color: #cfe6ff; font: 400 20px var(--display); padding: 7px 18px; min-height: 44px; border: 1px solid #6f8aa8; box-shadow: 0 0 14px rgba(159, 216, 255, .3); white-space: nowrap; }
+@media (min-width: 900px) and (pointer: fine) { #bReadFirst { bottom: 118px; } }
+.ecount, .ucount { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 8px; padding: 0 5px; border-radius: 11px; background: #9fd8ff; color: #0c1a26; font: 700 14px/1 var(--body, sans-serif); vertical-align: middle; font-style: normal; box-shadow: 0 0 8px rgba(159, 216, 255, .7); }
+.ucount { margin-left: 6px; }
+#deathHollow { margin: -2px 6px 0; color: #cfc6e8; font-style: italic; font-size: 19px; line-height: 1.3; letter-spacing: .02em; opacity: 0; text-shadow: 0 1px 3px #000, 0 0 12px #000; text-wrap: balance; }
+#deathHollow.on { animation: hwin .8s ease-out .5s forwards; }
+@keyframes hwin { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #deathHollow.on { animation: none; opacity: 1; } }
+/* the reader */
+#mcard.readcard { max-width: 460px; }
+#mcard .readhead { display: block; }
+#mcard .readhead > .face { float: left; margin: 0 12px 4px 0; }
+#mcard .readhead h4 { margin-top: 2px; }
+#mcard .readtxt { font-size: 19px; line-height: 1.32; clear: both; }
+#mcard .readrule { color: #ffd9a0; }
+#mcard .readrule b { color: #ffd9a0; font-weight: 700; }
+#mcard .readgoal { color: var(--dim); font-size: 16px; }
+body.art #mcard.readcard { border-image: var(--ui-parch) 26 fill / 14px / 1px stretch; padding: 24px 24px 20px; }
+body.art #mcard.readcard h4 { color: #3a1a0a; }
+body.art #mcard.readcard .kick { color: #6a4424; }
+body.art #mcard.readcard p { color: #2a1c10; }
+body.art #mcard.readcard .readrule, body.art #mcard.readcard .readrule b { color: #7a2a0c; }
+body.art #mcard.readcard .readgoal { color: #5a4630; }
+/* the camp: "At the fire" */
+.atfire { gap: 4px; }
+body.art .slab.atfire { padding: 11px 16px 12px; }
+.atfire > .kick { color: var(--gold); font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.atline { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0 4px; color: var(--bone); font: inherit; min-height: 44px; position: relative; }
+.atline.hasface { min-height: 58px; padding-left: 68px; }
+.atline > .face { position: absolute; left: 0; top: 2px; }
+.atline .who { display: block; font: 400 22px/1.05 var(--display); color: #f3c98a; }
+.atline .who i { font: italic 15px var(--body, inherit); color: var(--dim); }
+.atline .say { display: block; font-size: 16px; line-height: 1.26; margin-top: 2px; text-wrap: pretty; padding-right: 14px; }
+.atline .say + .say { color: #dccfb2; }
+.atline .more { position: absolute; right: 0; bottom: 0; padding: 0 4px; font: 700 22px/1 var(--body, inherit); color: var(--gold); }
+.atline:active { filter: brightness(1.25); }
+.atfire.flash { animation: fireflash 1.1s ease-out; }
+@keyframes fireflash { 0% { box-shadow: 0 0 0 2px var(--gold); } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+.betrow { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; border-top: 1px solid rgba(243, 201, 138, .18); padding-top: 7px; clear: both; }
+.betrow.hasface { grid-template-columns: 36px 1fr auto; }
+.betrow > .face { align-self: start; margin-top: 3px; }
+.betrow > div b { font: 400 18px var(--display); color: #e0b23c; }
+.betrow > div p { margin: 1px 0 0; font-size: 15px; line-height: 1.24; color: var(--bone); }
+.betrow > div b + p { display: inline; margin-left: 6px; }
+.betrow > div p + p { display: block; }
+.betrow > div small { display: block; margin-top: 3px; color: var(--dim); font-size: 14px; }
+.betrow .betgo { max-width: 118px; padding: 6px 8px; font-size: 15px; line-height: 1.1; min-height: 44px; }
+.betrow .betgo small { display: block; font-size: 12px; margin-top: 2px; }
+.atfire .totable { margin-top: 2px; }
+.speech { position: absolute; z-index: 4; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; display: grid; place-items: center; }
+.speech b { display: grid; place-items: center; width: 32px; height: 26px; border-radius: 13px; background: rgba(243, 201, 138, .92); color: #2a1406; font: 700 18px/1 var(--body, sans-serif); box-shadow: 0 0 10px rgba(255, 190, 110, .8), 0 2px 4px #000; animation: speechp 1.6s ease-in-out infinite; }
+@keyframes speechp { 50% { transform: scale(1.12); box-shadow: 0 0 16px rgba(255, 190, 110, 1), 0 2px 4px #000; } }
+@media (prefers-reduced-motion: reduce) { .speech b, .atfire.flash { animation: none; } }
+.chron-unread, .unread { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid #9fd8ff; background: rgba(159, 216, 255, .07); color: #cfe6ff; }
+.unread .btn { flex: none; min-width: 96px; }
+.darksaid { margin: 0 0 10px; padding: 4px 10px; color: #cfc6e8; }
+.darksaid small { display: block; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #9a90b8; }
+.darksaid i { letter-spacing: .02em; }
+
 </style>
 </head>
 <body>
@@ -604,6 +668,7 @@ h3 > .face { margin-right: 10px; }
     <button id="bPortal" type="button">Camp</button>
   </div>
   <button id="bDescend" type="button" hidden>Descend</button>
+  <button id="bReadFirst" type="button" hidden>Read first</button>
   <div id="pad">
     <button id="bAtk" class="pb" type="button">Strike</button>
     <button class="pb sk" id="sk0" type="button" data-i="0"></button>
@@ -645,6 +710,7 @@ h3 > .face { margin-right: 10px; }
   <div class="dscene" hidden><canvas id="deathHero" width="320" height="320"></canvas></div>
   <div class="tbox">
     <h2>You have fallen</h2>
+    <p id="deathHollow" hidden></p>
     <p id="deathTxt"></p>
     <button class="big" id="bRise" type="button">Wake at camp</button>
   </div>
@@ -1111,7 +1177,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.8.2';
+const VERSION = '3.9.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -1420,6 +1486,379 @@ FEATS.push(
   ['won', 'The Bottom of the Stair', 'Reach the First Flame and choose.', () => !!P.story.end],
   ['kindle', 'Kindler', 'Return every spark to the First Flame.', () => P.story.end === 'kindle'],
 );
+
+/* ============ VOICES (3.9): hooks, the Hollow's whispers, the people at the fire, Lucky's bets ============ */
+// Text only. Shapes and limits are fixed by STAGE39.md section 3; test/voices.py enforces them.
+// The coder reads this file and never edits its text.
+
+// One per echo: a teaser shown when the note is found. Never the note retold.
+const ECHO_HOOKS = {
+  1: 'Someone carved a request over the first stair. Only one.',
+  2: 'The ninth line of the Keepers\' rule. It is about candles.',
+  3: 'Scratches on the inside of a coffin lid. Words, not claw marks.',
+  4: 'A ledger of every time the bell was rung. It is short.',
+  5: 'The First Warden left an oath here. He offers to show you something.',
+  6: 'A clerk\'s first page. Somebody was told to write everything down.',
+  7: 'A clerk\'s page from a good night. There is singing in it.',
+  8: 'The goblins carry their kills somewhere. One of the Company went to look.',
+  9: 'The clerk\'s hand shakes on this page. The count has changed.',
+  10: 'The Captain has stopped saying one thing and begun saying another.',
+  11: 'A tablet cut in ice, addressed to whoever comes after. That is you.',
+  12: 'The builders of this place watched an army die. They wrote how.',
+  13: 'The clerk\'s last page. Something about a pair of gloves.',
+  14: 'Something was stolen from the dying Flame and locked in this hall.',
+  15: 'Cut into a door: where every fire in the world is going.',
+  16: 'The record goes on in another hand. The clerk is not writing it.',
+  17: 'Orders branded into the iron, in letters a hand high. Somebody was proud.',
+  18: 'She found out where every hearth she ever sat beside got its fire.',
+  19: 'Scratched beside an anchor: she broke something, and it answered.',
+  20: 'A king\'s ledger. One entry says only: do not send men to look.',
+  21: 'Two lines in her hand. She was wrong about the bottom of the world.',
+  22: 'Her lantern is the only light. She writes what stands at its edge.',
+  23: 'She walked every stair of an argument and wrote where each one ends.',
+  24: 'Her last page. It is written to you, and it asks forgiveness.',
+};
+
+// Shown when a zone boss falls and its answer is ready to read.
+const ANSWER_HOOKS = {
+  5: 'The Bone King is down. Now you can ask who sealed the stair.',
+  10: 'The brood is dead. The rock under the nest is warm. Ask why.',
+  15: 'The Archivist kept one last record. It is yours to read now.',
+  20: 'The forge has gone quiet. Its ledgers lie open, and they name names.',
+};
+
+// The floor's rule, plainly.
+const OMEN_SHORT = {
+  2: 'Dark floor. Walk up to a brazier to light it. Light them all.',
+  4: 'Everything sleeps. Your waking blow hits double. The bell wakes every sleeper at once.',
+  7: 'Three ghosts fight for you. Lay one to rest at its remains: it leaves.',
+  9: 'Linger and clutches hatch. Break them first, from range or with a hard blow.',
+  12: 'All is frozen until you come close. Monsters wake hungry. Keepers wake as friends.',
+  14: 'Time moves only when you move. Stand still and everything stops.',
+  17: 'When the forge draws breath, stand on a round iron plate or burn.',
+  19: 'Follow the four chains to their anchors and break them. Each makes you stronger.',
+  22: 'Your light fades. Kills feed it. If it goes out, the dark drains you.',
+  24: 'No beasts here. Only Hollows, one for each death you died. Put them down.',
+};
+
+// What the dark says at a death. It never helps. Sometimes it lies (lie: what the line contradicts).
+const HOLLOW = [
+  { id: 'h_first', t: 'There you are. I wondered what your face would look like, emptied.', if: { first: 1, hc: 0 } },
+
+  // general
+  { id: 'h_g1', t: 'You fell. Most things do. I keep what falls.' },
+  { id: 'h_g2', t: 'Rest. I held your place on the stair.' },
+  { id: 'h_g3', t: 'I do not hate you. I would say so if I did.' },
+  { id: 'h_g4', t: 'Death {n}. I am keeping count so that you need not.' },
+  { id: 'h_g5', t: 'Go back up to your little fire. I will be here.' },
+  { id: 'h_g6', t: 'Each time you leave a little more of yourself. I am not ungrateful.' },
+  { id: 'h_g7', t: 'It was quiet for a moment, after. You noticed. You liked it.' },
+  { id: 'h_g8', t: 'They will warm you and send you down again. They always do.' },
+  { id: 'h_g9', t: 'I am not the thing that killed you. I am only what was underneath.' },
+  { id: 'h_g10', t: 'Floor {f} keeps a part of you now. It will stand a long time.' },
+  { id: 'h_g11', t: 'You were so loud coming down. Listen how still it is now.' },
+  { id: 'h_g12', t: 'Nothing is asked of you here. Up there they are already asking.' },
+
+  // by class
+  { id: 'h_w1', t: 'So much iron, {cls}. It is only a heavier way to lie down.', if: { cls: 'warrior' } },
+  { id: 'h_w2', t: 'You held your ground. It is my ground. Thank you for holding it.', if: { cls: 'warrior' } },
+  { id: 'h_w3', t: 'Your arm tired before they did. I felt the moment it knew.', if: { cls: 'warrior' } },
+  { id: 'h_w4', t: 'Strong hands. They opened all the same, at the end.', if: { cls: 'warrior' } },
+  { id: 'h_r1', t: 'You are quick. I am already wherever you run to.', if: { cls: 'rogue' } },
+  { id: 'h_r2', t: 'You like the shadows, {cls}. You have never asked whose they are.', if: { cls: 'rogue' } },
+  { id: 'h_r3', t: 'So careful, so quiet. I am quieter. I have had longer to practise.', if: { cls: 'rogue' } },
+  { id: 'h_r4', t: 'You slipped past so many. Not the last one. Never the last one.', if: { cls: 'rogue' } },
+  { id: 'h_s1', t: 'You burn so brightly, {cls}. And then, all at once, you do not.', if: { cls: 'sorcerer' } },
+  { id: 'h_s2', t: 'The words ran out before the dark did. They always will.', if: { cls: 'sorcerer' } },
+  { id: 'h_s3', t: 'Your fire went out with you. For a breath, nothing here was lit.', if: { cls: 'sorcerer' } },
+  { id: 'h_s4', t: 'You know so many names for power. I am what has none.', if: { cls: 'sorcerer' } },
+  { id: 'h_c1', t: 'Your creatures stopped when you did. They did not grieve. I looked.', if: { cls: 'conjurer' } },
+  { id: 'h_c2', t: 'You call things up to stand beside you. So do I.', if: { cls: 'conjurer' } },
+  { id: 'h_c3', t: 'You were never alone down here, {cls}. Then, at the end, you were.', if: { cls: 'conjurer' } },
+  { id: 'h_c4', t: 'The things you call have to come from somewhere. You never asked.', if: { cls: 'conjurer' } },
+
+  // how it happened
+  { id: 'h_again1', t: 'Floor {f} again. It knows your step by now.', if: { again: 2 } },
+  { id: 'h_again2', t: 'The same floor. The same end. I do not tire of it.', if: { again: 3 } },
+  { id: 'h_deep1', t: 'The deepest you have come. Closer to me. I feel every step.', if: { deeper: 1 } },
+  { id: 'h_deep2', t: 'This far down, the stair keeps more of you. You are filling it.', if: { deeper: 1 } },
+  { id: 'h_boss1', t: 'It was waiting for you. So was I. It is louder about it.', if: { boss: 1 } },
+  { id: 'h_boss2', t: 'You woke something great, and it put you back to sleep.', if: { boss: 1 } },
+  { id: 'h_omen1', t: 'The stair turned strange, and you did not turn with it.', if: { omen: 1 } },
+  { id: 'h_omen2', t: 'This floor has its own way of things. Now you are one of them.', if: { omen: 1 } },
+  { id: 'h_quick1', t: 'So soon. You had hardly arrived. I had hardly begun to wait.', if: { quick: 1 } },
+  { id: 'h_quick2', t: 'Your foot was still warm from the stair above.', if: { quick: 1 } },
+  { id: 'h_gold1', t: 'Your gold fell out of your hands. It is only heavy up there.', if: { gold: 1 } },
+  { id: 'h_gold2', t: 'Gold on the stones. Nobody down here bends to pick it up.', if: { gold: 1 } },
+
+  // milestones (exact counts)
+  { id: 'h_m10', t: 'I have {n} of you now. They stand very well.', if: { dMin: 10, dMax: 10 } },
+  { id: 'h_m25', t: '{n} of you. Enough to stand on every floor of the stair.', if: { dMin: 25, dMax: 25 } },
+  { id: 'h_m50', t: '{n} deaths. You call it dying. I have come to call it visiting.', if: { dMin: 50, dMax: 50 } },
+  { id: 'h_m100', t: '{n}. No one has given me so much of themselves. Not even her.', if: { dMin: 100, dMax: 100 } },
+
+  // hardcore: gone for good
+  { id: 'h_hc1', t: 'Nothing calls you back this time. Stay. There is room.', if: { hc: 1 } },
+  { id: 'h_hc2', t: 'This one I keep whole. Nothing of you goes back up the stair.', if: { hc: 1 } },
+  { id: 'h_hc3', t: 'You only had the one life. I will be careful with it.', if: { hc: 1 } },
+
+  // rifts
+  { id: 'h_rift1', t: 'Even here, off the stair, you find your way to me.', if: { rift: 1 } },
+  { id: 'h_rift2', t: 'This place is a tear in things. I am what shows through.', if: { rift: 1 } },
+  { id: 'h_rift3', t: 'Another door, not the stair. They all open onto me.', if: { rift: 1 } },
+
+  // after an ending
+  { id: 'h_end1', t: 'You chose, at the bottom. I felt it. I am still here.', if: { ended: 1 } },
+  { id: 'h_end2', t: 'You stood over me and chose. Here you are again, all the same.', if: { ended: 1 } },
+  { id: 'h_end3', t: 'You know what I am now. It has not made you harder to keep.', if: { ended: 1 } },
+  { id: 'h_end4', t: 'She kept me company a long time. You only visit.', if: { ended: 1 } },
+
+  // lies the echoes of floors 1 to 13 can catch
+  { id: 'h_lie1', t: 'No one who went down this stair ever came back up. Ask anyone.', lie: 'Echo 5, the First Warden\'s oath: Orrin went down and came back.' },
+  { id: 'h_lie2', t: 'The Keepers never asked you to turn back. They wanted you down here.', lie: 'Echo 1, carved above the first stair: the Keepers ask one thing, turn back.' },
+  { id: 'h_lie3', t: 'The bell was never rung. The dead up there have always slept soundly.', if: { fMin: 4 }, lie: 'Echo 4, the bell-warden\'s ledger: the bell was rung twice and the dead rose both times.' },
+  { id: 'h_lie4', t: 'The lantern-bearers lost no one. They went home whole. Only you fall.', if: { fMin: 6 }, lie: 'Echo 9, clerk\'s page 4: Tam and Odo were lost in the soft tunnels. Echo 4: they would not turn back.' },
+];
+
+const CAMP_PEOPLE = { dagna: { name: 'Dagna', role: 'the smith', face: 'smith' }, merrow: { name: 'Merrow', role: 'the trader', face: 'trader' }, lucky: { name: 'Lucky', role: 'the gambler', face: 'gambler' } };
+
+const CAMP_LINES = [
+  /* ---------------- Merrow, the trader ---------------- */
+  // his arc: welcome; Keeper ways; the bell; it did not stop them
+  { id: 'm_first', who: 'merrow', t: 'Another one for the stair. Sit a moment first. The fire costs nothing.', more: 'I am Merrow. I trade here. Dagna has the forge. The one in the gloves is Lucky.', pri: 9, if: { first: 1 }, once: 1 },
+  { id: 'm_arc2', who: 'merrow', t: 'You have seen the coffins. Keepers are buried standing, facing down the stair. A watch does not end.', more: 'A candle for each of the dead, too. I still light one. Old habit.', pri: 7, if: { deepMin: 3 }, once: 1, after: 'm_first' },
+  { id: 'm_arc3', who: 'merrow', t: 'The King is down, so I will say it. I rang a bell once, on that stair.', more: 'I was bell-warden. Sixty years ago nine came down with lanterns, and I pulled the rope.', pri: 7, if: { deepMin: 6 }, once: 1, after: 'm_arc2' },
+  { id: 'm_arc4', who: 'merrow', t: 'The dead rose when I rang. They did not stop them. I have sold lamp oil here ever since.', more: 'A Keeper asks one thing. Turn back. I asked it with a bell, and was not heard.', pri: 7, if: { deepMin: 8 }, once: 1, after: 'm_arc3' },
+
+  // deaths, by depth
+  { id: 'm_d1', who: 'merrow', t: 'The top of the stair is the Keepers\' own ground. They guard it hardest. No shame in it.', pri: 5, if: { died: 1, diedF: [1, 2] } },
+  { id: 'm_d2', who: 'merrow', t: 'The Crypt again. Those are the standing dead. They were good people once, and stubborn ones.', pri: 5, if: { died: 1, diedF: [3, 5] } },
+  { id: 'm_d3', who: 'merrow', t: 'Below the Crypt I can tell you nothing. No Keeper I knew ever went so far.', pri: 5, if: { died: 1, diedF: [6, 10] } },
+  { id: 'm_d4', who: 'merrow', t: 'There is frost in your hair. It is not winter frost. Sit closer than you think you need.', pri: 5, if: { died: 1, diedF: [11, 15] } },
+  { id: 'm_d5', who: 'merrow', t: 'You smell of smoke that is not ours. I will not ask. Drink this first.', pri: 5, if: { died: 1, diedF: [16, 25] } },
+
+  // deaths, by cause
+  { id: 'm_s_skel', who: 'merrow', t: 'A skeleton. Then a Keeper put you down. They are only doing what they swore to.', pri: 6, if: { died: 1, slain: 'skeleton', diedF: [1, 5] } },
+  { id: 'm_s_archer', who: 'merrow', t: 'The archers were the vigil\'s best. They never did learn to miss. Keep a wall between you.', pri: 6, if: { died: 1, slain: 'archer', diedF: [1, 5] } },
+  { id: 'm_s_rat', who: 'merrow', t: 'Rats. They were in the Crypt before the Keepers were. They will be there after.', pri: 6, if: { died: 1, slain: 'rat' } },
+  { id: 'm_s_bat', who: 'merrow', t: 'Bats. The vigil netted them off the candles every dusk. Nobody nets them now.', pri: 6, if: { died: 1, slain: 'bat', diedF: [1, 5] } },
+  { id: 'm_s_trap', who: 'merrow', t: 'The traps are Keeper work. Set to turn people back, not to kill. They have grown old and mean.', pri: 6, if: { died: 1, slain: 'trap', diedF: [1, 5] } },
+  { id: 'm_s_poison', who: 'merrow', t: 'Poison. I have a salve, at a price. For you, tonight, a lower one.', pri: 6, if: { died: 1, slain: 'poison' } },
+  { id: 'm_s_king', who: 'merrow', t: 'The Bone King. He has stood there since before my grandmother\'s time. He does not tire.', pri: 6, if: { died: 1, slain: 'king' } },
+  { id: 'm_dboss', who: 'merrow', t: 'The great ones do not sleep. I am sorry. I should have said so louder.', pri: 6, if: { died: 1, diedBoss: 1 } },
+
+  // bosses
+  { id: 'm_b5', who: 'merrow', t: 'The Bone King is down. In my lifetime. Forgive me, I need to sit.', more: 'We were taught nothing could put him down. We were taught a good many things.', pri: 8, if: { boss: 5 } },
+  { id: 'm_b10', who: 'merrow', t: 'You carry the smell of a nest. Whatever it was, it is dead, and you are past all I know.', pri: 8, if: { boss: 10 } },
+  { id: 'm_b15', who: 'merrow', t: 'Your pack is rimed white and you are smiling. Something large is dead down there. Good.', pri: 8, if: { boss: 15 } },
+  { id: 'm_b20', who: 'merrow', t: 'Soot to the elbows, and burns I have no salve for. You won something terrible. Sit.', pri: 8, if: { boss: 20 } },
+
+  // what the hero read
+  { id: 'm_e1', who: 'merrow', t: 'Turn back. You read it, then. It is the whole of the Keepers\' teaching, and nobody heeds it.', pri: 6, if: { echo: 1 } },
+  { id: 'm_e2', who: 'merrow', t: 'The candle rule. There came a year the candles outnumbered the Keepers. I remember the year.', pri: 6, if: { echo: 2 } },
+  { id: 'm_e4', who: 'merrow', t: 'The bell ledger. I know every line of it. Please do not read it to me.', pri: 6, if: { echo: 4 } },
+  { id: 'm_e5', who: 'merrow', t: 'Orrin\'s oath. Every Keeper learns it standing. None of us ever saw his hands.', pri: 6, if: { echo: 5 } },
+  { id: 'm_e6', who: 'merrow', t: 'So you found their pages. Nine lanterns went down past me that dawn. I remember the light.', pri: 6, if: { echo: 6 } },
+
+  // other news
+  { id: 'm_omen', who: 'merrow', t: 'You look like someone who was set a riddle and answered it. The stair has a few.', pri: 5, if: { omen: 1 } },
+  { id: 'm_leg', who: 'merrow', t: 'That is no common piece. I will not insult you with an offer. Not today.', pri: 5, if: { leg: 1 } },
+  { id: 'm_deep', who: 'merrow', t: 'Further than last time. I can tell by how you look at the fire.', pri: 5, if: { newDeep: 1 } },
+  { id: 'm_alive1', who: 'merrow', t: 'You walked back up. Few think to. It is the one thing the Keepers ever asked.', pri: 4, if: { alive: 1 } },
+  { id: 'm_alive2', who: 'merrow', t: 'Back on your own feet. Then I can sell you something instead of sitting up with you.', pri: 4, if: { alive: 1 } },
+  { id: 'm_deaths10', who: 'merrow', t: 'I have stopped counting your deaths. That is a kindness to us both.', pri: 4, if: { died: 1, deathsMin: 10 } },
+  { id: 'm_deaths25', who: 'merrow', t: 'You keep waking here. I do not ask how. I would not like the answer.', pri: 4, if: { died: 1, deathsMin: 25 } },
+  { id: 'm_betwon', who: 'merrow', t: 'Lucky lost a bet to you. Mark the day. I have known him a long while and seen it twice.', pri: 5, if: { betWon: 1 }, once: 1 },
+  { id: 'm_conj', who: 'merrow', t: 'The Keepers woke their dead with a bell. You do it with a word. I do not judge.', pri: 3, if: { cls: 'conjurer' } },
+
+  // after an ending
+  { id: 'm_end', who: 'merrow', t: 'You went to the bottom and came back. Whatever you chose, you chose it awake. More than we did.', pri: 7, if: { ended: 1 }, once: 1 },
+  { id: 'm_end_carry', who: 'merrow', t: 'The hearths are lit from here to the sea. And the stair stands open. Someone should watch it.', more: 'I am too old to stand a vigil. I find I am looking for my candle all the same.', pri: 8, if: { ended: 'carry' }, once: 1 },
+
+  // idle
+  { id: 'm_idle1', who: 'merrow', t: 'The fire is lower than it was last winter. Everyone pretends not to see.', pri: 2 },
+  { id: 'm_idle2', who: 'merrow', t: 'I light one candle a night. There should be more. I am one old man.', pri: 1 },
+  { id: 'm_idle3', who: 'merrow', t: 'Sixty winters I have sold rope and oil to people going down. I have bought very little back.', pri: 2 },
+  { id: 'm_idle4', who: 'merrow', t: 'Take what you need on account, if you must. The dead do not settle debts, so come back.', pri: 1 },
+  { id: 'm_idle5', who: 'merrow', t: 'Do not ask Lucky about the gloves. He will only make it a wager, and you will lose.', pri: 1 },
+  { id: 'm_idle6', who: 'merrow', t: 'Dagna says little, and means it. Her work speaks. Listen to that.', pri: 1 },
+  { id: 'm_idle7', who: 'merrow', t: 'When I was a boy the winters ended. I mention it because the young ones doubt me.', pri: 2 },
+  { id: 'm_idle8', who: 'merrow', t: 'A good lamp, dry boots, and a reason to come back. I sell the first two.', pri: 2 },
+  { id: 'm_idle9', who: 'merrow', t: 'The wind is off the pit tonight. Warm, and wrong. It was always so.', pri: 1 },
+  { id: 'm_idle10', who: 'merrow', t: 'There is a line carved over the stair. I pass it every morning. I do not look up.', pri: 1 },
+
+  /* ---------------- Dagna, the smith ---------------- */
+  // her arc: the cold forge; pride in a tempered piece; my family sold fire; cannot look at what comes up
+  { id: 'd_arc1', who: 'dagna', t: 'Dagna. The forge is cold until you bring me something worth heating. Do not bring me rubbish.', more: 'Go deeper. The good steel is lower down. So is everything that kills you.', pri: 6, if: { noforge: 1, visitsMin: 3 }, once: 1 },
+  { id: 'd_arc2', who: 'dagna', t: 'The forge is lit. Hand me that. I will temper it properly, and you will feel the difference.', more: 'I do not sign my work. You will know it. It is the piece that does not fail.', pri: 7, if: { forge: 1, deepMin: 8 }, once: 1 },
+  { id: 'd_arc3', who: 'dagna', t: 'People will tell you, so I will. My family sold fire, long ago. I am not proud of it.', more: 'Fire is not a thing you sell. My grandmother knew it and kept the name. I kept the hammer.', pri: 7, if: { deepMin: 10 }, once: 1, after: 'd_arc2' },
+  { id: 'd_arc4', who: 'dagna', t: 'Take that off my bench. I know the mark on it. I have it on my own hammer.', more: 'I will work on it. I will not look at it. Do not ask me which is harder.', pri: 7, if: { deepMin: 16 }, once: 1, after: 'd_arc3' },
+
+  // deaths, by depth
+  { id: 'd_d1', who: 'dagna', t: 'Dead on the top floors. Your gear is fine. That tells me where the fault was.', pri: 5, if: { died: 1, diedF: [1, 2] } },
+  { id: 'd_d2', who: 'dagna', t: 'Bone dust in every joint of that mail. Crypt work. Shake it out before it sets.', pri: 5, if: { died: 1, diedF: [3, 5] } },
+  { id: 'd_d3', who: 'dagna', t: 'Something chewed that strap half through. I do not want to know what has teeth like that.', pri: 5, if: { died: 1, diedF: [6, 10] } },
+  { id: 'd_d4', who: 'dagna', t: 'Steel goes brittle in that kind of cold. Yours rang wrong when you set it down. So did you.', pri: 5, if: { died: 1, diedF: [11, 15] } },
+  { id: 'd_d5', who: 'dagna', t: 'That edge has been hotter than my forge runs. Nothing down there should burn that hot.', pri: 5, if: { died: 1, diedF: [16, 25] } },
+
+  // deaths, by cause
+  { id: 'd_s_goblin', who: 'dagna', t: 'Goblins. They hit low and often. Look at your greaves. No, look at them.', pri: 6, if: { died: 1, slain: 'goblin' } },
+  { id: 'd_s_ogre', who: 'dagna', t: 'An ogre did that. You do not block an ogre. I cannot hammer that dent out of you.', pri: 6, if: { died: 1, slain: 'ogre' } },
+  { id: 'd_s_ooze', who: 'dagna', t: 'Ooze eats the temper right out of steel. And skin. Scrub it off before you sit near me.', pri: 6, if: { died: 1, slain: 'ooze' } },
+  { id: 'd_s_hound', who: 'dagna', t: 'Tooth marks, and scorched ones. A dog that burns. I would like to see its jaw. From here.', pri: 6, if: { died: 1, slain: 'hound' } },
+  { id: 'd_s_flames', who: 'dagna', t: 'Burned. Leather shrinks, mail holds heat. You cooked in your own gear. I can fix the gear.', pri: 6, if: { died: 1, slain: 'flames' } },
+  { id: 'd_s_breath', who: 'dagna', t: 'A forge breathed on you. No armour for that. Only standing somewhere else.', pri: 6, if: { died: 1, slain: 'breath' } },
+  { id: 'd_s_frost', who: 'dagna', t: 'A frost wolf. The bite froze the mail before it broke it. Clever animal. I hate it.', pri: 6, if: { died: 1, slain: 'wolf' } },
+  { id: 'd_s_skel', who: 'dagna', t: 'A skeleton, with a blade older than this camp. And it still held an edge. Good work, that.', pri: 6, if: { died: 1, slain: 'skeleton' } },
+  { id: 'd_s_archer', who: 'dagna', t: 'The arrow came through at the shoulder seam. It is always the seam. Nobody pays for good seams.', pri: 6, if: { died: 1, slain: 'archer' } },
+  { id: 'd_s_demon', who: 'dagna', t: 'Claw marks through plate. Through plate. I will be thinking about that all night.', pri: 6, if: { died: 1, slain: 'demon' } },
+  { id: 'd_s_poison', who: 'dagna', t: 'Poison. Nothing I make stops that. It is the first honest thing a smith will tell you.', pri: 6, if: { died: 1, slain: 'poison' } },
+  { id: 'd_dboss', who: 'dagna', t: 'You fought something that size with this. Brave. Stupid, too, but the brave part counts.', pri: 6, if: { died: 1, diedBoss: 1 } },
+
+  // bosses
+  { id: 'd_b5', who: 'dagna', t: 'You broke the Bone King. That crown was good work, whoever made it. I hope you dented it.', pri: 8, if: { boss: 5 } },
+  { id: 'd_b10', who: 'dagna', t: 'Brood ichor, to the hilt. You killed the mother of them. Clean the blade before it pits.', pri: 8, if: { boss: 10 } },
+  { id: 'd_b15', who: 'dagna', t: 'Your blade is frosted through, and it has not thawed by my fire. What did you kill?', pri: 8, if: { boss: 15 } },
+  { id: 'd_b20', who: 'dagna', t: 'You smell like a forge ten times mine. Something big died in it. Do not tell me more.', pri: 8, if: { boss: 20 } },
+
+  // what the hero read, far down
+  { id: 'd_e17', who: 'dagna', t: 'You read what is branded on the iron down there. So. Now you know what my name is worth.', pri: 6, if: { echo: 17 } },
+  { id: 'd_e18', who: 'dagna', t: 'Sold, not given. Yes. I grew up on the polite way of saying that.', pri: 6, if: { echo: 18 } },
+  { id: 'd_e20', who: 'dagna', t: 'A ledger. Of course they kept a ledger. We always counted what we took.', pri: 6, if: { echo: 20 } },
+
+  // other news
+  { id: 'd_leg1', who: 'dagna', t: 'Let me see that. No. Let me hold it. I have not seen work like this outside a story.', pri: 5, if: { leg: 1 } },
+  { id: 'd_leg2', who: 'dagna', t: 'That one I would not dare reforge. Some pieces come finished. Keep it oiled.', pri: 5, if: { leg: 1, forge: 1 } },
+  { id: 'd_deep', who: 'dagna', t: 'Deeper again. The wear on your boots says so before you do.', pri: 5, if: { newDeep: 1 } },
+  { id: 'd_omen', who: 'dagna', t: 'You have the look of someone who solved something. Hold on to it. Steel cannot do that for you.', pri: 5, if: { omen: 1 } },
+  { id: 'd_alive1', who: 'dagna', t: 'Walked back with everything still strapped on. Good. Gear lasts longer on the living.', pri: 4, if: { alive: 1 } },
+  { id: 'd_alive2', who: 'dagna', t: 'You came up on your feet. Then you can carry your own pack to the bench.', pri: 4, if: { alive: 1 } },
+  { id: 'd_deaths5', who: 'dagna', t: 'You die a great deal. I say it as a smith, not a friend. It is hard on the rivets.', pri: 4, if: { died: 1, deathsMin: 5 } },
+  { id: 'd_deaths10', who: 'dagna', t: 'I have patched that same tear so often I know it by feel. Try dying somewhere new.', pri: 4, if: { died: 1, deathsMin: 10, forge: 1 } },
+  { id: 'd_betlost', who: 'dagna', t: 'You took Lucky\'s bet. Everyone does, once. He has never bet on anyone, only against.', pri: 5, if: { betLost: 1 } },
+  { id: 'd_betwon', who: 'dagna', t: 'Lucky paid out? Then he is in a foul mood. Good. I will enjoy my supper.', pri: 5, if: { betWon: 1 } },
+  { id: 'd_war', who: 'dagna', t: 'You carry a blade the way it wants carrying. That is rarer than you would think.', pri: 3, if: { cls: 'warrior' } },
+  { id: 'd_rog', who: 'dagna', t: 'Light knives, kept sharp. I respect it. Most people come to me after the edge is gone.', pri: 3, if: { cls: 'rogue' } },
+  { id: 'd_sor', who: 'dagna', t: 'You make fire with your hands. I was raised to distrust that. Old family habit.', pri: 3, if: { cls: 'sorcerer' } },
+  { id: 'd_conj', who: 'dagna', t: 'Your helpers do not wear armour. I have nothing to sell them. I resent it a little.', pri: 3, if: { cls: 'conjurer' } },
+
+  // after an ending
+  { id: 'd_end', who: 'dagna', t: 'So it is done, one way or another. Sit. I will see to your gear. No charge today.', pri: 7, if: { ended: 1 }, once: 1 },
+  { id: 'd_end_kindle', who: 'dagna', t: 'You gave it back. All of it. My family could have done that any year. They never did.', more: 'I lit the forge this morning and it owed nobody. I had to sit down.', pri: 8, if: { ended: 'kindle' }, once: 1 },
+
+  // idle
+  { id: 'd_idle1', who: 'dagna', t: 'Steel remembers every bad blow. So do I.', pri: 2 },
+  { id: 'd_idle2', who: 'dagna', t: 'Keep it dry, keep it oiled, keep it between you and them. That is all I know.', pri: 2 },
+  { id: 'd_idle3', who: 'dagna', t: 'Charcoal costs more each winter. The trees are not growing as they did. Nothing is.', pri: 1 },
+  { id: 'd_idle4', who: 'dagna', t: 'Those gloves of Lucky\'s are fine old work, cut for a bigger hand. He will not let me see the stitching.', pri: 1 },
+  { id: 'd_idle5', who: 'dagna', t: 'My mother said a smith should talk less than her hammer. I talk about as much.', pri: 1 },
+  { id: 'd_idle6', who: 'dagna', t: 'Merrow gives credit. I do not. That is why his cart is old and my anvil is not.', pri: 2 },
+  { id: 'd_idle7', who: 'dagna', t: 'I can tell what killed a man by his armour. I would sooner not have the practice.', pri: 2 },
+  { id: 'd_idle8', who: 'dagna', t: 'This fire is not for cooking on. Lucky knows that. He does it anyway.', pri: 1 },
+  { id: 'd_idle9', who: 'dagna', t: 'Bad steel fails once. Good steel warns you first. Learn the sound.', pri: 2 },
+  { id: 'd_idle10', who: 'dagna', t: 'Do not lean on the anvil. It is not a table, and you are not as clean as you think.', pri: 1 },
+
+  /* ---------------- Lucky, the gambler ---------------- */
+  { id: 'l_first', who: 'lucky', t: 'Lucky. I take bets on who comes back. I have never yet bet on anyone. Nothing personal.', more: 'The gloves? Won them. Do not ask from whom. I would only lie, and well.', pri: 6, if: { visitsMin: 4 }, once: 1 },
+
+  // deaths, by depth
+  { id: 'l_d1', who: 'lucky', t: 'The top two floors. I had you down for the third. You have cost me a small sum.', pri: 5, if: { died: 1, diedF: [1, 2] } },
+  { id: 'l_d2', who: 'lucky', t: 'The Crypt takes four in every nine. I have kept the tally a long time. You are ordinary.', pri: 5, if: { died: 1, diedF: [3, 5] } },
+  { id: 'l_d3', who: 'lucky', t: 'The caverns. Warm underfoot, and you think that is a good sign. Everyone thinks that.', pri: 5, if: { died: 1, diedF: [6, 10] } },
+  { id: 'l_d4', who: 'lucky', t: 'The cold floors. They take you slowly, then all at once. Sit near the fire.', pri: 5, if: { died: 1, diedF: [11, 12] } },
+  { id: 'l_d13', who: 'lucky', t: 'That floor. No odds on that floor. Sit down and get warm.', more: 'I said no odds.', pri: 7, if: { died: 1, diedF: [13, 13] } },
+  { id: 'l_d5', who: 'lucky', t: 'I have no book on floors that deep. Nobody does. You are off the edge of my sums.', pri: 5, if: { died: 1, diedF: [14, 25] } },
+
+  // deaths, by cause
+  { id: 'l_s_rat', who: 'lucky', t: 'A rat. I had nine to one on anything but a rat. You have ruined a careful man.', pri: 6, if: { died: 1, slain: 'rat' } },
+  { id: 'l_s_bat', who: 'lucky', t: 'Bats. Nobody ever bets on bats. That is why I always cover them.', pri: 6, if: { died: 1, slain: 'bat' } },
+  { id: 'l_s_spider', who: 'lucky', t: 'Spiders. Soft walls mean eggs, and eggs mean you stood too long. Everyone stands too long.', pri: 6, if: { died: 1, slain: 'spider', diedF: [6, 10] } },
+  { id: 'l_s_goblin', who: 'lucky', t: 'Goblins. They come in nines when they come at all. Count them next time, for me.', pri: 6, if: { died: 1, slain: 'goblin' } },
+  { id: 'l_s_ogre', who: 'lucky', t: 'An ogre. I would have paid to watch. I would have bet on the ogre, mind.', pri: 6, if: { died: 1, slain: 'ogre' } },
+  { id: 'l_s_trap', who: 'lucky', t: 'A trap. The stair did it without lifting a claw. I admire a house that wins its own bets.', pri: 6, if: { died: 1, slain: 'trap' } },
+  { id: 'l_s_poison', who: 'lucky', t: 'Poison is slow. It gives a man time to think what he should have wagered instead.', pri: 6, if: { died: 1, slain: 'poison' } },
+  { id: 'l_s_skel', who: 'lucky', t: 'Bones got you. Nine of every nine end up as bones anyway. You are only early.', pri: 6, if: { died: 1, slain: 'skeleton' } },
+  { id: 'l_s_wraith', who: 'lucky', t: 'An ice wraith. You cannot bleed it and it cannot be bought. I dislike both qualities.', pri: 6, if: { died: 1, slain: 'wraith' } },
+  { id: 'l_dboss', who: 'lucky', t: 'You woke one of the big ones. I give long odds on those, and never lose.', pri: 6, if: { died: 1, diedBoss: 1 } },
+
+  // floor 13, and the slip
+  { id: 'l_13', who: 'lucky', t: 'You reached the thirteenth. I have nothing clever to say about it. Sit.', more: 'No. No bet. Not on that one.', pri: 8, if: { newDeep: 1, deepMin: 13, deepMax: 13 }, once: 1 },
+  { id: 'l_cap1', who: 'lucky', t: 'The Captain used to say. No. A captain I knew used to say the odds are a kind of prayer.', pri: 3, if: { deepMin: 6 }, once: 1 },
+  { id: 'l_cap2', who: 'lucky', t: 'You turned back. The Captain never. Never mind. You turned back, and that is worth a drink.', pri: 5, if: { alive: 1, deepMin: 9 }, once: 1, after: 'l_cap1' },
+
+  // bosses
+  { id: 'l_b5', who: 'lucky', t: 'The Bone King, dead. I gave nine to one against. Do not look so pleased, I had no takers.', pri: 8, if: { boss: 5 } },
+  { id: 'l_b10', who: 'lucky', t: 'The brood mother, dead. I had no price for that. I never thought I would need one.', more: 'Good. That is all. Good.', pri: 8, if: { boss: 10 } },
+  { id: 'l_b15', who: 'lucky', t: 'You are past any floor I keep odds on. I do not like having no odds. It feels like hoping.', pri: 8, if: { boss: 15 } },
+  { id: 'l_b20', who: 'lucky', t: 'Soot on you, and something large dead behind you. I am running out of ways to bet against you.', pri: 8, if: { boss: 20 } },
+
+  // other news
+  { id: 'l_leg', who: 'lucky', t: 'That is worth more than my whole table. Care to stake it? No. Clever. I hate clever.', pri: 5, if: { leg: 1 } },
+  { id: 'l_deep', who: 'lucky', t: 'A new floor. I had money against it. I have money against the next one too.', pri: 5, if: { newDeep: 1 } },
+  { id: 'l_omen', who: 'lucky', t: 'You did something down there the stair did not expect. I know that look. It is bad for business.', pri: 5, if: { omen: 1 } },
+  { id: 'l_alive', who: 'lucky', t: 'You walked up. Nobody pays out on that. A pity, because nobody expects it.', pri: 4, if: { alive: 1 } },
+  { id: 'l_deaths9', who: 'lucky', t: 'Nine deaths. A round number, where I come from. Have a drink on the house. There is no house.', pri: 6, if: { died: 1, deathsMin: 9, deathsMax: 9 } },
+  { id: 'l_deaths18', who: 'lucky', t: 'Twice nine times dead. I keep expecting to stop being surprised when you come back.', pri: 4, if: { died: 1, deathsMin: 18, deathsMax: 18 } },
+  { id: 'l_betwon', who: 'lucky', t: 'You beat me. I am told it is good for the soul. I have not noticed any improvement.', pri: 5, if: { betWon: 1 } },
+  { id: 'l_betlost', who: 'lucky', t: 'I won, then. I always feel worse than I expect to. Do not tell Dagna.', pri: 5, if: { betLost: 1 } },
+  { id: 'l_rog', who: 'lucky', t: 'Quick hands. I had quick hands once. Now I only have careful ones.', pri: 3, if: { cls: 'rogue' } },
+  { id: 'l_war', who: 'lucky', t: 'Big sword, big heart, big funeral. That is the usual order. Prove me wrong. I can afford it.', pri: 3, if: { cls: 'warrior' } },
+
+  // after an ending
+  { id: 'l_end', who: 'lucky', t: 'All the way down and back. I had good money against it. I have never been so glad to pay.', more: 'Do not tell anyone I said glad.', pri: 7, if: { ended: 1 }, once: 1 },
+  { id: 'l_end_keep', who: 'lucky', t: 'You kept the watch, I hear. So somebody stayed. Good. Somebody ought to have.', pri: 8, if: { ended: 'keep' }, once: 1 },
+
+  // idle
+  { id: 'l_idle1', who: 'lucky', t: 'Nine to one against. I always give nine.', pri: 2 },
+  { id: 'l_idle2', who: 'lucky', t: 'They are warm, that is why. Stop looking at my hands and look at your cards.', pri: 1 },
+  { id: 'l_idle3', who: 'lucky', t: 'Too big? They fit the day I got them. I have shrunk. It happens to the lucky.', pri: 1 },
+  { id: 'l_idle4', who: 'lucky', t: 'Nine cards, nine cups, nine tries. Everything worth counting comes in nines. Ask why and lose a coin.', pri: 1 },
+  { id: 'l_idle5', who: 'lucky', t: 'I bet against everyone. That way I am never disappointed, only poorer or richer.', pri: 2 },
+  { id: 'l_idle6', who: 'lucky', t: 'A lifetime of betting against the brave. They mostly die poor. It is a thin living.', pri: 2 },
+  { id: 'l_idle7', who: 'lucky', t: 'Merrow and I do not talk about the old days. We have an arrangement. It is called silence.', pri: 1 },
+  { id: 'l_idle8', who: 'lucky', t: 'Dagna will not play me. She says a smith who gambles ends up selling the anvil. Sensible. Dull.', pri: 1 },
+  { id: 'l_idle9', who: 'lucky', t: 'Some floors kill more than others. Nine. Eleven. Twelve. I keep a list. I do not read it often.', pri: 1 },
+  { id: 'l_idle10', who: 'lucky', t: 'Hope is a bad bet. It pays late, and it pays in the wrong coin.', pri: 2 },
+  { id: 'l_idle11', who: 'lucky', t: 'I do not go down. Somebody has to stay up here and be wrong about you.', pri: 2 },
+];
+
+// Lucky's bets. {f} = the floor, {n} = the stake.
+const BETS = {
+  offer: [
+    'Nine to one you never set foot on floor {f}. Costs you nothing.',
+    '{n} of mine says you never reach floor {f}. Your purse stays shut.',
+    'Floor {f}. You will not see it. I have money that says so.',
+    'A small wager. You, floor {f}, this descent. I say no.',
+    'I am betting against you reaching floor {f}. Prove an old man wrong.',
+  ],
+  take: [
+    'Done. Try not to die before it gets interesting.',
+    'Taken. I will keep the purse warm for you.',
+  ],
+  win: [
+    'Floor {f}. Well. Take it, and do not gloat.',
+    'You made floor {f}. I pay my debts. This one, anyway.',
+    'There it is, floor {f}. Yours. I am almost not sorry.',
+  ],
+  lose: [
+    'I did say. I take no pleasure in it. Some. A little.',
+    'Floor {f} never saw you. I told it not to wait up.',
+    'You owe me nothing. That is the kindness of betting against the dead.',
+  ],
+  back: [
+    'Walked back before floor {f}. No bet, no shame. Sense is not a wager.',
+    'You turned around. I do not pay for that, or mock it.',
+  ],
+  thirteen: [
+    'Not that one. I do not bet on that floor. Fourteen, or nothing.',
+    'I skip one floor in my book. Do not ask. Fourteen, then.',
+  ],
+  empty: ['Purse is empty today. You have cleaned me out. Come back tomorrow.'],
+  early: [
+    'Come back when you have seen floor three. I do not bet on infants.',
+    'No odds for you yet. See three floors, then we will talk.',
+  ],
+};
 
 /* ============ CORE: util, items, stats, save ============ */
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
@@ -1964,7 +2403,7 @@ function logLoad() { try { LOG = JSON.parse(localStorage.getItem(LOG_KEY) || 'nu
 function logStart() {
   if (!LOG) logLoad();
   LOG.s = LOG.s.filter(s => s.play + s.camp + s.bag > 20);   // a glance at the title screen is not a sitting
-  logS = { at: Date.now(), ver: VERSION, web: window.EMBER_WEB ? 1 : 0, o: '', lvl: 0, play: 0, bag: 0, menu: 0, camp: 0, runs: 0, rifts: 0, floors: 0, deep: 0, deaths: 0, dc: {}, hurt: {}, casts: {}, hits: 0, rolls: 0, flasks: 0, ch: {}, first: -1, firstK: '', kills: 0, leg: 0, eq: 0, scrap: 0, fl: [], end: 'title' };
+  logS = { at: Date.now(), ver: VERSION, web: window.EMBER_WEB ? 1 : 0, o: '', lvl: 0, play: 0, bag: 0, menu: 0, camp: 0, runs: 0, rifts: 0, floors: 0, deep: 0, deaths: 0, dc: {}, hurt: {}, casts: {}, hits: 0, rolls: 0, flasks: 0, ch: {}, first: -1, firstK: '', kills: 0, leg: 0, eq: 0, scrap: 0, fl: [], end: 'title', noteRead: 0, noteLater: 0, campTap: 0, betTaken: 0, betWon: 0 };
   LOG.s.push(logS); if (LOG.s.length > 40) LOG.s.splice(0, LOG.s.length - 40);
 }
 function logSave() { if (!LOG || !logDirty) return; logDirty = false; try { localStorage.setItem(LOG_KEY, JSON.stringify(LOG)); } catch (e) { /* optional */ } cloud.logDirty = true; }
@@ -2735,9 +3174,10 @@ function die() {
     sfx('die');
     try { const g = JSON.parse(localStorage.getItem('emberdeep.graves') || '[]'); g.unshift({ o: P.origin, l: P.level, p: P.pg.lvl, f: G.rift ? (G.rift.daily ? 'the daily trial' : 'rift ' + G.rift.L) : 'floor ' + G.floor }); localStorage.setItem('emberdeep.graves', JSON.stringify(g.slice(0, 5))); localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage optional */ }
     if (cloud.doc) cloud.doc.delete().catch(() => { });
+    hollowAtDeath((P.deaths | 0) + 1, 0);   // 3.9: the Hollow speaks before the hero is gone; nothing is saved
     P.dead = true; showDeath(0, true); return;
   }
-  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath();
+  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath(); hollowAtDeath(P.deaths, lost);
   sfx('die'); saveLocal(); showDeath(lost);
 }
 
@@ -3480,7 +3920,12 @@ function update(dt) {
 // e: echoes found by floor · o: omens (1 seen, 2 goal met) · s: sparks held · b: boss answers · c: chapter cards shown
 // nw: Chronicle entries not yet read · fin: the Last Lantern has been beaten · end: the ending chosen · dl: floors of recent deaths
 function storyDefaults() {
-  const d = P.story = Object.assign({ e: {}, o: {}, s: {}, b: {}, c: {}, nw: {}, fin: 0, won: 0, end: null, intro: 0, dl: [] }, P.story);
+  const d = P.story = Object.assign({ e: {}, o: {}, s: {}, b: {}, c: {}, nw: {}, fin: 0, won: 0, end: null, intro: 0, dl: [], ur: {}, hw: {}, lastHw: null, since: {}, bet: null, betDay: '', betN: 0 }, P.story);
+  // 3.9 Voices: unread notes, the Hollow's lines heard, camp visits (a save from before has none of these; P.v stays 5)
+  for (const k of ['ur', 'hw', 'since']) if (!d[k] || typeof d[k] !== 'object') d[k] = {};
+  d.cv = Object.assign({ n: 0, seen: {}, last: null, cur: null, ctx: null, away: 0, res: null }, d.cv && typeof d.cv === 'object' ? d.cv : {});
+  if (!d.cv.seen || typeof d.cv.seen !== 'object') d.cv.seen = {};
+  if (d.bet && (typeof d.bet !== 'object' || !d.bet.t)) d.bet = null;
   // a hero who is already past a zone boss must have slain it: the spark and the answer are theirs
   for (const f of [5, 10, 15, 20]) if (P.maxFloor > f && !d.b[f]) { d.b[f] = 1; d.s['b' + f] = 1; d.nw['b' + f] = 1; }
 }
@@ -3561,43 +4006,51 @@ function onPlate(x, y) { for (const p of G.props) if (p.k === 'plate' && dist(x,
 /* ---- arriving on a floor ---- */
 function storyFloor(f) {
   const m = G.map, s = P.story, others = m.rooms.filter(r => r !== m.start && !r.boss);
+  G.urF = f; G.floorSecs = 0; if (f > P.maxFloor) sinceGet().newDeep = 1; betFloor(f);
   if (ECHOES[f] && !s.e[f] && others.length) { const pool = others.filter(r => r !== m.end), q = storySpot(pick(pool.length ? pool : others), 1.4); G.props.push({ k: 'echo', x: q.x, y: q.y, f }); }
   const ch = Math.min(4, Math.floor((f - 1) / 5));
-  if (f <= LAST_FLOOR && (f - 1) % 5 === 0 && !s.c[ch]) { s.c[ch] = 1; const C = CHAPTERS[ch]; showLore('Chapter ' + C.n + ' · ' + C.name, C.q, C.to === LAST_FLOOR ? 'The answer waits at the bottom of the stair.' : 'The answer lies with whatever guards floor ' + C.to + '.', 10000); }
+  if (f <= LAST_FLOOR && (f - 1) % 5 === 0 && !s.c[ch]) { s.c[ch] = 1; const C = CHAPTERS[ch]; toast('Chapter ' + C.n + ' · ' + C.q, '#f3c98a', 8000); }   // 3.9: the chapter's question as a long line, never a card
   // below the Flame the old omens come round again, one every third floor; only the first ten hold sparks
-  const again = !OMENS[f] && f > LAST_FLOOR && f % 3 === 0 && f % 5 !== 0, D = again ? OMENS[OMEN_FLOORS[(Math.floor(f / 3) - Math.floor(f / 15)) % OMEN_FLOORS.length]] : OMENS[f];
+  const again = !OMENS[f] && f > LAST_FLOOR && f % 3 === 0 && f % 5 !== 0, of = again ? OMEN_FLOORS[(Math.floor(f / 3) - Math.floor(f / 15)) % OMEN_FLOORS.length] : f, D = OMENS[of];
   if (D) {
-    const o = G.omen = { id: D.id, f, def: D, n: 0, need: 1, again }, first = !again && !s.o[f];
-    if (first) { s.o[f] = 1; s.nw['o' + f] = 1; }
+    const o = G.omen = { id: D.id, f, def: D, n: 0, need: 1, again, key: 'o' + of }, first = !again && !s.o[f];
+    if (first) { s.o[f] = 1; s.nw['o' + f] = 1; urMark('o' + f); }
     OM[D.id].setup(o, m, others);
-    const rule = () => showLore((again ? 'An omen returns' : 'Omen') + ' · floor ' + f + ' · the rule', D.name, D.rule + (o.note ? ' ' + o.note : ''), 14000);
-    if (first) showLore('Omen · floor ' + f, D.name, D.lore, 9000, rule); else rule();
+    // 3.9: the rule in one line, tappable for the whole card; the first time a hero meets this omen the card opens by itself, paused
+    later(first ? 0.4 : 2.6, () => { if (G.mode === 'dungeon' && G.omen === o) hookToast((typeof OMEN_SHORT !== 'undefined' && OMEN_SHORT[of]) || D.rule, null, 'o' + of, '#ffd9a0'); });   // after the floor's banner, not under it
+    if (first) readAuto(['o' + f]);
   }
   if (f === LAST_FLOOR) finaleSetup(m);
 }
-function storyLeave() { G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
+function storyLeave() { urLeave(); G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
 
 /* ---- every frame ---- */
 function storyUpdate(dt) {
   const pl = G.pl; if (!pl || pl.dead) return;
+  G.floorSecs = (G.floorSecs || 0) + dt;
   for (const p of G.props) if (p.k === 'echo' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) echoFind(p);
-  const o = G.omen; if (o) OM[o.id].update(o, dt);
+  // the first echo ever opens itself, once, to teach the reader: but only when nothing is coming at the hero
+  if (G.read1 && !UI.modal && !G.ens.some(e => !e.dead && e.aggro && !e.sleep && !e.ice && dist(e.x, e.y, pl.x, pl.y) < 9)) { const k = G.read1; G.read1 = null; try { localStorage.setItem('emberdeep.read1', '1'); } catch (e) { /* optional */ } readAuto([k]); }
+  const o = G.omen; if (o) { OM[o.id].update(o, dt); hollowFell(); }
   if (G.fin) finaleUpdate(dt);
 }
 function echoFind(p) {
   const f = p.f, E = ECHOES[f], s = P.story; p.used = true; if (!E) return;
-  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; }
+  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; urMark('e' + f); sinceGet().echoes.push(f); }
   ring(p.x, p.y, 1.6, '#9fd8ff', 0.6); parts(p.x, p.y, 14, '#eaf6ff', 4); sfx('lore');
-  showLore('Echo · floor ' + f, E[0], E[1], 15000, null, ECHO_FACE[f]);
+  // 3.9 the Quiet Read: no card, a line in the corner; tap it to read
+  hookToast((typeof ECHO_HOOKS !== 'undefined' && ECHO_HOOKS[f]) || E[0], ECHO_FACE[f], 'e' + f);
+  let r1 = false; try { r1 = localStorage.getItem('emberdeep.read1') === '1'; } catch (e) { r1 = true; }
+  if (!r1) G.read1 = 'e' + f;
   if (Object.keys(s.e).length >= ECHO_COUNT) sparkGain('tale', p.x, p.y);
   hudDirty(); saveLocal();
 }
 // an omen's goal is met: the spark (once), a line of lore, and a chest for the trouble
 function omenDone(o, x, y) {
-  o.done = true; if (!o.again) P.story.o[o.f] = 2;
+  o.done = true; if (!o.again) { P.story.o[o.f] = 2; sinceGet().omen = 1; }
   const got = !o.again && sparkGain('o' + o.f, x, y);
   banner(o.def.name, got ? 'The spark here is yours' : 'Done again, and still worth doing');
-  if (got) later(1.2, () => { if (G.mode === 'dungeon' && G.omen === o) showLore('Omen · floor ' + o.f, o.def.name, o.def.done, 11000); });
+  if (got) later(1.2, () => { if (G.mode === 'dungeon' && G.omen === o) hookToast(o.def.done, null, 'o' + o.f, '#ffd27a'); });
   const q = freeSpotNear(x, y, 1, 1.9); G.props.push({ k: 'chest', x: q[0], y: q[1], vault: 1 });
   saveLocal();
 }
@@ -3688,7 +4141,7 @@ const OM = {
         if (!holdNear(p, dt, 1.05, 1)) continue;
         p.used = true; o.n++; const g = G.allies.find(a => a.who === p.who && !a.dead);
         if (g) { g.dead = true; parts(g.x, g.y, 16, '#9fe0d0', 4); ring(g.x, g.y, 1.2, '#9fe0d0', 0.6); }
-        sfx('lore'); showLore('The Lantern Company', COMPANY[p.who][0], COMPANY[p.who][1], 9000, null, p.who);
+        sfx('lore'); urMark('c' + p.who); hookToast(COMPANY[p.who][0], p.who, 'c' + p.who, '#9fe0d0');
         if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
       }
     },
@@ -3846,15 +4299,16 @@ function storyKill(e) {
 function storyBoss(e, f) {
   const s = P.story;
   if (e.fin) {
-    const F = G.fin; s.fin = 1; if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
+    const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
     for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
     later(1.8, () => { if (G.mode === 'dungeon' && G.fin) showLore('Floor 25', 'She kneels', 'Take what she dropped. Then stand in the light of the First Flame.', 13000, null, 'ysolde'); });
     return;
   }
   const ch = f / 5 - 1, C = CHAPTERS[ch]; if (f > 20 || f % 5 !== 0 || !C) return;
-  const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; }
+  const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; urMark('b' + f); }
+  sinceGet().bosses.push(f);
   sparkGain('b' + f, e.x, e.y);
-  if (first) later(2.4, () => { if (G.mode === 'dungeon') showLore('Chapter ' + C.n + ' · answered', C.q, C.a, 20000, null, BOSS_FACE[ch]); });
+  if (first) later(2.4, () => { if (G.mode === 'dungeon') hookToast((typeof ANSWER_HOOKS !== 'undefined' && ANSWER_HOOKS[f]) || 'Chapter ' + C.n + ' is answered.', BOSS_FACE[ch], 'b' + f, '#f3c98a'); });
 }
 
 /* ---- floor 25: the Last Lantern and the First Flame ---- */
@@ -3933,12 +4387,13 @@ function storyLabels(sx, sy, lit) {
 // cold iron plates lie under everything else on the floor
 function storyDrawFloor(sx, sy, seenAt) { if (!omenIs('bellows')) return; for (const p of G.props) if (p.k === 'plate' && seenAt(p.x, p.y)) storyDrawProp(p, null, sx, sy); }
 function drawStoryChip(top, bb) {
-  const c = G.rift ? null : storyChip(); if (!c) return;
+  const c = G.rift ? null : storyChip(); UI.chipBox = null; if (!c) return;
   const maxW = VW - 124 * DPR, cx = (10 * DPR + VW - 104 * DPR) / 2; let size = 16, w;
   ctx.textAlign = 'center';
   do { size--; ctx.font = `${Math.round(size * DPR)}px ${FB}`; w = ctx.measureText(c[0]).width + 16 * DPR; } while (w > maxW && size > 10);
   w = Math.min(w, maxW); const y = Math.max(top + (bb ? 112 : 102) * DPR, ((UI.loreB || 0) + (bb ? 46 : 6)) * DPR);
   ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(cx - w / 2, y, w, 22 * DPR);
+  if (G.omen && G.omen.key) UI.chipBox = [(cx - w / 2) / DPR, y / DPR, w / DPR, 22];   // 3.9: the omen chip opens the rule when tapped
   ctx.fillStyle = c[2]; ctx.fillRect(cx - w / 2, y + 20 * DPR, w * clamp(c[1], 0, 1), 2 * DPR); ctx.fillText(c[0], cx, y + 15 * DPR);
 }
 function holdArc(p, X, Y, col) {
@@ -4046,19 +4501,20 @@ function descentHTML() {
   return `<div class="slab descent"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">The Descent</b><span class="hint">floor ${f} of ${LAST_FLOOR}</span></div>
     <div class="dbar"><i style="width:${Math.round(f / LAST_FLOOR * 100)}%"></i></div>
     <p class="hint">${line}</p>
-    <div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button>${hallReady() ? `<button type="button" class="btn" data-act="modal" data-k="feats">Trophy hall${trophyCount() > (P.th | 0) ? '<span class="ndot"></span>' : ''}<small>${trophyCount()} of ${TROPHIES.length} trophies</small></button>` : `<button type="button" class="btn" data-act="modal" data-k="feats">Feats<small>${FEATS.filter(f => P.feats[f[0]]).length} of ${FEATS.length}</small></button>`}</div></div>`;
+    ${urList().length ? `<button type="button" class="btn readall" data-act="readall">Read · ${urList().length} unread<small>oldest first</small></button>` : ''}<div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button>${hallReady() ? `<button type="button" class="btn" data-act="modal" data-k="feats">Trophy hall${trophyCount() > (P.th | 0) ? '<span class="ndot"></span>' : ''}<small>${trophyCount()} of ${TROPHIES.length} trophies</small></button>` : `<button type="button" class="btn" data-act="modal" data-k="feats">Feats<small>${FEATS.filter(f => P.feats[f[0]]).length} of ${FEATS.length}</small></button>`}</div></div>`;
 }
 function floorNote(f) {
   const s = P.story, D = OMENS[f]; let t = '';
   if (f === LAST_FLOOR) t += ' · the First Flame';
   if (D) t += s.o[f] === 2 ? ' · ' + D.name + ', spark claimed' : s.o[f] ? ' · ' + D.name + ', spark unclaimed' : ' · an omen';
-  if (ECHOES[f] && !s.e[f]) t += ' · echo unread';
+  if (ECHOES[f] && !s.e[f]) t += ' · echo not found';
   return t;
 }
 function chronHTML() {
   const s = P.story, reach = Math.min(P.maxFloor, LAST_FLOOR), cur = chapterIdx(reach), open = UI.chOpen === undefined ? cur : UI.chOpen;
   const nOm = Object.keys(s.o).length, nE = Object.keys(s.e).length;
-  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you, signed with the writer's name. Each zone asks one question; its boss holds the answer.</p><h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
+  const nu = urList().length, hw = s.lastHw ? hwLastText() : '';
+  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you. A line comes up when you find one: tap it to read the note then, or read it here later. Each zone asks one question; its boss holds the answer.</p>${nu ? `<div class="unread"><span>${nu} unread</span><button type="button" class="btn" data-act="readall">Read</button></div>` : ''}${hw ? `<p class="darksaid"><small>The dark said</small><i>${esc(hw)}</i></p>` : ''}<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
     <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
     <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
     <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
@@ -4079,7 +4535,7 @@ function chronHTML() {
     h += `</div>`;
   });
   delete s.nw.sparks; delete s.nw.end;
-  return h + `<p class="hint">A pale arrow points to an unread echo when you are near one. An omen's rule is shown when you arrive on its floor.</p>`;
+  return h + `<p class="hint">A pale arrow points to an echo you have not found when you are near one. An omen's rule comes up as a line when you arrive; tap it for the whole card.</p>`;
 }
 // 3.8: the finale's painting as a band at the head of the card, when it is in (asked for, and the card redrawn, when it is not)
 function finPic(name, cls) {
@@ -4175,6 +4631,317 @@ function boonListHTML() {
 function boonModalHTML() {
   const U = UI.boon; if (!U) return '';
   return `<h4>Choose an ember</h4><p class="hint">One of these goes down with you. It lasts until this descent ends.</p>` + U.opts.map((o, i) => { const I = boonInfo(o), p = boonPic(o, 56); return `<button type="button" class="boon${p ? ' haspic' : ''}" data-act="boon" data-i="${i}" style="border-color:${I.col}">${p}<small style="color:${I.col}">${I.kind}</small><b>${I.name}</b><span>${I.desc}</span></button>`; }).join('') + (boonCount() ? `<p class="sub" style="margin-top:10px">Carrying ${Math.round(boonCount())} already. See them on the Hero tab.</p>` : '') + `<button type="button" class="btn" data-act="mclose" style="margin-top:8px">Take none</button>`;
+}
+
+/* ============ 3.9 VOICES: the Quiet Read, the Hollow at death, the people at the fire, Lucky's bets ============ */
+// The words live in 01c-voices.js (the writer's file); this is the logic. Every table there may be short, missing a key, or empty: each use falls back.
+// Saved state (storyDefaults): ur unread notes (key -> order), hw Hollow lines heard (id -> death number), lastHw, cv camp visits
+// { n, seen: id -> visit, last, cur: { who, id, x: extra lines }, ctx, away, res }, since (what happened since the last camp visit), bet { t, taken, state, live }, betDay, betN.
+
+const VOICE_HOOK_MS = 9000;
+function vLines(k) { const B = typeof BETS !== 'undefined' ? BETS : null; return B && Array.isArray(B[k]) ? B[k].filter(t => typeof t === 'string' && t) : []; }
+function vText(t, o) { return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (o && o[k] !== undefined ? o[k] : m)); }
+function vOne(a, seed) { return a.length ? a[Math.abs(seed | 0) % a.length] : ''; }
+function vHas(L, k) { return !!(L && L.if && typeof L.if === 'object' && k in L.if); }
+function vKeys(L) { return L && L.if && typeof L.if === 'object' ? Object.keys(L.if).length : 0; }
+
+/* ---- A. the Quiet Read: notes wait to be read; nothing opens over a fight ---- */
+// keys: e5 (echo of floor 5), b5 (the answer held by the boss of floor 5), o9 (omen of floor 9), ctam / cwren / codo (the Company laid to rest on floor 7)
+function urFloor(k) { return k[0] === 'c' ? 7 : +k.slice(1) || 0; }
+function urMark(k) { const s = P.story; if (!s.ur) s.ur = {}; if (!s.ur[k]) s.ur[k] = Date.now() * 100 + (Object.keys(s.ur).length % 100); }
+function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => readDoc(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
+function readDoc(k) {
+  if (!k || !P || !P.story) return null;
+  const t = k[0], id = k.slice(1), f = +id, s = P.story;
+  if (t === 'e' && ECHOES[f]) return { kick: 'A note found on floor ' + f, face: ECHO_FACE[f], title: ECHOES[f][0], text: ECHOES[f][1] };
+  if (t === 'b') { const ch = f / 5 - 1, C = CHAPTERS[ch]; if (C && f % 5 === 0 && f <= 20) return { kick: 'Chapter ' + C.n + ' · answered', face: BOSS_FACE[ch], title: C.q, text: C.a }; }
+  if (t === 'o' && OMENS[f]) {
+    const D = OMENS[f], o = G.mode === 'dungeon' && G.omen && G.omen.def === D ? G.omen : null;
+    return { kick: (o && o.again ? 'An omen returns' : 'Omen') + ' · floor ' + (o ? o.f : f), title: D.name, text: D.lore, rule: D.rule + (o && o.note ? ' ' + o.note : ''),
+      goal: s.o[f] === 2 && !(o && o.again) ? 'Spark kindled. ' + D.done : (o && o.again ? '' : 'A spark sleeps here. ') + D.goal };
+  }
+  if (t === 'c' && COMPANY[id]) return { kick: 'The Lantern Company', face: id, title: COMPANY[id][0], text: COMPANY[id][1] };
+  return null;
+}
+// src: 'hook' (a tapped toast), 'stairs', 'camp', 'auto' (opened by the game itself)
+function openRead(keys, src) {
+  keys = (keys || []).filter((k, i, a) => readDoc(k) && a.indexOf(k) === i); if (!keys.length || !P) return false;
+  if (UI.modal && UI.modal.kind !== 'read') return false;   // never over another card
+  UI.read = { list: keys, i: 0, src: src || 'tap', t0: performance.now() };
+  if (G.mode === 'dungeon') { input.mx = input.my = 0; input.attack = false; joy.on = false; }
+  openModal('read'); return true;
+}
+// the game opening a note by itself: an omen's rule on the first visit, the first echo ever (the test bot replaces this with a reader who closes it at once)
+function readAuto(keys) { return openRead(keys, 'auto'); }
+function readHTML() {
+  const R = UI.read, s = P.story; if (!R) return '<button type="button" class="btn" data-act="mclose">Close</button>';
+  const k = R.list[R.i], d = readDoc(k); if (!d) return '<button type="button" class="btn" data-act="mclose">Close</button>';
+  if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); }
+  delete s.nw[k];
+  const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface');
+  return `<div class="readhead${fp ? ' hasface' : ''}">${fp}<small class="kick">${esc(d.kick)}</small><h4>${esc(d.title)}</h4></div><p class="notip readtxt">${esc(d.text)}</p>`
+    + (d.rule ? `<p class="notip readrule"><b>The rule.</b> ${esc(d.rule)}</p>` : '') + (d.goal ? `<p class="notip readgoal">${esc(d.goal)}</p>` : '')
+    + `<div class="mrow"><button type="button" class="btn" data-act="mclose">Close</button>${rest ? `<button type="button" class="btn go" data-act="readnext">Next (${rest})</button>` : ''}</div>`;
+}
+function readClosed() {
+  const R = UI.read; UI.read = null; if (!R) return;
+  if (R.src === 'hook' && performance.now() - R.t0 < 1500) logEv('noteLater');
+}
+// a short line in the corner that opens the note when tapped
+function hookToast(txt, face, key, col) {
+  toast(txt, col || '#cfe6ff', VOICE_HOOK_MS, face ? facePic(face, 36) : '', () => {
+    const here = G.mode === 'dungeon' && !G.tut ? urList(G.floor).filter(x => x !== key) : [];
+    openRead([key].concat(here), 'hook');
+  });
+}
+const urLogged = {};
+// leaving a floor with notes never opened: counted once per note for the play log
+function urLeave() {
+  const f = G.urF; G.urF = 0; if (!f || !P || !P.story) return;
+  for (const k of urList(f)) if (!urLogged[k]) { urLogged[k] = 1; logEv('noteLater'); }
+}
+function readFirstFloor() { return G.mode === 'dungeon' && !G.tut && !G.rift && P && P.story ? urList(G.floor).length : 0; }
+
+/* ---- B. the Hollow at death: one whispered line, picked at the moment of death ---- */
+function hwOk(L, c) {
+  const w = L.if; if (!w || typeof w !== 'object') return true;
+  for (const k in w) {
+    const v = w[k];
+    switch (k) {
+      case 'first': if ((c.D === 1) !== !!v) return false; break;
+      case 'dMin': if (!(c.D >= v)) return false; break;
+      case 'dMax': if (!(c.D <= v)) return false; break;
+      case 'fMin': if (!(c.f >= v)) return false; break;
+      case 'fMax': if (!(c.f <= v)) return false; break;
+      case 'again': if (!(c.again >= v)) return false; break;
+      case 'cls': if (c.cls !== v) return false; break;
+      case 'boss': case 'omen': case 'deeper': case 'rift': case 'hc': case 'ended': case 'quick': case 'gold': if (!!c[k] !== !!v) return false; break;
+      default: return false;   // a condition this build does not know never holds
+    }
+  }
+  return true;
+}
+function hwLines() { return typeof HOLLOW !== 'undefined' && Array.isArray(HOLLOW) ? HOLLOW.filter(L => L && L.id && typeof L.t === 'string' && L.t) : []; }
+function hollowPick(c) {
+  const s = P.story; if (!s.hw) s.hw = {}; const hw = s.hw, last = s.lastHw;
+  const el = hwLines().filter(L => hwOk(L, c) && (!c.rift || !vKeys(L) || vHas(L, 'rift')));
+  if (!el.length) return null;
+  const notLast = a => (a.length > 1 ? a.filter(L => L.id !== last) : a), unheard = a => a.filter(L => !(L.id in hw)), any = a => (a.length ? pick(notLast(a)) : null);
+  const ms = el.filter(L => vHas(L, 'dMin') && L.if.dMin === L.if.dMax);   // an exact-count milestone always speaks
+  let L = any(unheard(ms)) || any(ms) || any(unheard(el.filter(L => vHas(L, 'first')))) || (c.hc ? any(unheard(el.filter(L => vHas(L, 'hc')))) || any(el.filter(L => vHas(L, 'hc'))) : null);
+  if (!L) { const u = unheard(el.filter(L => vKeys(L) > 0)); if (u.length) { const mx = Math.max(...u.map(vKeys)); L = pick(u.filter(x => vKeys(x) === mx)); } }
+  if (!L) L = any(unheard(el.filter(L => !vKeys(L))));
+  if (!L) L = notLast(el).slice().sort((a, b) => (hw[a.id] || 0) - (hw[b.id] || 0) || Math.random() - 0.5)[0];
+  hw[L.id] = c.D; s.lastHw = L.id;
+  return { id: L.id, t: vText(L.t, { n: c.D, f: c.f, cls: (ORIGINS[c.cls] ? ORIGINS[c.cls].name : c.cls || 'hero').toLowerCase() }) };
+}
+// called from die() before anything is saved or deleted; D counts this death
+function hollowAtDeath(D, lost) {
+  const s = P && P.story; G.hwT = ''; if (!s) return;
+  const f = G.floor, again = G.rift ? 0 : (s.dl || []).filter(x => x === f).length + (P.hc ? 1 : 0);   // a normal death is already in s.dl; a hardcore one is not
+  const c = { D, f, cls: P.origin, boss: !!(G.boss && !G.boss.dead && G.boss.aggro), omen: !!G.omen, again, deeper: !G.rift && f >= P.maxFloor, rift: !!G.rift, hc: !!P.hc, ended: !!s.end, quick: (G.floorSecs || 0) < 60, gold: (lost | 0) >= 50 };
+  let r = null; try { r = hollowPick(c); } catch (e) { r = null; }
+  G.hwT = r ? r.t : '';
+  if (!P.hc) {   // what camp hears of it
+    const n = sinceGet(); n.died = 1; n.slain = String(G.slain || '').toLowerCase(); n.diedF = G.rift ? 0 : f; n.diedBoss = c.boss ? 1 : 0;
+    const b = s.bet; if (b && b.live && b.state === 'open') { b.state = 'lost'; n.betLost = 1; }
+  }
+}
+function hollowShow() {
+  const el = $('deathHollow'); if (!el) return;
+  const t = G.hwT || ''; G.hwT = ''; el.textContent = t; el.hidden = !t; el.classList.remove('on'); void el.offsetWidth; if (t) el.classList.add('on');
+}
+function hwLastText() {
+  const s = P.story, hw = s.hw || {}; let id = s.lastHw, best = -1;
+  for (const k in hw) if (hw[k] > best || (hw[k] === best && k === s.lastHw)) { best = hw[k]; id = k; }
+  const L = hwLines().find(x => x.id === id); if (!L) return '';
+  return vText(L.t, { n: P.deaths, f: (s.dl && s.dl[0]) || G.floor, cls: (ORIGINS[P.origin] ? ORIGINS[P.origin].name : 'hero').toLowerCase() });
+}
+// floor 24: the first Hollow to see you says what the dark last said to you
+function hollowFell() {
+  const o = G.omen; if (!o || o.id !== 'fell' || o.said) return;
+  if (!G.ens.some(e => e.hollow && !e.dead && e.aggro)) return;
+  o.said = 1; const t = hwLastText(); if (t) toast(t, '#cfc6e8', 7000);
+}
+
+/* ---- C. the people at the fire ---- */
+function sinceGet() {
+  const s = P.story; if (!s.since || typeof s.since !== 'object') s.since = {};
+  const n = s.since; if (!Array.isArray(n.bosses)) n.bosses = []; if (!Array.isArray(n.echoes)) n.echoes = [];
+  return n;
+}
+function campLines() { return typeof CAMP_LINES !== 'undefined' && Array.isArray(CAMP_LINES) && typeof CAMP_PEOPLE !== 'undefined' ? CAMP_LINES.filter(L => L && L.id && typeof L.t === 'string' && L.t && CAMP_PEOPLE[L.who]) : []; }
+function campLine(id) { return campLines().find(L => L.id === id) || null; }
+function campPerson(who) { return (typeof CAMP_PEOPLE !== 'undefined' && CAMP_PEOPLE[who]) || null; }
+function campName(who, alt) { const p = campPerson(who); return p && p.name ? p.name : alt || ''; }
+function campSpoke(who) { const seen = P.story.cv.seen; return campLines().some(L => L.who === who && L.id in seen); }
+function campOk(L, c) {
+  const w = L.if; if (!w || typeof w !== 'object') return true;
+  const s = P.story;
+  for (const k in w) {
+    const v = w[k];
+    switch (k) {
+      case 'first': if (!campSpoke(L.who) !== !!v) return false; break;   // the first time this person speaks to the hero (Merrow's is the first visit ever)
+      case 'died': case 'alive': case 'diedBoss': case 'newDeep': case 'leg': case 'omen': case 'betWon': case 'betLost': if (!!c[k] !== !!v) return false; break;
+      case 'diedF': if (!c.died || !c.diedF || !Array.isArray(v) || c.diedF < v[0] || c.diedF > (v[1] === undefined ? v[0] : v[1])) return false; break;
+      case 'slain': if (!c.died || !String(c.slain || '').includes(String(v).toLowerCase())) return false; break;
+      case 'boss': if (!(c.bosses || []).includes(+v)) return false; break;
+      case 'echo': if (!(c.echoes || []).includes(+v)) return false; break;
+      case 'deepMin': if (!(P.maxFloor >= v)) return false; break;
+      case 'deepMax': if (!(P.maxFloor <= v)) return false; break;
+      case 'deathsMin': if (!((P.deaths | 0) >= v)) return false; break;
+      case 'deathsMax': if (!((P.deaths | 0) <= v)) return false; break;
+      case 'ended': if (v === 1 || v === true ? !s.end : s.end !== v) return false; break;
+      case 'cls': if (P.origin !== v) return false; break;
+      case 'visitsMin': if (!((s.cv.n | 0) >= v)) return false; break;
+      case 'forge': if (!!v !== opened('forge')) return false; break;
+      case 'noforge': if (!!v === opened('forge')) return false; break;
+      default: return false;
+    }
+  }
+  return true;
+}
+const CAMP_EVENT_KEYS = ['died', 'slain', 'diedF', 'diedBoss', 'boss', 'newDeep', 'leg', 'echo', 'omen', 'betWon', 'betLost'];
+// one line for this visit (or, with who, the next line from that person): the highest-priority eligible line not yet heard; then a reaction heard long
+// ago to something that just happened; then idle talk, least recently heard. Never a line heard in the last 10 visits while another will do.
+function campPick(ctx, who, excl) {
+  const cv = P.story.cv, seen = cv.seen, n = cv.n | 0;
+  const all = campLines().filter(L => (!who || L.who === who) && !(excl && excl.includes(L.id)));
+  if (!all.length) return null;
+  const recent = L => L.id in seen && n - seen[L.id] < 10, gone = L => L.once && L.id in seen, locked = L => L.after && !(L.after in seen);
+  const el = all.filter(L => !gone(L) && !locked(L) && !recent(L) && campOk(L, ctx || {}));
+  const lru = a => a.slice().sort((x, y) => (seen[x.id] || 0) - (seen[y.id] || 0) || Math.random() - 0.5)[0];
+  if (!who && n === 1) { const m = el.filter(L => L.who === 'merrow' && vHas(L, 'first')); if (m.length) return pick(m); }
+  const un = el.filter(L => !(L.id in seen));
+  if (un.length) { const mx = Math.max(...un.map(L => L.pri | 0)); return pick(un.filter(L => (L.pri | 0) === mx)); }
+  const ev = el.filter(L => (L.pri | 0) >= 3 && CAMP_EVENT_KEYS.some(k => vHas(L, k)));
+  if (ev.length) { const mx = Math.max(...ev.map(L => L.pri | 0)); return lru(ev.filter(L => (L.pri | 0) === mx)); }
+  const idle = all.filter(L => !vKeys(L) && (L.pri | 0) <= 2 && !gone(L) && !locked(L));
+  if (who) return lru(idle.filter(L => !recent(L))) || null;   // a second line from the same person: never one heard in the last 10 visits
+  return lru(idle.filter(L => !recent(L))) || lru(idle) || lru(all.filter(L => !gone(L) && !locked(L) && campOk(L, ctx || {}) && !recent(L))) || (who ? null : lru(all.filter(L => !gone(L))) || lru(all));
+}
+// arriving at camp: from a descent, or from the title after one. A reload at camp keeps the line it had.
+function campArrive(came) {
+  const s = P.story, cv = s.cv, n = sinceGet();
+  const b = s.bet;
+  if (b && b.live) { if (b.state === 'open') b.state = 'back'; cv.res = b.state === 'won' ? null : { k: b.state, t: b.t }; s.bet = null; }   // the bet is settled the moment the hero is back
+  else if (came || cv.away) cv.res = null;
+  const away = !!(came || cv.away); if (!(away || !cv.cur)) return;
+  cv.n = (cv.n | 0) + 1; cv.away = 0;
+  const ctx = { died: !!n.died, alive: !n.died && away && cv.n > 1, slain: n.slain || '', diedF: n.diedF || 0, diedBoss: !!n.diedBoss, bosses: n.bosses.slice(0, 9), newDeep: !!n.newDeep, leg: !!n.leg, echoes: n.echoes.slice(0, 30), omen: !!n.omen, betWon: !!n.betWon, betLost: !!n.betLost };
+  let L = null; try { L = campPick(ctx); } catch (e) { L = null; }
+  cv.cur = L ? { who: L.who, id: L.id, x: [] } : null; cv.ctx = ctx;
+  if (L) { cv.seen[L.id] = cv.n; cv.last = L.id; }
+  s.since = {};
+}
+function campCanMore() {
+  const cv = P.story.cv, c = cv.cur; if (!c || (c.x || []).length >= 2) return false;
+  const tail = c.x.length ? c.x[c.x.length - 1] : c.id, T = tail[0] === '+' ? null : campLine(tail);
+  if (T && T.more && !c.x.includes('+' + tail)) return true;
+  try { return !!campPick(cv.ctx || {}, c.who, [c.id].concat(c.x.filter(x => x[0] !== '+'))); } catch (e) { return false; }
+}
+function campMore() {
+  const cv = P.story.cv, c = cv.cur; if (!c || !campCanMore()) return false;
+  const tail = c.x.length ? c.x[c.x.length - 1] : c.id, T = tail[0] === '+' ? null : campLine(tail);
+  if (T && T.more && !c.x.includes('+' + tail)) c.x.push('+' + tail);
+  else { const L = campPick(cv.ctx || {}, c.who, [c.id].concat(c.x.filter(x => x[0] !== '+'))); if (!L) return false; c.x.push(L.id); cv.seen[L.id] = cv.n; }
+  logEv('campTap'); return true;
+}
+// Lucky's spot on the painting: his line (and the bet) in the slab
+function campLucky() {
+  const cv = P.story.cv; if (cv.cur && cv.cur.who === 'lucky') return;
+  const L = campPick(cv.ctx || {}, 'lucky', cv.cur ? [cv.cur.id] : []); if (!L) return;
+  cv.cur = { who: 'lucky', id: L.id, x: [] }; cv.seen[L.id] = cv.n;
+}
+function atFireHTML() {
+  if (!P || !P.story || !P.story.cv) return '';
+  const cv = P.story.cv, c = cv.cur, L = c && campLine(c.id), bet = betRowHTML(!!(L && L.who === 'lucky'));
+  if (!L && !bet) return '';
+  let h = `<div class="slab atfire" id="atFire"><small class="kick">At the fire</small>`;
+  if (L) {
+    const who = campPerson(L.who) || { name: L.who, role: '' }, fp = facePic(who.face, 56, 'afface');
+    const said = [L.t].concat((c.x || []).map(k => (k[0] === '+' ? (campLine(k.slice(1)) || {}).more : (campLine(k) || {}).t)).filter(t => typeof t === 'string' && t));
+    const more = campCanMore();
+    h += `<button type="button" class="atline${fp ? ' hasface' : ''}" data-act="campmore" aria-label="${esc(who.name)}${more ? ', tap for more' : ''}">${fp}<span class="who"><b>${esc(who.name)}</b> <i>${esc(who.role || '')}</i></span>${said.map(t => `<span class="say">${esc(t)}</span>`).join('')}${more ? '<span class="more" aria-hidden="true">…</span>' : ''}</button>`;
+  }
+  h += bet;
+  if (L && L.who === 'lucky' && opened('gamble') && opened('trade')) h += `<button type="button" class="btn totable" data-act="tab" data-t="trade">To his table</button>`;
+  return h + '</div>';
+}
+// where each person stands on the camp painting: [x%, y%] of the speech mark; Lucky's own plate [x, y, w, h] as CAMP_SPOTS
+// Lucky sits on the near side of the fire: at the brief's place by the cart (67%, 46%) his plate covered the Trader's at 390 px wide
+const PEOPLE_SPOT = { dagna: [18, 13], merrow: [80, 16], lucky: [55, 50] };
+const LUCKY_SPOT = [55, 60, 16, 12];
+function campSceneExtra() {
+  const cv = P.story && P.story.cv, c = cv && cv.cur, sp = c && PEOPLE_SPOT[c.who];
+  let h = `<button type="button" class="spot spluck" data-act="lucky" aria-label="${esc(campName('lucky', 'The gambler'))}" style="left:${LUCKY_SPOT[0] - LUCKY_SPOT[2] / 2}%;top:${LUCKY_SPOT[1] - LUCKY_SPOT[3] / 2}%;width:${LUCKY_SPOT[2]}%;height:${LUCKY_SPOT[3]}%"><span>${esc(campName('lucky', 'Gambler'))}</span></button>`;
+  if (sp) h += `<button type="button" class="speech" data-act="tofire" aria-label="${esc(campName(c.who))} has a word" style="left:${sp[0]}%;top:${sp[1]}%"><b>…</b></button>`;
+  return h;
+}
+function toFire() {
+  const el = $('atFire'); if (!el) return;
+  try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+/* ---- D. Lucky's bets: you will not reach floor T on your next descent ---- */
+function betToday() { return String(dayKey()); }
+function betT(f) { if (f >= LAST_FLOOR) return 0; let T = Math.min(LAST_FLOOR, f + 2); if (T === 13) T = 14; return T; }   // he will not bet on 13
+function betPay(T) { return opened('forge') ? { dust: 1 + Math.floor(T / 8) } : { gold: 20 + 6 * T }; }
+function betPayTxt(p) { return p.dust ? p.dust + ' Arcane Dust' : p.gold + ' gold'; }
+function betPaidOut() { const s = P.story; return s.betDay === betToday() && (s.betN | 0) >= 3; }
+function betOffer() {
+  const s = P.story, seed = s.cv.n | 0;
+  if (P.maxFloor < 3) return { txt: vOne(vLines('early'), seed) };
+  if (betPaidOut()) return { txt: vOne(vLines('empty'), seed) };
+  const T = betT(UI.floor); if (!T) return null;
+  const raw = UI.floor + 2 === 13 ? vLines('thirteen') : vLines('offer'), p = betPayTxt(betPay(T));
+  return { T, can: true, txt: vText(vOne(raw.length ? raw : vLines('offer'), seed), { f: T, n: p }), pay: p };
+}
+function betRowHTML(same) {   // same: Lucky is the one talking above, so his row carries no second name and face
+  if (!P || !P.story || G.mode !== 'camp' || P.tut === 0) return '';
+  const s = P.story, cv = s.cv, b = s.bet, fp = same ? '' : facePic('gambler', 36, 'bface'), seed = cv.n | 0; let t = [], btn = '', sub = '';
+  if (cv.res && (cv.res.k === 'lost' || cv.res.k === 'back')) { const x = vOne(vLines(cv.res.k === 'lost' ? 'lose' : 'back'), seed); if (x) t.push(vText(x, { f: cv.res.t })); }
+  if (b && b.state === 'open') {
+    const T = betT(UI.floor);
+    const x = vOne(vLines('take'), seed); if (x) t.push(vText(x, { f: T }));
+    sub = T ? 'Your bet: you reach floor ' + T + ' on your next descent. He pays ' + betPayTxt(betPay(T)) + '.' : 'No bet from floor ' + LAST_FLOOR + '.';
+  } else {
+    const o = betOffer();
+    if (o && o.txt) t.push(o.txt);
+    if (o && o.can) { btn = `<button type="button" class="btn betgo" data-act="bettake">Take the bet<small>${o.pay}</small></button>`; }
+  }
+  if (!t.length && !btn && !sub) return '';
+  return `<div class="betrow${fp ? ' hasface' : ''}">${fp}<div>${same ? '' : `<b>${esc(campName('lucky', 'The gambler'))}</b>`}${t.map(x => `<p>${esc(x)}</p>`).join('')}${sub ? `<small>${esc(sub)}</small>` : ''}</div>${btn}</div>`;
+}
+function betTake() {
+  const o = betOffer(); if (!o || !o.can || G.mode !== 'camp') return false;
+  P.story.bet = { t: o.T, taken: 1, state: 'open' }; logEv('betTaken'); sfx('coin'); return true;
+}
+// Descend: an open bet goes live; T follows the floor the descent starts on
+function betDescend() {
+  const s = P.story, b = s.bet; if (!b || b.state !== 'open' || b.live) return;
+  const T = betT(UI.floor); if (!T) { s.bet = null; return; }
+  b.t = T; b.live = 1;
+}
+// a floor reached by the stairs
+function betFloor(f) {
+  const s = P.story, b = s.bet; if (!b || !b.live || b.state !== 'open' || G.rift || f < b.t) return;
+  b.state = 'won'; const n = sinceGet(); n.betWon = 1; logEv('betWon');
+  if (s.betDay !== betToday()) { s.betDay = betToday(); s.betN = 0; }
+  const face = facePic('gambler', 32);
+  if ((s.betN | 0) >= 3) { const x = vOne(vLines('empty'), s.cv.n | 0); if (x) toast(x, '#e0b23c', 6500, face); return; }
+  s.betN = (s.betN | 0) + 1; const p = betPay(b.t);
+  if (p.dust) addMats({ dust: p.dust }); else P.gold += p.gold;
+  const x = vText(vOne(vLines('win'), s.cv.n | 0), { f: b.t, n: betPayTxt(p) });
+  toast((x ? x + ' · ' : '') + '+' + betPayTxt(p), '#e0b23c', 6500, face); sfx('coin');
+}
+
+/* ---- E. the Guide and the tips tell the new way ---- */
+{
+  const g = GUIDE.find(x => x[0] === 'The descent'), nm = k => campName(k, { dagna: 'the smith', merrow: 'the trader', lucky: 'the gambler' }[k]);
+  if (g) g[1] = `<p>Your charge is to reach the <b>First Flame</b> on floor 25. That is how the game is won, and what you do when you get there is your choice.</p><p>Every floor holds an <b>echo</b>: a note someone left behind. Walk into it and a short line comes up in the corner: tap it to read the note, or read it later. Nothing opens over a fight. On the stairs, <b>Read first</b> shows the notes of that floor you have not read; the rest wait at camp.</p><p>Two floors in each zone are <b>omens</b>. An omen floor plays by its own rule, shown in full the first time you arrive and in one line after. Its goal earns a <b>spark</b>.</p><p><b>Sparks</b> are pieces of the Flame. Bosses hold four, omens ten, and the last comes from finding every echo. Each gives +1% damage and life. The <b>Chronicle</b> tab keeps everything you find.</p><p>Three people keep the Last Fire: ${nm('dagna')}, ${nm('merrow')} and ${nm('lucky')}. One of them has a word for you each time you come back; tap them for more. ${nm('lucky')} will bet you cannot reach a floor.</p>`;
+  if (TIPS['echoes found']) TIPS['echoes found'] = ['Echoes', 'A note someone left on a floor. There is one on each of floors 1 to 24. Walk into it, then tap the line that comes up to read it, now or later. It is kept in your Chronicle.'];
 }
 
 /* ============ RENDER ============ */
@@ -5781,7 +6548,15 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const UI = { tab: 'camp', floor: 1, sheet: null, confirm: null, gemPick: false };
 let _hudDirty = true;
 function hudDirty() { _hudDirty = true; }
-function toast(txt, col, ms, pic) { const d = document.createElement('div'); d.textContent = txt; if (pic) { d.insertAdjacentHTML('afterbegin', pic); d.classList.add('haspic'); } d.style.color = col || '#e8dcc0'; if (ms) d.classList.add('long'); const t = $('toasts'); t.appendChild(d); while (t.children.length > 4) t.removeChild(t.firstChild); setTimeout(() => d.remove(), ms || 2800); }
+// 3.9: a toast with onTap is a hook: tappable (the rest of the toasts let touches through), kept while plainer toasts make room, and says so
+function toast(txt, col, ms, pic, onTap) {
+  const d = document.createElement('div'); d.textContent = txt; if (pic) { d.insertAdjacentHTML('afterbegin', pic); d.classList.add('haspic'); } d.style.color = col || '#e8dcc0';
+  if (ms) { d.classList.add('long'); if (ms !== 6500) d.style.animationDuration = ms + 'ms'; }
+  if (onTap) { const tx = d.lastChild; const w = document.createElement('span'); w.className = 'tt'; d.insertBefore(w, tx); w.appendChild(tx); w.insertAdjacentHTML('beforeend', '<small>Tap to read</small>'); d.classList.add('tap'); d.setAttribute('role', 'button'); d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); d.remove(); onTap(); }); }
+  const t = $('toasts'); t.appendChild(d);
+  while (t.children.length > 4) { const old = Array.prototype.find.call(t.children, c => !c.classList.contains('tap')) || t.firstChild; t.removeChild(old); }
+  setTimeout(() => d.remove(), ms || 2800);
+}
 let bannerT = 0;
 function banner(a, b) { const el = $('banner'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
 
@@ -6015,7 +6790,8 @@ const TABS = {
       ${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>`;
-    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}</span></button>`).join('')}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + slab + msgs + descentHTML() + why : head + msgs + why + descentHTML() + slab) + `
+    const fire = atFireHTML(), nu = urList().length;
+    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -6087,7 +6863,7 @@ const TABS = {
   },
   forge() {
     const all = SLOTS.map(s => P.equip[s]).filter(Boolean);
-    return `<h3>${facePic('smith', 56)}The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reroll one stat line if it does not suit you. Sockets take gems.</p>
+    return `<h3>${facePic('smith', 56)}${campName('dagna') ? esc(campName('dagna')) + ' · ' : ''}The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reroll one stat line if it does not suit you. Sockets take gems.</p>
     <b>Worn</b><div class="grid">${all.map(it => cellHTML(it)).join('') || '<p class="hint">Nothing equipped.</p>'}</div>
     <b>Bag</b><div class="grid">${P.inv.map(it => cellHTML(it)).join('') || ''}</div>${P.inv.length ? '' : '<p class="hint">Your bag is empty.</p>'}`;
   },
@@ -6095,9 +6871,10 @@ const TABS = {
     const gb = (k, nm) => `<button type="button" class="btn" data-act="gamble" data-k="${k}" ${!canPay(gambleCost(k)) || P.inv.length >= INV_MAX ? 'disabled' : ''}>${nm}<small>${costText(gambleCost(k))}</small></button>`;
     const fc = 250 * Math.pow(P.flask.max - 2, 2), pc = 200 * Math.pow(P.flask.pot + 1, 2);
     const shop = opened('shop');
-    return (shop ? `<h3>${facePic('trader', 56)}Merchant <small>new stock after each descent</small></h3>
-    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>` : `<h3>${facePic('trader', 56)}Trader</h3><p class="hint">For now the trader only buys. He sells gear and flask upgrades from floor ${unlockFloor('shop')}.</p>`) + `
-    ${lootGate('gamble') ? `<h3>${facePic('gambler', 44)}Gambler <small>${P.mats.dust || 0} Arcane Dust</small></h3><p class="hint">Name a slot and pay in Arcane Dust for a mystery piece. Mostly Magic and Rare. Monsters drop Legendaries far more often than he does.</p>
+    const mw = campName('merrow') ? esc(campName('merrow')) + ' · ' : '';
+    return (shop ? `<h3>${facePic('trader', 56)}${mw}Merchant <small>new stock after each descent</small></h3>
+    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>` : `<h3>${facePic('trader', 56)}${mw}Trader</h3><p class="hint">For now the trader only buys. He sells gear and flask upgrades from floor ${unlockFloor('shop')}.</p>`) + `
+    ${lootGate('gamble') ? `<h3>${facePic('gambler', 44)}${campName('lucky') ? esc(campName('lucky')) + ' · ' : ''}Gambler <small>${P.mats.dust || 0} Arcane Dust</small></h3><p class="hint">Name a slot and pay in Arcane Dust for a mystery piece. Mostly Magic and Rare. Monsters drop Legendaries far more often than he does.</p>
     <div class="row gmb">${GAMBLE.map(g => gb(g[0], g[1])).join('')}</div>` : ''}
 
     ${shop ? `<h3>Flask</h3>
@@ -6389,6 +7166,13 @@ const ACT = {
     return 'none';
   },
   chap(d) { const i = +d.i; UI.chOpen = UI.chOpen === i ? -1 : i; },
+  // 3.9 Voices
+  readnext() { const R = UI.read, s = P.story; if (!R) return 'none'; let j = R.i + 1; while (j < R.list.length - 1 && !(s.ur && s.ur[R.list[j]])) j++; if (j >= R.list.length) return 'none'; R.i = j; renderModal(); $('mcard').scrollTop = 0; saveLocal(); return 'none'; },
+  readall() { openRead(urList(), 'camp'); return 'none'; },
+  campmore() { if (!campMore()) return 'none'; },
+  lucky() { campLucky(); renderPanel(); setTimeout(toFire, 30); return 'none'; },
+  tofire() { toFire(); return 'none'; },
+  bettake() { betTake(); },
   finchoose(d) { if (UI.modal && finChoose(d.k)) { UI.modal.page = 2; $('mcard').scrollTop = 0; } },
   finhome() { closeModal(); sweepLoot(); enterCamp(); if (UI.runMsg2) { UI.runMsg = (UI.runMsg ? UI.runMsg + ' ' : '') + UI.runMsg2; UI.runMsg2 = ''; renderPanel(); } return 'none'; },
   mnext() { if (UI.modal) { UI.modal.page++; renderModal(); $('mcard').scrollTop = 0; } return 'none'; },
@@ -6404,7 +7188,7 @@ const ACT = {
   toggle(d) { if (d.k === 'pixel') { setTimeout(artReady, 0); setTimeout(() => { if (S.pixel) deathSceneOff(); if (UI.modal) renderModal(); }, 0); } if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
   boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (!lootGate('gamble') || !GAMBLE.some(g => g[0] === d.k) || !canPay(c) || P.inv.length >= INV_MAX) return;
@@ -6506,7 +7290,7 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon'; if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); }
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp') renderPanel(); } }
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
@@ -6533,6 +7317,7 @@ function renderModal() {
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
   } else if (M.kind === 'loadcode') {
     h = `<h4>Load a save</h4><p>Paste a save code here, or pick the file you saved.${P ? ' It replaces the hero on this device.' : ''}</p><textarea id="loadTxt" rows="5" placeholder="EMBER1..." aria-label="Paste a save code" autocapitalize="off" autocomplete="off" spellcheck="false">${esc(UI.loadTxt || '')}</textarea>${UI.loadErr ? `<p class="vd" style="border-color:var(--bad);color:#ffb3a8">${UI.loadErr}</p>` : ''}<label class="btn filebtn">Pick a save file<input type="file" id="loadFile" accept=".txt,text/plain"></label><div class="mrow"><button type="button" class="btn" data-act="mclose">Cancel</button><button type="button" class="btn go" data-act="loadcode">${UI.confirm === 'loadcode' ? 'Tap again to replace your hero' : 'Load this hero'}</button></div>`;
+  } else if (M.kind === 'read') { h = readHTML();
   } else if (M.kind === 'fin') { h = finModalHTML(M);
   } else if (M.kind === 'charge') { h = chargeModalHTML(M);
   } else if (M.kind === 'options') {
@@ -6543,7 +7328,7 @@ function renderModal() {
   } else {
     h = `<h4>Emberdeep</h4><p>Version ${VERSION}. A dungeon crawler in the old style: one hero, one fire, and a very long way down.</p><p>Designed, drawn, scored and built with Claude. Every sprite is 8 by 8 pixels, upscaled in the browser. Sound and music are synthesized as you play; nothing is downloaded but two typefaces, Pirata One and PT Sans.</p><p>Plays with touch, keyboard or a gamepad. Your hero saves on this device${cloud.state === 'cloud' ? ' and to your Claude account' : ''}. A save code from System moves it anywhere else.</p><button type="button" class="btn" data-act="mclose">Close</button>`;
   }
-  $('mcard').innerHTML = h; $('mcard').classList.toggle('hallcard', M.kind === 'feats' && hallOn());
+  $('mcard').innerHTML = h; $('mcard').classList.toggle('hallcard', M.kind === 'feats' && hallOn()); $('mcard').classList.toggle('readcard', M.kind === 'read');
   if (M.kind === 'guide') { const on = $('mcard').querySelector('.gnav .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
 /* ---- 3.8 the trophy hall: the feats list made into a place. Painted mode with both hall files listed; until both are in (or offline, or pixel mode) the plain list. ---- */
@@ -6610,6 +7395,7 @@ function showTitle() {
   $('ver').innerHTML = `<span id="sndHint" hidden>Tap anywhere for sound<br></span>Version ${VERSION} · <button type="button" data-act="modal" data-k="credits" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Credits</button> · <button type="button" data-act="modal" data-k="loadcode" style="color:inherit;text-decoration:underline;font-size:inherit;padding:8px 2px">Load a save</button>`;
 }
 function enterCamp() {
+  if (G.run && G.run.l && P.story) sinceGet().leg = 1;
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' magic piece' + (R.s > 1 ? 's' : '') + ' auto-salvaged' : '') + '.'; G.run = null; }
   const came = G.mode === 'dungeon' || G.mode === 'dead'; if (G.run) G.run.boons = null; UI.boon = null;
   if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }
@@ -6618,7 +7404,7 @@ function enterCamp() {
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; deathSceneOff(); $('title').hidden = true;
   rewardDropCamp(); rewardPreload(false);
-  UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); saveLocal(); cloudFlush();
+  UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); try { if (P.story && P.tut !== 0) campArrive(came); } catch (e) { /* the fire is quiet rather than broken */ } saveLocal(); cloudFlush();
   { const zf = Math.min(4, Math.floor((UI.floor - 1) / 5)); zoneHide(); for (let z = 0; z < 5; z++) if (z !== zf) sceneDrop('zone' + z); campScene(); if (!S.pixel) sceneLoad('zone' + zf); }   // 3.7: keep only the card the floor picker shows (and the next descent may want)
   openPanel('camp');
   if (P.maxFloor > 1 && chargeDue()) { UI.afterCharge = 0; openModal('charge', 0); }   // a hero from before the story learns of it once
@@ -6634,7 +7420,7 @@ function announceFloor() {
   if (!card) { banner(a, b); return; }
   zoneCard(zi, G.map.theme.name, G.omen ? a + ' · ' + b.toLowerCase() : P.kills === 0 ? b : G.floor <= 25 ? 'Floors ' + (zi * 5 + 1) + ' to ' + (zi * 5 + 5) + (G.floor > zi * 5 + 1 ? ' · floor ' + G.floor : '') : 'Floor ' + G.floor);
 }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; deathScene(); }
+function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; hollowShow(); deathScene(); }
 /* ---- 3.8 Reward: where the hero fell. The painting has no figure; the hero's own last painted frame, in the gear worn, is laid onto its lit patch.
    The words and the button are there at once, as before; the scene fades in under them after the in-world death has played. ---- */
 const DEATH_SPOT = [54, 55, 46];   // centre x%, centre y% and width% of the hero on the death painting (entered by eye from shots/scene-death.jpg)
@@ -6676,14 +7462,18 @@ function refreshHud() {
   if (G.pl) { $('flaskN').textContent = G.pl.flask; $('bFlask').classList.toggle('empty', G.pl.flask <= 0); }
   tutHL();
 }
-let descShown = false;
+let descShown = false, descN = 0;
 function hudFrame() {
   if (_hudDirty) refreshHud();
   const pl = G.pl; if (!pl) return;
   $('bRoll').lastElementChild.style.height = pl.rollCd > 0 ? Math.round(pl.rollCd / 1.1 * 100) + '%' : '0';
   for (let i = 0; i < 4; i++) { const id = P.bar[i]; if (!id) continue; const el = $('sk' + i), cd = pl.cds[id] || 0, mx = skillCd(id); el.lastChild.style.height = cd > 0 ? Math.round(cd / mx * 100) + '%' : '0'; if (el._cd > 0 && cd <= 0) { el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._cd = cd; el.classList.toggle('oom', pl.mp < skillCost(id)); }
-  const on = onStairs() && !G.paused;
-  if (on !== descShown) { descShown = on; $('bDescend').hidden = !on; if (on) $('bDescend').textContent = G.tut ? 'Descend to your camp' : G.rift ? (G.rift.daily ? 'Leave the trial' : 'Leave the rift') : 'Descend to floor ' + (G.floor + 1); }
+  const on = onStairs() && !G.paused, nu = on ? readFirstFloor() : 0;
+  if (on !== descShown || nu !== descN) {
+    descShown = on; descN = nu; $('bDescend').hidden = !on; $('bReadFirst').hidden = !(on && nu);
+    if (on) { $('bDescend').textContent = G.tut ? 'Descend to your camp' : G.rift ? (G.rift.daily ? 'Leave the trial' : 'Leave the rift') : 'Descend to floor ' + (G.floor + 1); if (nu) $('bDescend').insertAdjacentHTML('beforeend', `<i class="ecount" aria-label="${nu} unread">${nu}</i>`); }
+    if (nu) $('bReadFirst').textContent = 'Read first (' + nu + ')';
+  }
 }
 
 /* ---- input ---- */
@@ -6703,6 +7493,7 @@ function bindInput() {
     if (G.mode !== 'dungeon' || G.paused || joy.on) return;
     if (G.bigMap) { G.bigMap = false; return; }
     if (e.clientX > window.innerWidth - 100 && e.clientY < 100) { G.bigMap = true; return; }
+    { const b = UI.chipBox; if (b && G.omen && G.omen.key && e.clientX >= b[0] - 6 && e.clientX <= b[0] + b[2] + 6 && e.clientY >= b[1] - 12 && e.clientY <= b[1] + b[3] + 12) { openRead([G.omen.key], 'tap'); return; } }
     joy.on = true; joy.id = e.pointerId; joy.ax = e.clientX; joy.ay = e.clientY; input.mx = input.my = 0;
     try { cv.setPointerCapture(e.pointerId); } catch (x) { /* older browsers */ }
   });
@@ -6719,6 +7510,7 @@ function bindInput() {
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Go to camp?'; banner('Return to camp?', G.tut ? 'Tap Camp again to leave the Threshold.' : 'You keep all you carry. This floor starts over when you come back. Tap again to go.'); portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
   $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
+  $('bReadFirst').addEventListener('click', () => { if (G.mode === 'dungeon' && !G.paused) openRead(urList(G.floor), 'stairs'); });
   $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true; audioInit();
