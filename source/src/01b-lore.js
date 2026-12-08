@@ -45,6 +45,9 @@ const ECHOES = {
   24: ['Ysolde Varn, last page', 'So I will stay and feed it. Oil first. Then the lantern. Then whatever of me will burn. If you are reading this, you came to take it, as I did. I will try to stop you. Forgive me. I have been alone with it a long time, and I no longer trust anyone who wants it.'],
 };
 const ECHO_COUNT = Object.keys(ECHOES).length;
+// 3.8: whose face goes beside each echo, and each zone's boss (a picture only when the faces atlas is in)
+const ECHO_FACE = { 1: 'keeper', 2: 'keeper', 3: 'keeper', 4: 'keeper', 5: 'orrin', 6: 'pell', 7: 'pell', 8: 'pell', 9: 'pell', 10: 'pell', 11: 'wright', 12: 'wright', 13: 'pell', 14: 'wright', 15: 'lich', 16: 'ysolde', 17: 'smithking', 18: 'ysolde', 19: 'ysolde', 20: 'smithking', 21: 'ysolde', 22: 'ysolde', 23: 'ysolde', 24: 'ysolde' };
+const BOSS_FACE = ['boneking', 'brood', 'lich', 'pitlord', 'ysolde'];
 
 // Omen floors: each plays by its own rule and hides one spark behind an optional goal.
 const OMENS = {

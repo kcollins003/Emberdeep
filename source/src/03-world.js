@@ -210,7 +210,7 @@ function startFloor(f, rift, tut) {
     dir: 0, face: 1, swing: null, cds: {}, buffs: old && !old.dead ? old.buffs : {}, burnT: 0, burnD: 0, poisT: 0, poisD: 0, chillT: 0,
     inv: 0, whirl: 0, whirlT: 0, flask: flaskMax(), flaskK: 0, flaskCd: 0, healT: 0, healR: 0, hits: 0, thirstN: 0, thirstT: 0, secondCd: old ? old.secondCd || 0 : 0, frostCd: 0, leap: null, flash: 0, dead: false, step: 0,
   };
-  G.mode = 'dungeon'; G.paused = false; G.stop = 0;
+  G.mode = 'dungeon'; G.paused = false; G.stop = 0; if (!tut) rewardPreload(true);
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
   G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
   for (const a of G.allies) { const q = freeSpotNear(G.pl.x, G.pl.y, 0.8, 1.8); a.x = q[0]; a.y = q[1]; a.tgt = null; }

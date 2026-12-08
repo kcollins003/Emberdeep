@@ -184,6 +184,11 @@ function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relic
 function talentsOpen() { let n = 0; if (P && opened('talents')) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
 function flaskMax() { const t = G.st && G.st.tal; return Math.max(1, P.flask.max + (t && t.secondwind ? 2 : 0) - (t && t.undying ? 1 : 0) + boonFlask()); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
+// 3.8 trophies: worked out live from the records (an old save with a missing field gives "not earned", never an error)
+function trophyLvl(T) { try { return T.f.filter(id => P.feats[id]).length; } catch (e) { return 0; } }
+function trophyHas(T) { try { return T.has ? !!T.has() : trophyLvl(T) > 0; } catch (e) { return false; } }
+function trophyCount() { return TROPHIES.filter(trophyHas).length; }
+function trophyKnown(T) { try { if (T.un && !opened(T.un)) return false; if (T.hc && !P.hc) return false; if (T.zone !== undefined && P.maxFloor < T.zone * 5 + 1) return false; return true; } catch (e) { return false; } }
 function saveSettings() { try { localStorage.setItem('emberdeep.settings', JSON.stringify(S)); } catch (e) { /* optional */ } }
 function loadSettings() { try { const d = JSON.parse(localStorage.getItem('emberdeep.settings') || 'null'); if (d) Object.assign(S, d); } catch (e) { /* optional */ } migrateSettings(); }
 // 3.6: the old auto-scrap grade became two plain switches. Magic-and-below or more turns on "auto-salvage magic"; commons are scrap for everyone now.

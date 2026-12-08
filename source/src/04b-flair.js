@@ -795,3 +795,37 @@ function zoneShow(sc, zi, name, sub) {
 function zoneHide() { clearTimeout(FL.cardT); FL.card = null; const el = $('zcard'); if (!el || el.hidden) return; el.classList.remove('show'); setTimeout(() => { if (!FL.card) el.hidden = true; }, 280); }
 // called at the top of the world update: true while a zone card holds the world still (nothing moves, nothing can hurt the hero)
 function zoneHold(dt) { const c = FL.card; if (!c) return false; c.t += dt; if (c.t >= c.dur) { zoneHide(); return false; } return true; }
+/* ---- 3.8 Reward: emblems, faces and trophies live in lazy atlas files under scene/ (one picture, a grid of cells, shown with a CSS background position) ---- */
+// one cell of a lazy atlas as an inline picture, or '' (pixel mode, no such atlas or key, or the file is not in yet: then it is asked for and the open screen is drawn again when it lands)
+function atlasHas(a, k) { const M = typeof SCENE_SRC !== 'undefined' && SCENE_SRC[a]; return !!(M && M.keys && k in M.keys); }
+function atlasPic(a, k, px, cls) {
+  if (S.pixel || !atlasHas(a, k)) return '';
+  const sc = SCENES[a]; if (!sc || !sc.ok) { atlasAsk(a); return ''; }
+  const M = SCENE_SRC[a], i = M.keys[k], cols = M.cols, rows = Math.round(M.h / M.cell), c = i % cols, r = Math.floor(i / cols);
+  const sz = px ? `width:${px}px;height:${px}px;` : '';
+  return `<i class="apic ${cls || ''}" style="${sz}background-image:url(${sc.url});background-size:${cols * 100}% ${rows * 100}%;background-position:${cols > 1 ? c / (cols - 1) * 100 : 0}% ${rows > 1 ? r / (rows - 1) * 100 : 0}%"></i>`;
+}
+// ask for an atlas at most once every 20 s (an offline phone must not start a request on every redraw); when it lands, draw the open screen once more
+const atlasAskT = {};
+function atlasAsk(a) {
+  const now = Date.now(); if (atlasAskT[a] && now - atlasAskT[a] < 20000) return; atlasAskT[a] = now;
+  sceneLoad(a, sc => { if (!sc) return; setTimeout(rewardRedraw, 30); });
+}
+let rewardRT = 0;
+function rewardRedraw() {
+  clearTimeout(rewardRT); rewardRT = setTimeout(() => { try {
+    if (UI.modal && !(UI.modal.kind === 'boon' && UI.boon && UI.boon.took)) renderModal();
+    renderPanel(); if (UI.sheet && $('panel').hidden) renderSheet();
+  } catch (e) { /* cosmetic */ } }, 10);
+}
+// emblems and faces are wanted on every floor and at camp; the death painting only in the dungeon
+function rewardPreload(dungeon) { if (S.pixel) return; sceneLoad('icons'); sceneLoad('faces'); if (dungeon) sceneLoad('death'); }
+function rewardDropCamp() { for (const n of ['death', 'end', 'end_kindle', 'end_carry', 'end_keep']) sceneDrop(n); }
+function relicPic(power, px, cls) { return atlasPic('icons', 'r_' + power, px, cls) || (typeof relicClass === 'function' && LEGEND_BY_POWER[power] ? atlasPic('icons', 'cx_' + relicClass(power), px, cls) : ''); }
+function boonPic(o, px) {
+  if (o.t === 'skill') { const s = skillPic(o.id, 'bpic'); return s ? s.replace('<img ', `<img style="width:${px}px;height:${px}px" `) : ''; }
+  if (o.t === 'power') return relicPic(o.id, px, 'bpic');
+  return atlasPic('icons', 'b_' + o.id, px, 'bpic') || atlasPic('icons', 'b_ember', px, 'bpic');
+}
+function setPic(id, px) { return atlasPic('icons', 'st_' + id, px, 'spic'); }
+function facePic(id, px, cls) { return id ? atlasPic('faces', 'f_' + id, px, 'face ' + (cls || '')) : ''; }

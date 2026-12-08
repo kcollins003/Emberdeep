@@ -4,7 +4,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const UI = { tab: 'camp', floor: 1, sheet: null, confirm: null, gemPick: false };
 let _hudDirty = true;
 function hudDirty() { _hudDirty = true; }
-function toast(txt, col, ms) { const d = document.createElement('div'); d.textContent = txt; d.style.color = col || '#e8dcc0'; if (ms) d.className = 'long'; const t = $('toasts'); t.appendChild(d); while (t.children.length > 4) t.removeChild(t.firstChild); setTimeout(() => d.remove(), ms || 2800); }
+function toast(txt, col, ms, pic) { const d = document.createElement('div'); d.textContent = txt; if (pic) { d.insertAdjacentHTML('afterbegin', pic); d.classList.add('haspic'); } d.style.color = col || '#e8dcc0'; if (ms) d.classList.add('long'); const t = $('toasts'); t.appendChild(d); while (t.children.length > 4) t.removeChild(t.firstChild); setTimeout(() => d.remove(), ms || 2800); }
 let bannerT = 0;
 function banner(a, b) { const el = $('banner'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
 
@@ -206,10 +206,10 @@ function codexSlab() {
 function codexHTML() {
   const camp = G.mode === 'camp', cls = UI.cx || 'W', n = codexCount(), N = { might: 'Might', finesse: 'Finesse', sorcery: 'Sorcery', conjure: 'Conjuring' }, tag = L => L.sk ? SKILLS[L.sk].name : L.sch ? N[L.sch] + (L.sch2 ? ' and ' + N[L.sch2] : '') : 'Any hero';
   let h = `<h4>Codex of Embers</h4><p class="hint">Salvage a legendary and its power is written here for good. Bind one power of each kind and it works whatever you wear. ${n} known.${camp ? ' Binding is free.' : ' Powers can be changed at camp.'}</p>`;
-  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null, op = cxOpen(i); return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L && op ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}"><small>${c[1]}</small><b>${!op ? 'Floor ' + c[3] : L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
+  h += '<div class="cxslots">' + CODEX_SLOTS.map((c, i) => { const k = P.relics[i], L = k && P.codex[k] ? LEGEND_BY_POWER[k] : null, op = cxOpen(i); return `<button type="button" class="cxs${cls === c[0] ? ' on' : ''}${L && op ? ' full' : ''}" data-act="cxclass" data-k="${c[0]}">${(L && op ? relicPic(k, 40) : '') || atlasPic('icons', 'cx_' + c[0], 40, 'dim')}<small>${c[1]}</small><b>${!op ? 'Floor ' + c[3] : L ? L.name : 'Empty'}</b></button>`; }).join('') + '</div>';
   const i = CODEX_SLOTS.findIndex(c => c[0] === cls), cur = P.relics[i], all = LEGENDS.filter(L => relicClass(L.power) === cls), known = all.filter(L => P.codex[L.power]), unk = all.filter(L => !P.codex[L.power] && !L.old), op = cxOpen(i);
   h += `<p class="hint">${CODEX_SLOTS[i][1]} powers come ${CODEX_SLOTS[i][2]}.${op ? '' : ' <b style="color:var(--gold)">This slot opens when you reach floor ' + CODEX_SLOTS[i][3] + '.</b>'}</p>`;
-  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div><b>${L.name}</b> <small>${tag(L)}${L.old ? ' · no longer found' : ''}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp && op ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on && op ? '<span class="sub">Bound</span>' : ''}</div>`; }
+  for (const L of known) { const on = cur === L.power, worn = SLOTS.some(sl => P.equip[sl] && P.equip[sl].power === L.power); h += `<div class="cxp${on ? ' on' : ''}"><div>${relicPic(L.power, 48, 'cxe')}<b>${L.name}</b> <small>${tag(L)}${L.old ? ' · no longer found' : ''}</small><p>${L.desc}</p>${worn && !on ? '<p class="sub">You are wearing this one, so binding it adds nothing.</p>' : ''}</div>${camp && op ? `<button type="button" class="mini" data-act="cxset" data-p="${on ? '' : L.power}">${on ? 'Unbind' : 'Bind'}</button>` : on && op ? '<span class="sub">Bound</span>' : ''}</div>`; }
   if (!known.length) h += '<p class="hint">None of these found yet.</p>';
   if (unk.length) h += `<p class="sub" style="margin-top:10px">Still out there: ${unk.map(L => { const k = BASES[L.base].kind.toLowerCase(), a = /^[aeiou]/.test(k) ? 'an ' : 'a '; return a + k + (L.sk ? ' that bends ' + SKILLS[L.sk].name : L.sch ? ' for ' + tag(L) : ''); }).join(' · ')}</p>`;
   return h + '<button type="button" class="btn" data-act="mclose">Close</button>';
@@ -238,7 +238,7 @@ const TABS = {
       ${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>`;
-    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && tabsFor().some(t => t[0] === c[0])).map(c => `<button type="button" class="spot" data-act="tab" data-t="${c[0]}" aria-label="${c[1]}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}</span></button>`).join('')}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + slab + msgs + descentHTML() + why : head + msgs + why + descentHTML() + slab) + `
+    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}</span></button>`).join('')}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + slab + msgs + descentHTML() + why : head + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -310,7 +310,7 @@ const TABS = {
   },
   forge() {
     const all = SLOTS.map(s => P.equip[s]).filter(Boolean);
-    return `<h3>The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reroll one stat line if it does not suit you. Sockets take gems.</p>
+    return `<h3>${facePic('smith', 56)}The Forge</h3><p class="hint">Tap a piece to work it. Temper raises its damage or armor 8% a level, up to +10. Reroll one stat line if it does not suit you. Sockets take gems.</p>
     <b>Worn</b><div class="grid">${all.map(it => cellHTML(it)).join('') || '<p class="hint">Nothing equipped.</p>'}</div>
     <b>Bag</b><div class="grid">${P.inv.map(it => cellHTML(it)).join('') || ''}</div>${P.inv.length ? '' : '<p class="hint">Your bag is empty.</p>'}`;
   },
@@ -318,9 +318,9 @@ const TABS = {
     const gb = (k, nm) => `<button type="button" class="btn" data-act="gamble" data-k="${k}" ${!canPay(gambleCost(k)) || P.inv.length >= INV_MAX ? 'disabled' : ''}>${nm}<small>${costText(gambleCost(k))}</small></button>`;
     const fc = 250 * Math.pow(P.flask.max - 2, 2), pc = 200 * Math.pow(P.flask.pot + 1, 2);
     const shop = opened('shop');
-    return (shop ? `<h3>Merchant <small>new stock after each descent</small></h3>
-    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>` : `<h3>Trader</h3><p class="hint">For now the trader only buys. He sells gear and flask upgrades from floor ${unlockFloor('shop')}.</p>`) + `
-    ${lootGate('gamble') ? `<h3>Gambler <small>${P.mats.dust || 0} Arcane Dust</small></h3><p class="hint">Name a slot and pay in Arcane Dust for a mystery piece. Mostly Magic and Rare. Monsters drop Legendaries far more often than he does.</p>
+    return (shop ? `<h3>${facePic('trader', 56)}Merchant <small>new stock after each descent</small></h3>
+    <div class="grid">${P.shop.map(it => { const v = verdict(it); return cellHTML(it, { lbl: fmt(buyPrice(it)), v }); }).join('') || '<p class="hint">Sold out.</p>'}</div>` : `<h3>${facePic('trader', 56)}Trader</h3><p class="hint">For now the trader only buys. He sells gear and flask upgrades from floor ${unlockFloor('shop')}.</p>`) + `
+    ${lootGate('gamble') ? `<h3>${facePic('gambler', 44)}Gambler <small>${P.mats.dust || 0} Arcane Dust</small></h3><p class="hint">Name a slot and pay in Arcane Dust for a mystery piece. Mostly Magic and Rare. Monsters drop Legendaries far more often than he does.</p>
     <div class="row gmb">${GAMBLE.map(g => gb(g[0], g[1])).join('')}</div>` : ''}
 
     ${shop ? `<h3>Flask</h3>
@@ -358,7 +358,7 @@ const TABS = {
     const nf = FEATS.filter(f => P.feats[f[0]]).length;
     return `<h3>System${G.mode === 'dungeon' ? ' <small>Paused</small>' : ''}</h3><div class="slab">${optRows(true)}</div>
     <div class="slab"><b>Help</b><p class="hint">Controls, combat, loot, the forge and the endgame, all in one place.</p><div class="row"><button type="button" class="btn" data-act="modal" data-k="guide">Open the Guide</button>${G.mode === 'camp' ? '<button type="button" class="btn" data-act="replaytut">Replay the tutorial</button>' : ''}</div></div>
-    <div class="slab"><b>Records</b><div class="kv two"><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deepest floor</span><b>${P.maxFloor}</b><span>Deaths</span><b>${P.deaths}</b><span>Highest rift</span><b>${P.riftMax || 0}</b><span>Dread unlocked</span><b>${P.dreadMax || 0}</b><span>Hoarders caught</span><b>${P.cnt.hoard}</b><span>Vaults opened</span><b>${P.cnt.vault}</b><span>Time in the dungeon</span><b>${playTime()}</b><span>Feats</span><b>${nf} of ${FEATS.length}</b></div><button type="button" class="btn" data-act="modal" data-k="feats">View feats</button></div>
+    <div class="slab"><b>Records</b><div class="kv two"><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deepest floor</span><b>${P.maxFloor}</b><span>Deaths</span><b>${P.deaths}</b><span>Highest rift</span><b>${P.riftMax || 0}</b><span>Dread unlocked</span><b>${P.dreadMax || 0}</b><span>Hoarders caught</span><b>${P.cnt.hoard}</b><span>Vaults opened</span><b>${P.cnt.vault}</b><span>Time in the dungeon</span><b>${playTime()}</b><span>Feats</span><b>${nf} of ${FEATS.length}</b></div><button type="button" class="btn" data-act="modal" data-k="feats">${hallReady() ? 'Trophy hall' : 'View feats'}</button></div>
     <div class="slab"><b>Play log</b><p class="hint">Records how each sitting went (time, floors, skills used, what killed you) so the game can be tuned on evidence. Gameplay only. ${cloud.logDoc ? 'Kept on this device and with your save in your Claude account.' : 'Kept on this device and never sent anywhere.'}</p>${optLog()}<div class="row"><button type="button" class="btn" data-act="modal" data-k="playlog">View and copy the log</button><button type="button" class="btn warn" data-act="clearlog">${UI.confirm === 'clearlog' ? 'Tap again to erase' : 'Erase the log'}</button></div></div>
     <div class="slab"><b>Save</b><p class="hint">${cloud.state === 'cloud' ? 'Saved to your Claude account and on this device.' : 'Saved on this device only.'} The game saves on its own.</p>
     <div class="row"><button type="button" class="btn" data-act="modal" data-k="savecode">Save code</button><button type="button" class="btn" data-act="modal" data-k="loadcode">Load a save</button></div><p class="hint">A save code moves this hero to another device or browser.</p>
@@ -425,8 +425,8 @@ function renderSheet() {
   let s = `<h4 style="color:${col}">${esc(itemName(it))}</h4><p class="sub">${kindLine(it)}</p>`;
   if (!v) s += `<div class="vrow"><span class="chip worn">Worn</span></div>`;
   else s += `<div class="vrow"><span class="chip ${v.k}">${VD_WORD[v.k]}</span><span class="why">${vdWhy(v, it)}</span></div>${full ? `<div class="dl">${d('Damage', v.off)}${d('Toughness', v.tough)}</div>` : ''}`;
-  if (it.power) s += `<p class="pow">${LEGEND_BY_POWER[it.power].desc}</p>`;
-  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox"><b>${S2.name}</b> <span class="sub">${S2.sch ? S2.sch.map(k => SCHOOLS[k].name).join(' and ') + ' · ' : ''}${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
+  if (it.power) { const e = relicPic(it.power, 40); s += `<p class="pow">${e}${LEGEND_BY_POWER[it.power].desc}</p>`; }
+  if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox">${setPic(it.set, 36)}<b>${S2.name}</b> <span class="sub">${S2.sch ? S2.sch.map(k => SCHOOLS[k].name).join(' and ') + ' · ' : ''}${n} of 3 worn</span><ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
   if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<ul><li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li></ul>`; }
   if (it.aff.length && full) s += '<ul class="lines">' + it.aff.map(a => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span></li>`).join('') + '</ul>';
   // the main card: Equip, Salvage, Sell. Everything else (forge work, Lock, stash, sockets) waits behind Details.
@@ -604,6 +604,7 @@ const ACT = {
   tutskip() { if (!confirmTap('tutskip')) { tutShow(); return 'none'; } finishTutorial(true); return 'none'; },
   replaytut() { if (G.mode !== 'camp') return; beginTutorial(); return 'none'; },
   modal(d) { openModal(d.k, +d.i || 0); return 'none'; },
+  tro(d) { UI.tro = d.k; const el = $('mcard').querySelector('.troinfo'); if (el) el.innerHTML = troInfo(d.k); for (const b of $('mcard').querySelectorAll('.tro')) b.classList.toggle('sel', b.dataset.k === d.k); return 'none'; },
   mclose() {
     const k = UI.modal && UI.modal.kind; closeModal();
     if (k === 'tour') banner('The descent begins', 'Spend your points, then go down');
@@ -623,7 +624,7 @@ const ACT = {
   learn(d) { const id = d.id; if (!opened('points') || !SKILLS[id] || (!opened('schools') && SKILLS[id].school !== SKILLS[ORIGINS[P.origin].skill].school) || P.sp < 1 || baseRank(id) >= MAX_RANK) return; P.sp--; P.skills[id] = baseRank(id) + 1; (UI.undoSk = UI.undoSk || []).push(id); if (SKILLS[id].active && !P.bar.includes(id)) { const i = P.bar.indexOf(null); if (i >= 0) P.bar[i] = id; } sfx('rare'); },
   assign(d) { const i = +d.i, id = d.id, j = P.bar.indexOf(id); if (j === i) { P.bar[i] = null; return; } if (j >= 0) P.bar[j] = P.bar[i]; P.bar[i] = id; },
 
-  toggle(d) { if (d.k === 'pixel') setTimeout(artReady, 0); if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
+  toggle(d) { if (d.k === 'pixel') { setTimeout(artReady, 0); setTimeout(() => { if (S.pixel) deathSceneOff(); if (UI.modal) renderModal(); }, 0); } if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
   descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
@@ -728,7 +729,7 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon'; UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); }
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon'; if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); }
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
@@ -760,13 +761,42 @@ function renderModal() {
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
-    const n = FEATS.filter(f => P.feats[f[0]]).length;
-    h = `<h4>Feats <small style="font:400 18px var(--body);color:var(--dim)">${n} of ${FEATS.length}</small></h4><div>${FEATS.map(f => `<div class="feat ${P.feats[f[0]] ? 'got' : ''}"><b>${f[1]}</b><small>${f[2]}</small><i>${P.feats[f[0]] ? 'Earned' : 'Locked'}</i></div>`).join('')}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
+    if (M.th === undefined) { M.th = P.th | 0; P.th = trophyCount(); saveLocal(); if (!S.pixel && SCENE_SRC.hall && SCENE_SRC.trophies) hallAsk(); }
+    h = hallOn() ? hallHTML() : featsHTML();
   } else {
     h = `<h4>Emberdeep</h4><p>Version ${VERSION}. A dungeon crawler in the old style: one hero, one fire, and a very long way down.</p><p>Designed, drawn, scored and built with Claude. Every sprite is 8 by 8 pixels, upscaled in the browser. Sound and music are synthesized as you play; nothing is downloaded but two typefaces, Pirata One and PT Sans.</p><p>Plays with touch, keyboard or a gamepad. Your hero saves on this device${cloud.state === 'cloud' ? ' and to your Claude account' : ''}. A save code from System moves it anywhere else.</p><button type="button" class="btn" data-act="mclose">Close</button>`;
   }
-  $('mcard').innerHTML = h;
+  $('mcard').innerHTML = h; $('mcard').classList.toggle('hallcard', M.kind === 'feats' && hallOn());
   if (M.kind === 'guide') { const on = $('mcard').querySelector('.gnav .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+}
+/* ---- 3.8 the trophy hall: the feats list made into a place. Painted mode with both hall files listed; until both are in (or offline, or pixel mode) the plain list. ---- */
+// a hall file that would not load (offline before it was ever fetched) turns the hall back into the feats list, and the buttons back to "View feats", until one loads
+let hallFail = false;
+function hallReady() { return !S.pixel && !hallFail && typeof SCENE_SRC !== 'undefined' && !!SCENE_SRC.hall && !!SCENE_SRC.trophies; }
+function hallOn() { return hallReady() && !!(SCENES.hall && SCENES.hall.ok && SCENES.trophies && SCENES.trophies.ok); }
+function hallAsk() { const cb = v => { if (!v) { if (!S.pixel) hallFail = true; return; } hallFail = false; if (hallOn() && UI.modal && UI.modal.kind === 'feats') renderModal(); }; sceneLoad('hall', cb); sceneLoad('trophies', cb); }
+function featRows(ids) { return ids.map(id => FEATS.find(f => f[0] === id)).filter(f => f).map(f => `<div class="feat ${P.feats[f[0]] ? 'got' : ''}"><b>${f[1]}</b><small>${f[2]}</small><i>${P.feats[f[0]] ? 'Earned' : 'Locked'}</i></div>`).join(''); }
+function featsHTML() {
+  const n = FEATS.filter(f => P.feats[f[0]]).length;
+  return `<h4>Feats <small style="font:400 18px var(--body);color:var(--dim)">${n} of ${FEATS.length}</small></h4><div>${featRows(FEATS.map(f => f[0]))}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
+}
+function troInfo(k) {
+  const T = TROPHIES.find(t => t.k === k); if (!T) return '<p class="hint">Tap a trophy, or an empty place, to see what it is.</p>';
+  if (!trophyKnown(T)) return `<p class="hint">${T.hc ? 'A place kept for a hardcore hero.' : 'Nothing stands here yet.'}</p>`;
+  const got = trophyHas(T); let n = ''; try { n = got && T.n ? T.n() : ''; } catch (e) { n = ''; }
+  const none = got ? '' : T.zone !== undefined && !T.f.length ? 'Held by whatever guards floor ' + (T.k === 'lantern' ? LAST_FLOOR : T.zone * 5 + 5) + '.' : T.k === 'sparks' ? 'Pieces of the First Flame. None yet.' : '';
+  return `<b>${T.name}</b>${got && T.say ? `<p>${T.say}</p>` : ''}${n ? `<p class="sub">${n}</p>` : ''}${none ? `<p class="hint">${none}</p>` : ''}${featRows(T.f)}`;
+}
+function hallHTML() {
+  const n = trophyCount(), rel = opened('codex') ? P.relics.filter((k, i) => k && P.codex[k] && cxOpen(i)).map(k => relicPic(k, 28)).join('') : '';
+  const b = TROPHIES.map(T => {
+    const sp = HALL_SPOTS[T.k] || [50, 50, 15], st = `left:${sp[0]}%;top:${sp[1]}%;width:${sp[2]}%`, sel = UI.tro === T.k ? ' sel' : '';
+    if (!trophyHas(T)) return `<button type="button" class="tro none${sel}" data-act="tro" data-k="${T.k}" aria-label="${trophyKnown(T) ? T.name + ', not yet earned' : 'An empty place'}" style="${st}"></button>`;
+    const lv = trophyLvl(T), pips = T.f.length > 1 ? `<i class="pips">${T.f.map((f, i) => `<b class="${i < lv ? 'on' : ''}"></b>`).join('')}</i>` : '';
+    return `<button type="button" class="tro got${T.k === 'flame' && P.story.end === 'kindle' ? ' whole' : ''}${sel}" data-act="tro" data-k="${T.k}" aria-label="${T.name}" style="${st}">${atlasPic('trophies', 'tr_' + T.k, 0, 'tpic')}${pips}</button>`;
+  }).join('');
+  return `<h4 class="hallh">Trophy Hall <small>${n} of ${TROPHIES.length}</small><span class="hrel">${rel}</span></h4><div class="hall" style="background-image:url(${SCENES.hall.url})">${b}</div>
+    <div class="troinfo">${troInfo(UI.tro)}</div><details class="featall"><summary>All ${FEATS.length} feats</summary><div>${featRows(FEATS.map(f => f[0]))}</div></details><button type="button" class="btn" data-act="mclose">Close</button>`;
 }
 function onAct(ev) {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
@@ -783,7 +813,7 @@ function onAct(ev) {
 
 /* ---- screens ---- */
 function showTitle() {
-  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; G.rift = null; G.dread = 0; G.allies = []; storyLeave();
+  G.mode = 'title'; $('title').hidden = false; $('death').hidden = true; deathSceneOff(); G.rift = null; G.dread = 0; G.allies = []; storyLeave();
   if (!G.map || G.pl) { G.pl = null; genFloor(1, true); }
   if (UI.noTut === undefined) { try { UI.noTut = localStorage.getItem('emberdeep.tut') === '1'; } catch (e) { UI.noTut = false; } }
   tutHide(); G.tut = null;
@@ -809,7 +839,8 @@ function enterCamp() {
   G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
-  $('hud').hidden = true; $('death').hidden = true; $('title').hidden = true;
+  $('hud').hidden = true; $('death').hidden = true; deathSceneOff(); $('title').hidden = true;
+  rewardDropCamp(); rewardPreload(false);
   UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); saveLocal(); cloudFlush();
   { const zf = Math.min(4, Math.floor((UI.floor - 1) / 5)); zoneHide(); for (let z = 0; z < 5; z++) if (z !== zf) sceneDrop('zone' + z); campScene(); if (!S.pixel) sceneLoad('zone' + zf); }   // 3.7: keep only the card the floor picker shows (and the next descent may want)
   openPanel('camp');
@@ -826,7 +857,40 @@ function announceFloor() {
   if (!card) { banner(a, b); return; }
   zoneCard(zi, G.map.theme.name, G.omen ? a + ' · ' + b.toLowerCase() : P.kills === 0 ? b : G.floor <= 25 ? 'Floors ' + (zi * 5 + 1) + ' to ' + (zi * 5 + 5) + (G.floor > zi * 5 + 1 ? ' · floor ' + G.floor : '') : 'Floor ' + G.floor);
 }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; }
+function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + G.slain : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; deathScene(); }
+/* ---- 3.8 Reward: where the hero fell. The painting has no figure; the hero's own last painted frame, in the gear worn, is laid onto its lit patch.
+   The words and the button are there at once, as before; the scene fades in under them after the in-world death has played. ---- */
+const DEATH_SPOT = [54, 55, 46];   // centre x%, centre y% and width% of the hero on the death painting (entered by eye from shots/scene-death.jpg)
+let deathT = 0;
+function deathSceneOff() { clearTimeout(deathT); const d = $('death'); if (!d) return; d.classList.remove('scene'); const s = d.querySelector('.dscene'); if (s) s.hidden = true; }
+function deathScene() {
+  deathSceneOff(); if (S.pixel || typeof SCENE_SRC === 'undefined' || !SCENE_SRC.death) return;
+  const t0 = performance.now();
+  sceneLoad('death', sc => {
+    if (!sc || S.pixel || G.mode !== 'dead' || $('death').hidden) return;
+    const box = $('death').querySelector('.dscene'), cv = $('deathHero'); if (!box || !cv) return;
+    box.style.backgroundImage = 'url(' + sc.url + ')';
+    cv.style.left = DEATH_SPOT[0] + '%'; cv.style.top = DEATH_SPOT[1] + '%'; cv.style.width = DEATH_SPOT[2] + '%';
+    try { deathDraw(cv); } catch (e) { /* the place without the hero is still the place */ }
+    box.hidden = false; clearTimeout(deathT);
+    deathT = setTimeout(() => { if (G.mode === 'dead' && !S.pixel && !$('death').hidden) $('death').classList.add('scene'); }, Math.max(0, 700 - (performance.now() - t0)));
+  });
+}
+// the hero lying where they fell: the last painted death frame (with helm, chest, gloves and boots), or the standing painting turned on its side; weapon and off-hand beside
+function deathDraw(cv) {
+  const x = cv.getContext('2d'), Z = cv.width; x.clearRect(0, 0, Z, Z); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  const E = P.equip, icon = it => it ? pic(itemKey(it)) : null, glow = it => it && it.rar >= 3 ? RAR[it.rar].col : null;
+  // an item lying flat on the stone: turned, and squashed top to bottom as seen from above at a slant
+  const lay = (img, cx, cy, w, rot, flat, col) => { x.save(); x.translate(cx, cy); x.scale(1, flat); x.rotate(rot); if (col) { x.shadowColor = col; x.shadowBlur = 14; } x.drawImage(img, -w / 2, -w / 2, w, w); x.restore(); };
+  const sh = (cx, cy, rx, ry, a) => { x.fillStyle = 'rgba(0,0,0,' + a + ')'; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, 6.283); x.fill(); };
+  sh(Z * 0.5, Z * 0.64, Z * 0.44, Z * 0.11, 0.45);
+  const oh = icon(E.offhand); if (oh) lay(oh, Z * 0.2, Z * 0.6, Z * 0.3, -0.35, 0.6, glow(E.offhand));
+  const A = !S.still ? heroAnim() : null, D = A && A.M.acts && A.M.acts.death; let body = null;
+  if (D && D[0] && D[0].length) body = heroFrame(A, D[0][D[0].length - 1]);
+  if (body) x.drawImage(body, 0, -Z * 0.15, Z, Z);   // the last death frame lies in the bottom third of its cell: lift it onto the shadow
+  else { const b = heroArt(0); if (b) { x.save(); x.translate(Z / 2, Z * 0.56); x.rotate(1.43); x.drawImage(b, -Z * 0.39, -Z * 0.39, Z * 0.78, Z * 0.78); x.restore(); } }
+  const w = icon(E.weapon); if (w) lay(w, Z * 0.7, Z * 0.79, Z * 0.36, 0.5, 0.75, glow(E.weapon));
+}
 function refreshHud() {
   _hudDirty = false;
   $('bagN').textContent = P.inv.length + '/' + INV_MAX; $('bagN').className = P.inv.length >= INV_MAX ? 'full' : ''; $('bagUp').hidden = !(G.bagUp > 0);

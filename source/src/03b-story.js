@@ -28,9 +28,10 @@ function storyDeath() { const s = P.story; if (!s || G.rift) return; s.dl.unshif
 
 /* ---- the lore card: a few lines shown over the dungeon without stopping it ---- */
 let loreT = 0, loreNext = null;
-function showLore(kick, title, text, ms, next) {
-  const el = $('lore'); if (!el) return;
-  el.innerHTML = `<small>${esc(kick)}</small><b>${esc(title)}</b><p>${esc(text)}</p>${next ? '<i>Tap for the rule of this floor</i>' : ''}`;
+function showLore(kick, title, text, ms, next, face) {
+  const el = $('lore'); if (!el) return; const fp = face ? facePic(face, 64) : '';
+  el.classList.toggle('hasface', !!fp);
+  el.innerHTML = `${fp}<small>${esc(kick)}</small><b>${esc(title)}</b><p>${esc(text)}</p>${next ? '<i>Tap for the rule of this floor</i>' : ''}`;
   el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   const b = Math.round(el.getBoundingClientRect().bottom); UI.loreB = b;
   document.body.classList.add('loreon'); document.body.style.setProperty('--loreb', (b + (G.boss || G.mini ? 76 : 36)) + 'px');
@@ -111,7 +112,7 @@ function echoFind(p) {
   const f = p.f, E = ECHOES[f], s = P.story; p.used = true; if (!E) return;
   if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; }
   ring(p.x, p.y, 1.6, '#9fd8ff', 0.6); parts(p.x, p.y, 14, '#eaf6ff', 4); sfx('lore');
-  showLore('Echo · floor ' + f, E[0], E[1], 15000);
+  showLore('Echo · floor ' + f, E[0], E[1], 15000, null, ECHO_FACE[f]);
   if (Object.keys(s.e).length >= ECHO_COUNT) sparkGain('tale', p.x, p.y);
   hudDirty(); saveLocal();
 }
@@ -210,7 +211,7 @@ const OM = {
         if (!holdNear(p, dt, 1.05, 1)) continue;
         p.used = true; o.n++; const g = G.allies.find(a => a.who === p.who && !a.dead);
         if (g) { g.dead = true; parts(g.x, g.y, 16, '#9fe0d0', 4); ring(g.x, g.y, 1.2, '#9fe0d0', 0.6); }
-        sfx('lore'); showLore('The Lantern Company', COMPANY[p.who][0], COMPANY[p.who][1], 9000);
+        sfx('lore'); showLore('The Lantern Company', COMPANY[p.who][0], COMPANY[p.who][1], 9000, null, p.who);
         if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
       }
     },
@@ -370,13 +371,13 @@ function storyBoss(e, f) {
   if (e.fin) {
     const F = G.fin; s.fin = 1; if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
     for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
-    later(1.8, () => { if (G.mode === 'dungeon' && G.fin) showLore('Floor 25', 'She kneels', 'Take what she dropped. Then stand in the light of the First Flame.', 13000); });
+    later(1.8, () => { if (G.mode === 'dungeon' && G.fin) showLore('Floor 25', 'She kneels', 'Take what she dropped. Then stand in the light of the First Flame.', 13000, null, 'ysolde'); });
     return;
   }
   const ch = f / 5 - 1, C = CHAPTERS[ch]; if (f > 20 || f % 5 !== 0 || !C) return;
   const first = !s.b[f]; if (first) { s.b[f] = 1; s.nw['b' + f] = 1; }
   sparkGain('b' + f, e.x, e.y);
-  if (first) later(2.4, () => { if (G.mode === 'dungeon') showLore('Chapter ' + C.n + ' · answered', C.q, C.a, 20000); });
+  if (first) later(2.4, () => { if (G.mode === 'dungeon') showLore('Chapter ' + C.n + ' · answered', C.q, C.a, 20000, null, BOSS_FACE[ch]); });
 }
 
 /* ---- floor 25: the Last Lantern and the First Flame ---- */
@@ -385,8 +386,9 @@ function finaleSetup(m) {
   F.prop = { k: 'flame', x: F.x, y: F.y, used: true }; G.props.push(F.prop);
   if (s.fin && !s.end) {
     for (const e of G.ens) if (e.boss) e.dead = true; G.ens = G.ens.filter(e => !e.dead); G.boss = null; F.phase = 'down';
-    showLore('Floor 25', 'The First Flame', 'She is still kneeling where you left her. The Flame waits.', 10000);
-  } else showLore('Floor 25', 'The First Flame', FINALE.intro, 11000);
+    showLore('Floor 25', 'The First Flame', 'She is still kneeling where you left her. The Flame waits.', 10000, null, 'ysolde');
+  } else showLore('Floor 25', 'The First Flame', FINALE.intro, 11000, null, 'ysolde');
+  sceneLoad('end');
 }
 function finaleGutter(e) {
   const F = G.fin; if (!F) return;
@@ -398,7 +400,7 @@ function finaleUpdate(dt) {
   const F = G.fin, pl = G.pl, b = G.boss;
   if (F.cool > 0) F.cool -= dt;
   if (b && !b.dead && b.fin) {
-    const fr = b.hp / b.maxHp, say = i => toast('"' + FINALE.lines[i] + '"', '#ffd27a', 6500);
+    const fr = b.hp / b.maxHp, say = i => toast('"' + FINALE.lines[i] + '"', '#ffd27a', 6500, facePic('ysolde', 32));
     if (b.aggro && F.said === 0) { F.said = 1; say(0); } else if (fr < 0.66 && F.said === 1) { F.said = 2; say(1); } else if (fr < 0.33 && F.said === 2) { F.said = 3; say(2); }
   }
   if (F.dark > 0) {
@@ -417,7 +419,7 @@ function finChoose(id) {
   const s = P.story, E = ENDINGS[id]; if (!E || (id === 'kindle' && sparkCount() < SPARK_MAX)) return false;
   s.end = id; s.won = (s.won || 0) + 1; s.nw.end = 1; P.maxFloor = Math.max(P.maxFloor, LAST_FLOOR + 1);
   const F = G.fin; if (F) { F.phase = 'done'; if (G.map && !G.map.stairs) G.map.stairs = { x: F.x, y: F.y + 2.5 }; }
-  recalc(); checkFeats(); saveLocal(); sfx('legend');
+  recalc(); checkFeats(); saveLocal(); sfx('legend'); if (SCENE_SRC['end_' + id]) sceneLoad('end_' + id);
   return true;
 }
 
@@ -567,7 +569,7 @@ function descentHTML() {
   return `<div class="slab descent"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">The Descent</b><span class="hint">floor ${f} of ${LAST_FLOOR}</span></div>
     <div class="dbar"><i style="width:${Math.round(f / LAST_FLOOR * 100)}%"></i></div>
     <p class="hint">${line}</p>
-    <div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button></div></div>`;
+    <div class="row"><button type="button" class="btn" data-act="tab" data-t="chron">Chronicle${storyNew() ? '<span class="ndot"></span>' : ''}<small>Sparks ${sparkCount()}/${SPARK_MAX} · Echoes ${Object.keys(s.e).length}/${ECHO_COUNT}</small></button>${hallReady() ? `<button type="button" class="btn" data-act="modal" data-k="feats">Trophy hall${trophyCount() > (P.th | 0) ? '<span class="ndot"></span>' : ''}<small>${trophyCount()} of ${TROPHIES.length} trophies</small></button>` : `<button type="button" class="btn" data-act="modal" data-k="feats">Feats<small>${FEATS.filter(f => P.feats[f[0]]).length} of ${FEATS.length}</small></button>`}</div></div>`;
 }
 function floorNote(f) {
   const s = P.story, D = OMENS[f]; let t = '';
@@ -583,17 +585,18 @@ function chronHTML() {
     <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
     <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
     <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
-  if (s.end) h += `<div class="slab chap notip"><div class="entry answer${s.nw.end ? ' new' : ''}" style="border-top:0"><small>Ending · ${ENDINGS[s.end].title}</small><p>${ENDINGS[s.end].text}</p><p class="spk">Boon: ${ENDINGS[s.end].boon}.</p></div></div>`;
+  if (s.end) h += `<div class="slab chap notip"><div class="entry answer${s.nw.end ? ' new' : ''}" style="border-top:0">${finPic(SCENE_SRC['end_' + s.end] ? 'end_' + s.end : 'end', 'chron')}<small>Ending · ${ENDINGS[s.end].title}</small><p>${ENDINGS[s.end].text}</p><p class="spk">Boon: ${ENDINGS[s.end].boon}.</p></div></div>`;
   CHAPTERS.forEach((C, i) => {
     const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '', miss = 0;
     for (let f = C.from; f <= C.to; f++) {
-      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">written by ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
+      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">${facePic(ECHO_FACE[f], 36)}written by ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }
     if (miss) body += `<div class="entry miss"><small>${miss} more ${miss === 1 ? 'note' : 'notes'} to find on these floors</small></div>`;
     all++; const ans = i < 4 ? !!s.b[C.to] : !!s.fin; if (ans) have++; if (s.nw['b' + C.to]) fresh = true;
-    body += ans ? `<div class="entry answer${s.nw['b' + C.to] ? ' new' : ''}"><small>${i < 4 ? 'Answered · spark kindled' : 'Answered at the First Flame'}</small><p>${C.a}</p></div>` : `<div class="entry miss"><small>The answer</small><p>${i < 4 ? 'Held by whatever guards floor ' + C.to + '.' : 'At the bottom of the stair.'}</p></div>`;
+    const bf = ans ? facePic(BOSS_FACE[i], 56, 'fl') : '';
+    body += ans ? `<div class="entry answer${bf ? ' hasface' : ''}${s.nw['b' + C.to] ? ' new' : ''}">${bf}<small>${i < 4 ? 'Answered · spark kindled' : 'Answered at the First Flame'}</small><p>${C.a}</p></div>` : `<div class="entry miss"><small>The answer</small><p>${i < 4 ? 'Held by whatever guards floor ' + C.to + '.' : 'At the bottom of the stair.'}</p></div>`;
     h += `<div class="slab chap${reached ? '' : ' locked'}"><button type="button" class="chead" data-act="chap" data-i="${i}" ${reached ? '' : 'disabled'}><b>${C.n} · ${reached ? C.name : 'Not yet reached'}${fresh && open !== i ? '<span class="ndot"></span>' : ''}</b><small>floors ${C.from} to ${C.to}${reached ? ' · ' + have + ' of ' + all + ' found' : ''}</small></button>`;
     if (reached && open === i) { h += `<p class="q">${C.q}</p><div class="notip">${body}</div>`; for (let f = C.from; f <= C.to; f++) { delete s.nw['e' + f]; delete s.nw['o' + f]; delete s.nw['b' + f]; } }
     h += `</div>`;
@@ -601,15 +604,23 @@ function chronHTML() {
   delete s.nw.sparks; delete s.nw.end;
   return h + `<p class="hint">A pale arrow points to an unread echo when you are near one. An omen's rule is shown when you arrive on its floor.</p>`;
 }
+// 3.8: the finale's painting as a band at the head of the card, when it is in (asked for, and the card redrawn, when it is not)
+function finPic(name, cls) {
+  if (S.pixel || typeof SCENE_SRC === 'undefined' || !SCENE_SRC[name]) return '';
+  const sc = SCENES[name];
+  if (!sc || !sc.ok) { sceneLoad(name, v => { if (!v) return; if (UI.modal && UI.modal.kind === 'fin') renderModal(); else if (cls === 'chron' && UI.tab === 'chron') renderPanel(); }); return ''; }
+  return `<div class="finpic${cls ? ' ' + cls : ''}" style="background-image:url(${sc.url})"></div>`;
+}
 function finModalHTML(M) {
   const s = P.story, n = sparkCount();
-  if (M.page === 0) return `<small class="kick">The Last Lantern</small><h4>Ysolde Varn</h4><p class="notip">${FINALE.truth}</p><div class="mrow"><button type="button" class="btn" data-act="mclose">Not yet</button><button type="button" class="btn go" data-act="mnext">Choose</button></div>`;
+  if (M.page === 0) return `${facePic('ysolde', 96, 'fin0')}<small class="kick">The Last Lantern</small><h4>Ysolde Varn</h4><p class="notip">${FINALE.truth}</p><div class="mrow"><button type="button" class="btn" data-act="mclose">Not yet</button><button type="button" class="btn go" data-act="mnext">Choose</button></div>`;
   if (M.page === 1) {
     const opt = k => { const E = ENDINGS[k], lock = k === 'kindle' && n < SPARK_MAX; return `<button type="button" class="choice${s.end === k ? ' on' : ''}" data-act="finchoose" data-k="${k}" ${lock ? 'disabled' : ''}><b>${E.label}</b><span>${lock ? 'You carry ' + n + ' of ' + SPARK_MAX + ' sparks. The Flame needs every one.' : E.sub}</span><small>${E.title} · ${E.boon}</small></button>`; };
-    return `<small class="kick">The First Flame</small><h4>What will you do with it?</h4>${s.end ? `<p class="notip">You chose before: ${ENDINGS[s.end].title}. The Flame is patient. Choose again, or leave it as it is.</p>` : ''}${opt('carry')}${opt('keep')}${opt('kindle')}<button type="button" class="btn" data-act="mclose">${s.end ? 'Leave it as it is' : 'Not yet'}</button>`;
+    const fp = finPic('end');
+    return `${fp}<small class="kick${fp ? ' onpic' : ''}">The First Flame</small><h4${fp ? ' class="onpic"' : ''}>What will you do with it?</h4>${s.end ? `<p class="notip">You chose before: ${ENDINGS[s.end].title}. The Flame is patient. Choose again, or leave it as it is.</p>` : ''}${opt('carry')}${opt('keep')}${opt('kindle')}<button type="button" class="btn" data-act="mclose">${s.end ? 'Leave it as it is' : 'Not yet'}</button>`;
   }
-  const E = ENDINGS[s.end];
-  return `<small class="kick">The descent is complete</small><h4>${E.title}</h4><p class="notip">${E.text}</p>
+  const E = ENDINGS[s.end], fp = finPic(SCENE_SRC['end_' + s.end] ? 'end_' + s.end : 'end');
+  return `${fp}<small class="kick${fp ? ' onpic' : ''}">The descent is complete</small><h4${fp ? ' class="onpic"' : ''}>${E.title}</h4><p class="notip">${E.text}</p>
     <div class="kv two"><span>Time in the dungeon</span><b>${playTime()}</b><span>Deaths</span><b>${P.deaths}</b><span>Monsters slain</span><b>${fmt(P.kills)}</b><span>Sparks</span><b>${n} of ${SPARK_MAX}</b><span>Echoes found</span><b>${Object.keys(s.e).length} of ${ECHO_COUNT}</b><span>Level</span><b>${P.level}${P.pg.lvl ? ' · P' + P.pg.lvl : ''}</b></div>
     <p class="hint">Your boon: ${E.boon}. ${FINALE.after}${n < SPARK_MAX ? ' You may return to floor 25 and choose again; with every spark in hand, a third choice opens.' : ''}</p>
     <div class="mrow"><button type="button" class="btn" data-act="mclose">Stay a while</button><button type="button" class="btn go" data-act="finhome">Return to the Last Fire</button></div>`;

@@ -452,10 +452,10 @@ const DRESS_TALL = ['d_pillar', 'd_pillar', 'd_icepillar', 'd_pillar', 'd_obelis
 const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 // the camp painting's stations, entered by eye from screenshots: [tab, label, centre x %, centre y %, width %, height % of the scene, the system that must be open].
 // The whole box is the button; its name plate hangs from its foot. A station whose system is not open yet is not there at all.
-const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27]];
+const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.7.0';
+const VERSION = '3.8.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -464,7 +464,7 @@ const GUIDE = [
   ['Loot', `<p>Gear comes in grades. <b>Common</b> is scrap. <b style="color:#6f9bff">Magic</b> has one stat line. <b style="color:#f4d24a">Rare</b> has two or three and is the backbone of your gear. <b style="color:#ff8b2b">Legendary</b> carries a power that changes how a skill works. <b style="color:#3fd070">Set</b> pieces join two schools when you wear them together.</p><p>Every piece says one word against what you wear: <b style="color:#8fdc4a">Upgrade</b>, <b style="color:#e8584a">Downgrade</b> or <b style="color:#e0b23c">Different</b>, which means it is your call. Under it are Damage and Toughness. Tap Details for the rest.</p><p>Each floor gives a handful of pieces, at least one of them Rare, mostly rolled for your hero. Legendaries come every few floors.</p>`],
   ['Forge and gems', `<p><b>Salvage</b> turns gear into materials; you can do it from the start and the materials keep. The <b>Forge</b> opens on floor 8. <b>Temper</b> adds 8% damage or armor a level, up to +10. <b>Reroll one stat line</b> swaps a line for another kind, and binds the piece to that one line. You can raise Common to Magic and Magic to Rare. These sit under Details on an item's card.</p><p><b>Reawaken</b> lifts a legendary or set piece to your current depth for a Soul Ember. <b>Recast</b> turns a set piece into another piece of its set.</p><p><b>Gems</b> drop from floor 11 and do the same in any socket: Ruby adds damage, Sapphire adds life, Emerald adds recovery. Three of a kind join into the next grade on their own. <b>Legendary gems</b> are bought and ranked up with rift shards.</p><p>The <b>gambler</b> (from floor 17) takes Arcane Dust for a mystery piece of the slot you name. He is for filling a slot, not for finding legendaries.</p>`],
   ['Skills and runes', `<p>You start with one skill. A second comes on floor 2, and from floor 3 you spend skill points in Skills. Points you earn before then are kept. Your own school is open from the start; the other three open on floor 10.</p><p>Skills rank up to 5. From floor 6 every active skill you know takes one of three <b>runes</b> that change its shape. Swap them any time you are out of a fight. <b>Respec</b> at camp is free: every attribute and skill point comes back.</p><p><b>Talents</b> open on floor 13: every five levels pick one of three, each with an upside and a cost, and swap freely at camp. <b>Attribute points</b> are spent for you as you level unless you switch Auto off in Hero.</p><p>A <b>legendary power</b> changes a skill's rules. Salvage a legendary to keep its power in the <b>Codex</b>, and bind one Weapon, Armor and Jewel power at camp for free. The slots open at floors 10, 15 and 25.</p>`],
-  ['The dungeon', `<p>A boss guards every fifth floor. <b>Elites</b> carry one or two powers named in their title; <b>mini-bosses</b> carry three and guard the stairs.</p><p><b>Hoarders</b> flee with a sack of gold and vanish after 14 seconds. <b>Cursed chests</b> start three timed waves. <b>Shrines</b> grant a minute-long blessing. A <b>cracked wall</b> that glints hides a vault: strike it.</p><p>Spike plates flash red before they fire and hurt monsters too. Vents blast their zone's element. <b>Red barrels</b> explode.</p>`],
+  ['The dungeon', `<p>A boss guards every fifth floor. <b>Elites</b> carry one or two powers named in their title; <b>mini-bosses</b> carry three and guard the stairs.</p><p><b>Hoarders</b> flee with a sack of gold and vanish after 14 seconds. <b>Cursed chests</b> start three timed waves. <b>Shrines</b> grant a minute-long blessing. A <b>cracked wall</b> that glints hides a vault: strike it.</p><p>Spike plates flash red before they fire and hurt monsters too. Vents blast their zone's element. <b>Red barrels</b> explode.</p><p>Your deeds stand in the trophy hall. Open it from the camp, or from System.</p>`],
   ['Endgame', `<p><b>Keystones</b> drop from bosses on floor 10 and deeper, mini-bosses, elites and cursed chests. From floor 18 one opens a <b>rift</b>: four minutes to kill enough to draw out the Guardian and slay it. Sealing it in time pays rift shards and unlocks the next rank.</p><p>Killing the floor 20 boss unlocks <b>Dread</b>. Each tier gives monsters 45% more life and 22% more damage, and gives you more experience, gold and magic find, with loot three levels higher.</p><p>The <b>daily trial</b> (from floor 20) is one floor, laid out the same for everyone, with a mutator that changes each day. From floor 19 you pick an <b>Ember boon</b> before each floor of a descent. <b>Hardcore</b> heroes die for good.</p>`],
 ];
 const TOUR = [
@@ -484,6 +484,36 @@ const FEATS = [
   ['rift', 'Riftsealer', 'Seal a rift in time.', () => P.riftMax >= 1], ['rift10', 'Riftwalker', 'Seal a rank 10 rift.', () => P.riftMax >= 10], ['dread', 'Unafraid', 'Unlock Dread.', () => P.dreadMax >= 1], ['daily3', 'Devoted', 'Clear the daily trial 3 days running.', () => P.daily.streak >= 3],
   ['hc10', 'Fearless', 'Reach floor 10 on a hardcore hero.', () => P.hc && P.maxFloor >= 10],
 ];
+
+/* ---- 3.8 the trophy hall: twenty places, each earned from records the save already keeps. f: the feats it stands for, in level order (every feat is in exactly one).
+   has(): earned at all (default: any of its feats). un: the system that must be open before the place is even named. zone: a boss the hero must have come near. n(): the count line. ---- */
+const TROPHIES = [
+  { k: 'crown', name: 'The Hollow Crown', f: ['boss'], zone: 0, has: () => !!P.story.b[5], say: 'Taken from the Bone King on floor 5.' },
+  { k: 'fang', name: "The Broodmother's Fang", f: [], zone: 1, has: () => !!P.story.b[10], say: 'Cut from the Broodmother on floor 10.' },
+  { k: 'phylactery', name: "The Lich's Phylactery", f: [], zone: 2, has: () => !!P.story.b[15], say: 'Cracked on floor 15. The cold inside has not gone out.' },
+  { k: 'horn', name: "The Pit Lord's Horn", f: [], zone: 3, has: () => !!P.story.b[20], say: 'Broken from the Pit Lord on floor 20.' },
+  { k: 'lantern', name: 'The Last Lantern', f: [], zone: 4, has: () => !!P.story.fin, say: 'She kept it lit for sixty years.' },
+  { k: 'flame', name: 'The First Flame', f: ['won', 'kindle'], zone: 4, say: 'You reached the bottom of the stair and chose.', n: () => P.story.end ? ENDINGS[P.story.end].title : '' },
+  { k: 'pages', name: 'Found Pages', f: ['echo1', 'echoes'], n: () => Object.keys(P.story.e).length + ' of ' + ECHO_COUNT + ' echoes' },
+  { k: 'candles', name: 'The Omen Candles', f: ['omens'], has: () => Object.keys(P.story.o).length > 0, n: () => Object.keys(P.story.o).length + ' of ' + OMEN_FLOORS.length + ' omens seen' },
+  { k: 'sparks', name: 'Jar of Sparks', f: [], has: () => sparkCount() > 0, n: () => sparkCount() + ' of ' + SPARK_MAX + ' sparks' },
+  { k: 'skulls', name: 'The Tally', f: ['first', 'k1000', 'k5000'], n: () => fmt(P.kills) + ' monsters slain' },
+  { k: 'depth', name: 'The Waymarker', f: ['f10', 'f21', 'f30'], n: () => 'deepest floor ' + P.maxFloor },
+  { k: 'laurel', name: "The Veteran's Helm", f: ['l20', 'l40', 'pg10'], n: () => 'level ' + P.level + (P.pg.lvl ? ' · paragon ' + P.pg.lvl : '') },
+  { k: 'legend', name: 'The Legend Rack', f: ['leg'], n: () => opened('codex') ? codexCount() + ' powers in the Codex' : '' },
+  { k: 'regalia', name: 'Full Regalia', f: ['set'], un: 'sets' },
+  { k: 'hammer', name: "The Master's Hammer", f: ['plus'], un: 'forge' },
+  { k: 'gem', name: 'The Perfect Stone', f: ['gem'], un: 'sock' },
+  { k: 'hunt', name: "The Hunter's Sack", f: ['hoard', 'mini'], n: () => P.cnt.hoard + ' hoarders · ' + P.cnt.mini + ' named foes' },
+  { k: 'vault', name: 'The Broken Lock', f: ['vault', 'curse'], n: () => P.cnt.vault + ' vaults · ' + P.cnt.curse + ' curses broken' },
+  { k: 'rift', name: 'The Rift Shard', f: ['rift', 'rift10', 'dread', 'daily3'], un: 'rifts', n: () => 'highest rift ' + (P.riftMax || 0) },
+  { k: 'hc', name: 'The Fearless Helm', f: ['hc10'], hc: 1 },
+];
+// where each trophy stands on the hall painting: [x%, y% (where it stands: its base), width%]. Entered by eye from the painting (shots/scene-hall.jpg).
+const HALL_SPOTS = { pages: [23, 26.5, 12], candles: [41, 26.5, 12], sparks: [59, 26.5, 12], laurel: [77, 26.5, 12],
+  skulls: [17, 42.5, 11], depth: [33.5, 42.5, 11], legend: [50, 42.5, 11], regalia: [66.5, 42.5, 11], hammer: [83, 42.5, 11],
+  gem: [17, 58, 11], hunt: [33.5, 58, 11], vault: [50, 58, 11], rift: [66.5, 58, 11], hc: [83, 58, 11],
+  flame: [50, 67.25, 12], crown: [10, 76.5, 13], fang: [30, 76.5, 13], phylactery: [50, 76.5, 13], horn: [70, 76.5, 13], lantern: [90, 76.5, 13] };
 
 /* ---- talents: one keystone of three every five levels. Each has an upside and a downside. ---- */
 const TALENTS = [

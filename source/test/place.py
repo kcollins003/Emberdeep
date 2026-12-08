@@ -36,7 +36,7 @@ with sync_playwright() as p:
     # ---- camp scene: a hero with the forge and trader open
     ev("__hero(12,'warrior'); recalc(); P.note36=0; P.unq=[]; enterCamp(); UI.runMsg=''; renderPanel()"); page.wait_for_timeout(900); ev("renderPanel()"); page.wait_for_timeout(200)
     chk('camp scene shown', ev("document.body.classList.contains('camped') && !!document.querySelector('.campscene') && !!document.querySelector('#pbody h3 small')"))
-    spots = ev("[...document.querySelectorAll('.spot')].map(e=>e.dataset.t)"); chk('camp stations (floor 12)', sorted(spots) == sorted(['forge', 'trade', 'bag', 'stash', 'chron']), spots)
+    spots = ev("[...document.querySelectorAll('.spot[data-t]')].map(e=>e.dataset.t)"); chk('camp stations (floor 12)', sorted(spots) == sorted(['forge', 'trade', 'bag', 'stash', 'chron']), spots)
     dy = ev("(()=>{const r=document.querySelector('[data-act=descend]').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]})()"); chk('Descend visible without scrolling at 390x844', dy[1] < dy[2], dy)
     chk('camp canvas idle behind the panel', ev("(()=>{ let n=0; const o=ctx.drawImage; ctx.drawImage=function(){n++; return o.apply(this,arguments)}; render(); ctx.drawImage=o; return n===0 })()"))
     page.screenshot(path='shots/place-camp.png')
@@ -48,7 +48,7 @@ with sync_playwright() as p:
         if t == 'forge': page.screenshot(path='shots/place-camp-tabs.png')
     # a hero before floor 8: no forge or trader in the picture, and tapping where they stand opens nothing
     ev("P.maxFloor=3; P.unl={}; unlockCheck(true); UI.tab='camp'; UI.floor=3; renderPanel(); $('pbody').scrollTop=0"); page.wait_for_timeout(250)
-    spots = ev("[...document.querySelectorAll('.spot')].map(e=>e.dataset.t)"); chk('locked stations hidden (floor 3)', 'forge' not in spots and 'trade' not in spots, spots)
+    spots = ev("[...document.querySelectorAll('.spot[data-t]')].map(e=>e.dataset.t)"); chk('locked stations hidden (floor 3)', 'forge' not in spots and 'trade' not in spots, spots)
     for t, c in [('forge', 0), ('trade', 1)]:
         pt = ev(f"(()=>{{const r=document.querySelector('.campscene').getBoundingClientRect(), c=CAMP_SPOTS[{c}]; return [r.left+r.width*c[2]/100, r.top+r.height*c[3]/100]}})()")
         page.touchscreen.tap(pt[0], pt[1]); page.wait_for_timeout(250); chk('locked ' + t + ' does nothing', ev("UI.tab") == 'camp' and not ev("UI.modal") and ev("$('tip').hidden"), ev("UI.tab"))

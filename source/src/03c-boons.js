@@ -56,12 +56,12 @@ function boonAfter() { const U = UI.boon; if (!U) return; UI.boon = null; U.next
 function boonListHTML() {
   const B = boonsOn(); if (!B || !boonCount()) return '';
   const rows = [];
-  for (const id in B.st) { const D = BOONS[id]; rows.push(`<b style="color:${D.pact ? '#b46cff' : '#e2622b'}">${D.name}${B.st[id] > 1 ? ' ×' + B.st[id] : ''}</b> ${D.desc}`); }
-  for (const id in B.sk) rows.push(`<b style="color:${SCHOOL_COL[SKILLS[id].school] || '#e0b23c'}">${SKILLS[id].name} +${B.sk[id]}</b>`);
-  for (const p in B.pw) { const L = LEGEND_BY_POWER[p]; rows.push(`<b style="color:#ff8b2b">Echo of ${L.name}</b> ${L.desc}`); }
+  for (const id in B.st) { const D = BOONS[id]; rows.push(boonPic({ t: 'stat', id }, 28) + `<b style="color:${D.pact ? '#b46cff' : '#e2622b'}">${D.name}${B.st[id] > 1 ? ' ×' + B.st[id] : ''}</b> ${D.desc}`); }
+  for (const id in B.sk) rows.push(boonPic({ t: 'skill', id }, 28) + `<b style="color:${SCHOOL_COL[SKILLS[id].school] || '#e0b23c'}">${SKILLS[id].name} +${B.sk[id]}</b>`);
+  for (const p in B.pw) { const L = LEGEND_BY_POWER[p]; rows.push(boonPic({ t: 'power', id: p }, 28) + `<b style="color:#ff8b2b">Echo of ${L.name}</b> ${L.desc}`); }
   return `<div class="slab"><b>Embers this descent</b><p class="hint">Kept until you return to camp or fall.</p>${rows.map(r => `<p class="boonrow">${r}</p>`).join('')}</div>`;
 }
 function boonModalHTML() {
   const U = UI.boon; if (!U) return '';
-  return `<h4>Choose an ember</h4><p class="hint">One of these goes down with you. It lasts until this descent ends.</p>` + U.opts.map((o, i) => { const I = boonInfo(o); return `<button type="button" class="boon" data-act="boon" data-i="${i}" style="border-color:${I.col}"><small style="color:${I.col}">${I.kind}</small><b>${I.name}</b><span>${I.desc}</span></button>`; }).join('') + (boonCount() ? `<p class="sub" style="margin-top:10px">Carrying ${Math.round(boonCount())} already. See them on the Hero tab.</p>` : '') + `<button type="button" class="btn" data-act="mclose" style="margin-top:8px">Take none</button>`;
+  return `<h4>Choose an ember</h4><p class="hint">One of these goes down with you. It lasts until this descent ends.</p>` + U.opts.map((o, i) => { const I = boonInfo(o), p = boonPic(o, 56); return `<button type="button" class="boon${p ? ' haspic' : ''}" data-act="boon" data-i="${i}" style="border-color:${I.col}">${p}<small style="color:${I.col}">${I.kind}</small><b>${I.name}</b><span>${I.desc}</span></button>`; }).join('') + (boonCount() ? `<p class="sub" style="margin-top:10px">Carrying ${Math.round(boonCount())} already. See them on the Hero tab.</p>` : '') + `<button type="button" class="btn" data-act="mclose" style="margin-top:8px">Take none</button>`;
 }
