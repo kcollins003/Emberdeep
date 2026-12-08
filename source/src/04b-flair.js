@@ -8,7 +8,7 @@ const GAIT = { bat: 'fly', imp: 'fly', ghost: 'float', wisp: 'float', lantern: '
 function juicy() { return S.juice !== false; }
 
 /* ---- painted art, when there is some: a strip of four poses per creature (ready, stride, wind-up, strike) ---- */
-const ART = {}; let UI_RING = null;
+const ART = {}; let UI_RING = null; const UI_IMG = {};   // 3.10.1: ui_mini, ui_chip (sheet 129)
 // the colour each painted creature was painted in: another monster on the same body is tinted from this
 const ART_BASE = { rat: '#7a6a58', skel: '#d9d2bd', zombie: '#6f8a58', bat: '#5a4a6a', spider: '#4a3d34', goblin: '#7fa04a', ogre: '#a88a5a', slime: '#5fae6a', ghost: '#a8dcf0', hound: '#8a2a1f', imp: '#d8452f', demon: '#9a2a22', mage: '#6a1f2a', bloat: '#8a9a4a', boneking: '#e6dfc8', lantern: '#a89c94' };
 const ART_OWN = { 'The Bone King': 'boneking', 'Broodmother': 'broodmother', 'The Frost Lich': 'lich', 'The Pit Lord': 'pitlord', 'Bone Archer': 'archer', 'Yeti': 'yeti', 'Ysolde, the Last Lantern': 'ysolde', 'Goblin Shaman': 'shaman', 'Horror': 'horror', 'Egg Clutch': 'p_eggs', 'Chain Anchor': 'p_anchor' };
@@ -17,13 +17,13 @@ function artLoad(src) {
   for (const key in src) {
     if (key.slice(0, 3) === 'bg_') continue;
     // painted interface pieces go to the stylesheet as variables; the orb ring is also kept as an image for the canvas
-    if (key.slice(0, 3) === 'ui_') { document.documentElement.style.setProperty('--' + key.replace('_', '-'), 'url(' + src[key] + ')'); if (key === 'ui_ring' || key === 'ui_banner') { const im = new Image(); im.onload = () => { if (key === 'ui_ring') UI_RING = im; else UI_BANNER = im; }; im.src = src[key]; } continue; }
+    if (key.slice(0, 3) === 'ui_') { document.documentElement.style.setProperty('--' + key.replace('_', '-'), 'url(' + src[key] + ')'); if (key === 'ui_ring' || key === 'ui_banner' || key === 'ui_mini' || key === 'ui_chip') { const im = new Image(); im.onload = () => { if (key === 'ui_ring') UI_RING = im; else if (key === 'ui_banner') UI_BANNER = im; else UI_IMG[key] = im; }; im.src = src[key]; } continue; }
     const im = new Image(), A = ART[key] = { ok: false, f: [], t: {} };
     im.onload = () => {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
         const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.cre = big === 1.7 ? 1 : 0; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
-        if (!/^(t\d|g_|d_|q_)/.test(key)) { const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s); c.w = w; }   // 3.7: tiles, decals and room dressing never flash white, so they keep no white copy
+        if (!/^(t\d|g_|d_|q_|c_|x_)/.test(key)) { const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s); c.w = w; }   // 3.7: tiles, decals and room dressing never flash white, so they keep no white copy
         A.f.push(c);
       }
       try { const d = A.f[0].getContext('2d').getImageData(0, 0, s, s).data; let top = 0; scan: for (let y = 0; y < s; y++) for (let x = 0; x < s; x += 2) if (d[(y * s + x) * 4 + 3] > 60) { top = y; break scan; } A.top = top / s; } catch (e) { A.top = 0.1; }
@@ -46,6 +46,19 @@ function artRim(c) {
     c.rim = o;
   } catch (e) { c.rim = null; }
   return c.rim;
+}
+// 3.10.1: a frozen creature is its own shape in ice (ICE_T through the tint path, cached per frame like any tint) with a pale rim made once per frame and kept on it
+const ICE_T = '#bfe8ff';
+function iceRim(c) {
+  if (!c || c.ice !== undefined) return c && c.ice;
+  try {
+    const s = c.width, o = document.createElement('canvas'); o.width = o.height = s; o.art = c.art; o.fk = c.fk; const x = o.getContext('2d'), sh = Math.max(2, Math.round(s / 64));
+    for (const [dx, dy] of [[-sh, 0], [sh, 0], [0, -sh], [0, sh]]) x.drawImage(c, dx, dy);
+    x.globalCompositeOperation = 'source-in'; x.fillStyle = '#f4fbff'; x.fillRect(0, 0, s, s);
+    x.globalCompositeOperation = 'destination-out'; x.drawImage(c, sh * 0.5, sh * 0.9);     // the rim is brightest on the upper side, where the light falls
+    c.ice = o;
+  } catch (e) { c.ice = null; }
+  return c.ice;
 }
 function artLum(hex) { const n = parseInt(hex.slice(1), 16); return (0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)) / 255; }
 // a recoloured copy of a strip: hue and saturation from the tint, light and shade from the painting
@@ -463,6 +476,7 @@ function flairZones(sx, sy, lit) {
       const n = z.k === 'meteor' ? 6 : 4; for (let i = 0; i <= n; i++) { const a = i * 2 * 6.283 / n * (n % 2 ? 1 : 0.5) + (n % 2 ? 0 : 0), px = Math.cos(i / n * 6.283 * (n === 6 ? 2 : 1)) * R * 0.78, py = Math.sin(i / n * 6.283 * (n === 6 ? 2 : 1)) * R * 0.78; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
       ctx.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ctx.beginPath(); ctx.moveTo(Math.cos(a) * R * 0.86, Math.sin(a) * R * 0.86); ctx.lineTo(Math.cos(a) * R, Math.sin(a) * R); ctx.stroke(); }
       ctx.restore();
+      if (z.fx !== undefined && k < 1 && sightOn()) { const h = Math.sin(k * 3.1416) * TS * 2.2, fx = sx(z.fx + (z.x - z.fx) * k), fy = sy(z.fy + (z.y - z.fy) * k) - TS * 0.3 - h; fxDraw('fx_p_flask', 0, fx, fy, TS * 0.8, t * 9, 1, null, true); }   // 3.10.1: the Sapper's fire flask, thrown in an arc
       if (z.k === 'meteor') { // the rock itself, falling out of the dark
         const h = (1 - k) * (1 - k) * TS * 7, mx = X + h * 0.35, my = Y - TS * 0.2 - h, r = TS * (0.28 + k * 0.22);
         ctx.fillStyle = 'rgba(0,0,0,' + (0.15 + k * 0.3).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(X, Y, R * 0.3 * (0.4 + k), R * 0.15 * (0.4 + k), 0, 0, 6.283); ctx.fill();
@@ -590,6 +604,7 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
         ctx.closePath(); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
         ctx.strokeStyle = hexA('#ffffff', 0.9 * (1 - k)); ctx.lineWidth = Math.max(DPR, TS * 0.05); ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(X, Y, R, Math.max(at, ah - 1.1), ah); ctx.stroke();
       }
+      if (f.arc > 5.5 && f.follow && G.pl && G.pl.whirl > 0 && sightOn()) { const d = G.pl.spin || 0, w = R * 1.15; fxDraw('fx_slash', Math.min(0.6, k), X + Math.cos(d) * R * 0.5, Y + Math.sin(d) * R * 0.5, w, d, 0.85, [1, 0.9]); }   // 3.10.1: the painted crescent turns with the whirlwind
       if (f.arc < 5.5) { const w = R * 1.15, hgt = Math.min(2.3, Math.max(0.9, f.arc)) * R * 0.95; fxDraw('fx_slash', k, X + Math.cos(f.dir) * R * 0.5, Y + Math.sin(f.dir) * R * 0.5, w, f.dir, 0.95, [1, hgt / w]); }
     }
     else if (f.k === 'ring') {
@@ -653,9 +668,9 @@ const BOSS_TITLE = { 'The Bone King': 'Warden of the Crypt', 'Broodmother': 'Que
 // called at the top of the world update. Returns true while the world should stand still.
 function flairIntro(dt) {
   const b = G.boss;
-  if (!FL.intro && b && b.aggro && !b.dead && !b._intro) { b._intro = 1; const bs = bossShown(b); if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) FL.intro = { e: b, t: 0, dur: 2.3, roar: false, name: bs.name, sub: bs.title || (b.name.slice(0, 8) === 'Guardian' ? 'It will not let you pass' : (CHAPTERS[Math.min(4, Math.floor((G.floor - 1) / 5))] || CHAPTERS[4]).name) }; bossMeet(b, FL.intro); }   // 3.10: the meeting is counted, and a line chosen, whether or not the entrance plays
+  if (!FL.intro && b && b.aggro && !b.dead && !b._intro) { b._intro = 1; trophyAsk(b); const bs = bossShown(b); if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) { const bn = $('banner'); if (bn) bn.classList.remove('show'); } if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) FL.intro = { e: b, t: 0, dur: 2.3, roar: false, name: bs.name, sub: bs.title || (b.name.slice(0, 8) === 'Guardian' ? 'It will not let you pass' : (CHAPTERS[Math.min(4, Math.floor((G.floor - 1) / 5))] || CHAPTERS[4]).name) }; bossMeet(b, FL.intro); }   // 3.10: the meeting is counted, and a line chosen, whether or not the entrance plays
   const I = FL.intro; if (!I) return false;
-  I.t += dt; if (I.t >= I.dur || I.e.dead || !G.pl || G.pl.dead) { FL.intro = null; return false; }
+  I.t += dt; if (I.t >= I.dur || I.e.dead || !G.pl || G.pl.dead) { FL.intro = null; if (bannerQ) { const q = bannerQ; bannerQ = null; banner(q[0], q[1]); } return false; }
   if (!I.roar && I.t > 0.55) { I.roar = true; I.e.castAt = G.time; I.e.face = G.pl.x < I.e.x ? -1 : 1; G.shake = 0.5; sfx('growl'); kick(Math.atan2(G.pl.y - I.e.y, G.pl.x - I.e.x), 0.25); fxPush({ k: 'shock', x: I.e.x, y: I.e.y, r: 3.2, col: ELCOL[I.e.el] || '#ffd9a0', dur: 0.6 }); light(I.e.x, I.e.y, 6, ELCOL[I.e.el] || '#ffd9a0', 0.7); }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.4);
   for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < f.dur);
@@ -679,6 +694,7 @@ function flairIntroDraw() {
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 function flairOverlay() {
+  if (sightSX) for (const f of G.fx) if (f.k === 'trophy') trophyRise(f, sightSX, sightSY);   // 3.10.1: over the light, so the kill's burst does not hide it
   flairIntroDraw();
   if (FL.flash > 0.01) { ctx.fillStyle = hexA(FL.flashCol, Math.min(0.6, FL.flash)); ctx.fillRect(0, 0, VW, VH); }
   if (FL.iris > 0) { const k = FL.iris, e = 1 - (1 - k) * (1 - k), R = Math.hypot(VW, VH) * 0.6 * e; ctx.fillStyle = '#060404'; ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.arc(heroSX, heroSY - TS * 0.3, Math.max(1, R), 0, 6.283, true); ctx.fill('evenodd'); ctx.strokeStyle = 'rgba(226,98,43,' + (0.7 * (1 - k)).toFixed(2) + ')'; ctx.lineWidth = DPR * 3; ctx.beginPath(); ctx.arc(heroSX, heroSY - TS * 0.3, Math.max(1, R), 0, 6.283); ctx.stroke(); }
@@ -825,6 +841,12 @@ function rewardRedraw() {
   } catch (e) { /* cosmetic */ } }, 10);
 }
 // emblems and faces are wanted on every floor and at camp; the death painting only in the dungeon
+// 3.10.1: one cell of a lazy atlas drawn on the game canvas (the same cell maths as atlasPic); false while the file is not in (it is asked for at most every 20 s)
+function atlasDraw(a, k, x, y, size) {
+  if (S.pixel || !atlasHas(a, k)) return false;
+  const sc = SCENES[a]; if (!sc || !sc.ok) { const now = Date.now(); if (!atlasAskT[a] || now - atlasAskT[a] > 20000) { atlasAskT[a] = now; sceneLoad(a); } return false; }
+  const M = SCENE_SRC[a], i = M.keys[k], C = M.cell, cols = M.cols; ctx.imageSmoothingEnabled = true; ctx.drawImage(sc.im, (i % cols) * C, Math.floor(i / cols) * C, C, C, x, y, size, size); ctx.imageSmoothingEnabled = false; return true;
+}
 function rewardPreload(dungeon) { if (S.pixel) return; sceneLoad('icons'); sceneLoad('faces'); if (dungeon) sceneLoad('death'); }
 function rewardDropCamp() { for (const n of ['death', 'end', 'end_kindle', 'end_carry', 'end_keep']) sceneDrop(n); }
 function relicPic(power, px, cls) { return atlasPic('icons', 'r_' + power, px, cls) || (typeof relicClass === 'function' && LEGEND_BY_POWER[power] ? atlasPic('icons', 'cx_' + relicClass(power), px, cls) : ''); }

@@ -14,7 +14,9 @@ function toast(txt, col, ms, pic, onTap) {
   setTimeout(() => d.remove(), ms || 2800);
 }
 let bannerT = 0;
-function banner(a, b) { const el = $('banner'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
+// 3.10.1: never over a boss entrance (a banner asked for during one waits for it to end); on the painted plaque when the art is on
+let bannerQ = null;
+function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.toggle('plq', sightOn() && !!document.documentElement.style.getPropertyValue('--ui-banner')); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
 
 /* ---- audio ---- */
 let actx = null, nbuf = null; const lastSfx = {};
@@ -201,7 +203,7 @@ function renderPanel() {
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
-  $('pfoot').innerHTML = `<span style="color:var(--gold)">Gold <b>${fmt(P.gold)}</b></span>` + Object.keys(MATS).map(k => `<span style="color:${MATS[k].col}">${MATS[k].name} <b>${P.mats[k] || 0}</b></span>`).join('');
+  $('pfoot').innerHTML = `<span style="color:var(--gold)">${curName('c_gold', 'Gold')} <b>${fmt(P.gold)}</b></span>` + Object.keys(MATS).map(k => `<span style="color:${MATS[k].col}">${curName(CUR_PIC[k], MATS[k].name)} <b>${P.mats[k] || 0}</b></span>`).join('');
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (UI.sheet) renderSheet();
 }
@@ -247,7 +249,7 @@ const TABS = {
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>`;
     const fire = atFireHTML(), nu = urList().length;
-    return (sc ? `<div class="campscene notip">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
+    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() : ''}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -396,7 +398,7 @@ function endgameHTML() {
     <p class="hint"><b style="color:#8fdc4a">${MUTS[di.mut][0]}.</b> ${MUTS[di.mut][1]} Purge every elite on a floor laid out the same for everyone today. The first clear each day pays a keystone, a rift shard and rare gear; after that you race your own best time.</p>
     <button type="button" class="btn go" data-act="daily">Enter the trial<small>monsters of floor ${df}</small></button></div>`;
   if (!opened('rifts')) return dread + (opened('daily') ? daily : '');
-  return `${dread}${opened('daily') ? daily : ''}<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#6fd0ff">Rifts</b><span class="hint">Keystones <b style="color:#6fd0ff">${P.keys}</b> · Shards <b style="color:#6fd0ff">${P.shards}</b></span></div>
+  return `${dread}${opened('daily') ? daily : ''}<div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#6fd0ff">Rifts</b><span class="hint">${curName('c_key', 'Keystones')} <b style="color:#6fd0ff">${P.keys}</b> · ${curName('c_shard', 'Shards')} <b style="color:#6fd0ff">${P.shards}</b></span></div>
     <div class="floorsel">
       <button type="button" class="mini" data-act="riftsel" data-d="-5" ${R <= 1 ? 'disabled' : ''}>−5</button><button type="button" class="mini" data-act="riftsel" data-d="-1" ${R <= 1 ? 'disabled' : ''}>−</button>
       <div><b style="color:#6fd0ff">Rank ${R}</b><small>monsters of floor ${6 + 2 * R} · 4 minutes</small></div>
@@ -433,6 +435,7 @@ function renderSheet() {
   const v = f.where === 'equip' ? null : verdict(it), cur = v ? P.equip[v.slot] : null, full = lootGate('card');
   const d = (nm, x) => `<span class="${x > 0.005 ? 'upc' : x < -0.005 ? 'dnc' : 'eqc'}">${pct(x, nm)}</span>`;
   let s = `<h4 style="color:${col}">${esc(itemName(it))}</h4><p class="sub">${kindLine(it)}</p>`;
+  { const u = sightOn() && artURL(itemKey(it)); if (u) s = `<div class="ihead"><div>${s}</div><span class="cpic r${it.rar}" style="--rc:${col}"><img src="${u}" alt=""></span></div>`; }   // 3.10.1: the item itself, in its look, in a rarity frame, beside its name (no taller than the name and kind lines)
   if (!v) s += `<div class="vrow"><span class="chip worn">Worn</span></div>`;
   else s += `<div class="vrow"><span class="chip ${v.k}">${VD_WORD[v.k]}</span><span class="why">${vdWhy(v, it)}</span></div>${full ? `<div class="dl">${d('Damage', v.off)}${d('Toughness', v.tough)}</div>` : ''}`;
   if (it.power) { const e = relicPic(it.power, 40); s += `<p class="pow">${e}${LEGEND_BY_POWER[it.power].desc}</p>${provHTML(provText(it.power))}`; }

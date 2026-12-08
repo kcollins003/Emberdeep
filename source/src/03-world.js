@@ -124,6 +124,7 @@ function dressFloor(m) {
   if (G.ya) for (const q of G.ya.st) busy.push([q.x, q.y, 2]);   // 3.10: where her light waits
   scenePlace(m, busy);   // 3.10: one room where something is plainly wrong (its own random stream)
   const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
+  const R2 = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x0B0D1E5) >>> 0);   // 3.10.1: old remains' own stream
   let prev = -1;
   for (const r of m.rooms) {
     if (m.scene && r === m.scene.room) { m.kinds.push('scene'); continue; }
@@ -159,6 +160,20 @@ function dressFloor(m) {
       if (k === 'g_web') { const cx = R() < 0.5, cy = R() < 0.5, x = cx ? r.x : r.x + r.w - 1, y = cy ? r.y : r.y + r.h - 1; if (nearDoor(x, y) || mineG.some(o => o.k === 'g_web' && o.x === x && o.y === y)) continue; const g = { k, x, y, web: 1, fx: !cx, fy: !cy }; mineG.push(g); Gd.push(g); continue; }
       for (let tries = 0; tries < 6; tries++) { const x = r.x + 1 + ri(Math.max(1, r.w - 2)) + 0.5, y = r.y + 1 + ri(Math.max(1, r.h - 2)) + 0.5; if (!clear(x, y, -0.3) || mineG.some(o => !o.web && dist(o.x, o.y, x, y) < 1.6)) continue; const g = { k, x, y, rot: ri(4), fx: R() < 0.5 }; mineG.push(g); Gd.push(g); break; }
     }
+    oldRemains(m, r, kd.k, R2, clear, busy, mineG);
+  }
+}
+// 3.10.1: old remains, rare room dressing: one long-dead body of the zone's own monsters (its last death frame, darkened) in an ossuary, a den, a prison or a tomb.
+// Its own random stream (R2), so the rest of the dressing is exactly as before; painted only, and only with animated monsters on.
+const REMAINS_IN = { ossuary: 1, den: 1, prison: 1, tomb: 1, ruin: 1 };
+function oldRemains(m, r, kind, R2, clear, busy, mineG) {
+  if (!REMAINS_IN[kind] || !sightOn() || !animOn() || typeof ANIM_SRC === 'undefined' || R2() >= 0.45) return;
+  const pool = m.theme.pool.filter(k => MON[k] && MON[k].ai !== 'exploder' && !MON[k].split && !MON[k].lurk); if (!pool.length) return;
+  const mon = pool[Math.floor(R2() * pool.length)], d = MON[mon]; animFor(d); const A = d._an || d._ak; if (!A || !ANIM_SRC[A] || !ANIM_SRC[A].acts.death) return;
+  for (let tries = 0; tries < 6; tries++) {
+    const x = r.x + 1 + Math.floor(R2() * Math.max(1, r.w - 2)) + 0.5, y = r.y + 1 + Math.floor(R2() * Math.max(1, r.h - 2)) + 0.5, fc = R2() < 0.5 ? -1 : 1;
+    if (!clear(x, y, 0.2) || mineG.some(o => dist(o.x, o.y, x, y) < 1.2)) continue;
+    m.dressS.push({ k: 'd_bones', x, y, fl: fc < 0, body: mon, face: fc, old: 1 }); return;   // not added to busy: the rooms after it dress exactly as before
   }
 }
 function makeMini(e) {
@@ -288,6 +303,7 @@ function updateVis(force) {
     const i = y * m.w + x;
     if (m.t[i] && m.vis[i] === 1) { m.seen[i] = 1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dx + dy * m.w; if (!m.t[j]) { m.vis[j] = 2; m.seen[j] = 1; } } }
   }
+  m.visV = (m.visV | 0) + 1;   // 3.10.1: the fog edge is redrawn round the hero
   // flow field
   const fl = m.flow; fl.fill(-1);
   const q = [px + py * m.w]; fl[q[0]] = 0;
@@ -361,6 +377,8 @@ function damageEnemy(e, d, o) {
   if (e.markT > G.time) tot *= 1.5;
   tot = Math.max(1, tot);
   e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
+  if (!o.dot && !o.tick && !(G.time - e.hitAt < 0.25)) e.hitAt = G.time;   // 3.10.1: the hit frame (drawn only; animPick)
+  if (o.crit) { const sx0 = o.from ? o.from.x : pl.x, sy0 = o.from ? o.from.y : pl.y, kd = dist(sx0, sy0, e.x, e.y) || 1; e.kbAt = G.time; e.kbx = (e.x - sx0) / kd; e.kby = (e.y - sy0) / kd; }
   if (!o.thorn) { const M = P.mix || (P.mix = { a: 0, s: 0, n: 0 }); M.a *= 0.9995; M.s *= 0.9995; if (o.basic) M.a += tot; else M.s += tot; M.n++; }
   num(e.x, e.y - e.r, Math.round(tot), o.crit ? '#fff3b0' : ELCOL[top], o.crit); flairHit(e, o, tot, top);
   if (o.crit && !o.minion && !o.thorn) { hitStop(0.045); if (S.juice !== false) G.shake = Math.max(G.shake, 0.05); }
@@ -1284,7 +1302,7 @@ function updateEnemies(dt) {
           else if (dT > 5.2) chaseT(e, dt, sp * 0.8, T);
           if (e.aimT > 0) { e.aimT -= dt; e.lt = T; if (e.aimT <= 0) { e.cd = rnd(1.5, 2.1); shoot(e, Math.atan2(T.y - e.y, T.x - e.x), 6.5); e.lunge = 0.2; } }
           else if (e.cd <= 0) {
-            if (e.ai === 'lobber') { e.cd = rnd(2.4, 3.2); G.zones.push({ k: 'tele', x: T.x, y: T.y, r: 1.3, t: 0, delay: 1, dmg: e.dmg * 1.2, el: e.el, col: ELCOL[e.el] }); sfx('swing'); }
+            if (e.ai === 'lobber') { e.cd = rnd(2.4, 3.2); G.zones.push({ k: 'tele', x: T.x, y: T.y, r: 1.3, t: 0, delay: 1, dmg: e.dmg * 1.2, el: e.el, col: ELCOL[e.el], fx: e.x, fy: e.y }); sfx('swing'); }
             else { e.aimT = 0.4; e.cd = 0.5; }
             e.lt = T; if (e.ai === 'lobber') e.lunge = 0.2;
           }
@@ -1381,7 +1399,7 @@ function updateZones(dt) {
         if (z.freeze) for (const e of G.ens) if (!e.dead && dist(e.x, e.y, z.x, z.y) < z.r + e.r) e.freezeT = Math.max(e.freezeT, z.freeze * (e.boss ? 0.3 : e.elite ? 0.7 : 1));
       } else if (z.t > 30) z.dead = true;
     }
-    else if (z.k === 'cloud') { z.tick -= dt; if (z.tick <= 0) { z.tick = 0.5; aoe(z.x, z.y, z.r, e => playerHit(e, z.coeff, { school: z.school, conv: z.conv || undefined, noProc: 1 })); } if (z.t > z.dur) z.dead = true; }
+    else if (z.k === 'cloud') { z.tick -= dt; if (z.tick <= 0) { z.tick = 0.5; aoe(z.x, z.y, z.r, e => playerHit(e, z.coeff, { school: z.school, conv: z.conv || undefined, noProc: 1, tick: 1 })); } if (z.t > z.dur) z.dead = true; }
     else if (z.k === 'pool') { if (z.t > z.delay) { z.tick -= dt; if (z.tick <= 0) { z.tick = 0.5; if (!pl.dead && dist(z.x, z.y, pl.x, pl.y) < z.r) hurtPlayer(z.dmg, z.el, null, { aoe: 1 }); } } if (z.t > z.delay + z.dur) z.dead = true; }
   }
   G.zones = G.zones.filter(z => !z.dead);

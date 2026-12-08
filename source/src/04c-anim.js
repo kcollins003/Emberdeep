@@ -5,6 +5,8 @@
 const ANIMS = {}, ANIM_FADE = 0.38;
 let animFloor = 0;
 function animOn() { return !S.pixel && !S.still && typeof ANIM_SRC !== 'undefined'; }
+// 3.10.1 "Sight": the new drawing (hit frames, breath, fog edge, ice, icons...). Off in pixel mode; window.__noSight turns it off for the frame-time comparison.
+function sightOn() { return !S.pixel && !window.__noSight; }
 // start loading one creature's frames (once); the picture is cut into one canvas per frame
 function animLoad(key) {
   if (ANIMS[key] || !ANIM_SRC[key]) return;
@@ -32,8 +34,11 @@ function animZone() {
   animFloor++;
   if (G.map) for (const k in tileCache) if (k.split('|')[0] !== G.map.theme.name) delete tileCache[k];   // 3.7: another zone's tiles and wall caps are let go with its animation
   if (!animOn()) { for (const k in ANIMS) delete ANIMS[k]; return; }
+  if (typeof sightBodies === 'function') sightBodies();
   for (const e of G.ens) animFor(e.d);
-  for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1 && !ANIMS[k].M.hero) delete ANIMS[k];
+  // 3.10.1: a hero sheet that is not the hero's own class (the Company's, a class played earlier) goes like a monster's once two floors pass without it
+  const own = 'hero_' + (P && P.origin || 'warrior');
+  for (const k in ANIMS) if (ANIMS[k].used < animFloor - 1 && (!ANIMS[k].M.hero || (sightOn() && k !== own && k !== own + '_l' && k !== own + '_h'))) delete ANIMS[k];
 }
 function animMem() { let b = 0; for (const k in ANIMS) { const A = ANIMS[k]; if (!A.ok) continue; let n = A.f.length; for (const t in A.t) n += A.t[t].filter(Boolean).length; for (const c of A.f) if (c.w) n++; b += n * A.M.cell * A.M.cell * 4; } return b; }
 // one frame, recoloured or whitened on first use
@@ -63,7 +68,8 @@ function animPick(e, A, still) {
   // walking is measured in ground covered, so the feet keep pace with the body
   const dd = Math.hypot(e.x - a.px, e.y - a.py); a.px = e.x; a.py = e.y;
   if (dd > 0.0005 && dd < 1) { a.ph += dd / ((A.M.stride || 1) * (e.scale || e.sc || 1)); if (dd > 0.004) a.mv = t; }
-  const atk = M.attack, n = atk ? atk[0].length : 0, half = Math.max(1, n >> 1); AN.j = -1; AN.k = 0;
+  // 3.10.1: a hero sheet (Hollows, the Company) has no "attack": it strikes with the hero's own slash, chop or thrust
+  const sty = e.d ? e.d._sty : e.kind && typeof ALLY !== 'undefined' && ALLY[e.kind] ? ALLY[e.kind]._sty : null, atk = M.attack || (M.slash && sightOn() ? M[sty] || M.slash : null), n = atk ? atk[0].length : 0, half = Math.max(1, n >> 1); AN.j = -1; AN.k = 0;
   // a run of frames where the first is held longer and each melts into the next: w is how much longer the first one lasts
   const held = (act, fr, p, w) => { const m = fr.length, tot = m - 1 + w; let q = clamp(p, 0, 0.999) * tot, fi = 0, len = w; while (q >= len && fi < m - 1) { q -= len; fi++; len = 1; } const fk = q / len; AN.act = act; AN.i = fr[fi]; if (fi < m - 1 && fk > 0.62) { AN.j = fr[fi + 1]; const u = (fk - 0.62) / 0.38; AN.k = u * u * (3 - 2 * u); } };
   // the wind-up: the last frame of it (the swing starting) only shows in the final stretch, so the tell reads as a held pose and then a snap
@@ -81,7 +87,8 @@ function animPick(e, A, still) {
   else if (atk && e.kind && e.lunge > 0) seq('attack', atk[0], 1 - e.lunge / 0.2);                                         // a minion's quick strike
   else if (M.cast && e.castAt && t - e.castAt < M.cast[0].length * M.cast[1] / 1000) seq('cast', M.cast[0], (t - e.castAt) / (M.cast[0].length * M.cast[1] / 1000));
   else if (atk && t - a.st < 0.44) { if (e.ai === 'ranged') seq('attack', atk[0].slice(n - 1), 0); else held('attack', atk[0].slice(half), (t - a.st) / 0.44, 1.5); }   // the blow lands and hangs a moment, then the recovery
-  else if (M.hit && t - a.ht < M.hit[1] / 1000 * M.hit[0].length && !e.boss) seq('hit', M.hit[0], (t - a.ht) / (M.hit[1] / 1000 * M.hit[0].length));
+  else if (M.hit && sightOn() && e.hitAt !== undefined && t - e.hitAt < (e.boss ? 0.14 : 0.09) && t >= e.hitAt) seq('hit', M.hit[0], (t - e.hitAt) / (e.boss ? 0.14 : 0.09));   // 3.10.1: a blow shows (DoT ticks do not)
+  else if (M.hit && !sightOn() && t - a.ht < M.hit[1] / 1000 * M.hit[0].length && !e.boss) seq('hit', M.hit[0], (t - a.ht) / (M.hit[1] / 1000 * M.hit[0].length));
   else if (M.hit && e.boss && t - a.ht < 0.16 && e.stunT > 0) seq('hit', M.hit[0], (t - a.ht) / 0.16);
   else if (M.walk && !still && t - a.mv < 0.14) loop('walk', M.walk[0], a.ph);
   else if (M.cast && !e.boss && !e.kind && t - a.ag < 0.46) loop('cast', M.cast[0], (t - a.ag) / 0.46);                    // it has seen you
@@ -92,9 +99,12 @@ function animPick(e, A, still) {
 function animDraw(e, A, still, Q, white, drawSprX, x, y, sc, tint) {
   const F = animPick(e, A, still), fly = A.M.fly;
   Q.r *= 0.3; Q.sx = 1 + (Q.sx - 1) * 0.45; Q.sy = 1 + (Q.sy - 1) * 0.45; if (!fly) Q.lift *= 0.4;
+  if (F.act === 'idle' && !(e.freezeT > 0) && !e.ice && !white && sightOn() && e._a) Q.sy *= 1 + 0.01 * (1 + Math.sin(G.time * 2.1 + e._a.id * 2.7));   // 3.10.1: breath, 2% at most, scaled from the feet
+  if (e.kbAt !== undefined && sightOn()) { const p = (G.time - e.kbAt) / 0.12; if (p >= 0 && p < 1) { const k = 1 - p, o = 0.1 * k * k * (3 - 2 * k); x += e.kbx * o; y += e.kby * o; } }   // 3.10.1: a crit pushes the picture back a tenth of a tile for 120 ms (drawn only)
   const flip = e.face < 0, ga = ctx.globalAlpha, c0 = animFrame(A, F.i, tint, white);
   if (F.j >= 0 && !white) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, sc, flip, 0, Q); ctx.globalAlpha = ga * F.k; drawSprX(animFrame(A, F.j, tint, false), x, y, sc, flip, 0, Q); ctx.globalAlpha = ga; }
   else drawSprX(c0, x, y, sc, flip, 0, Q);
+  if (tint === ICE_T && !white) { const r = iceRim(c0); if (r) { ctx.globalAlpha = ga * (e.thawT > 0 ? 0.4 : 0.85); drawSprX(r, x, y, sc, flip, 0, Q); ctx.globalAlpha = ga; } }   // 3.10.1: the pale rim of the ice
 }
 /* ---- the dead stay where they fall ---- */
 function animBody(e) {
@@ -194,7 +204,7 @@ function heroPick(pl, A, moving) {
     const st = heroStyle(), sw = M[st][0];
     if (pl.roll) seq('roll', M.roll[0], pl.roll.t / pl.roll.dur);
     else if (pl.leap) { const k = Math.min(1, pl.leap.t / pl.leap.dur); AN.act = 'leap'; AN.i = M.chop[0][k < 0.62 ? 0 : 2]; }
-    else if (pl.whirl > 0) { AN.act = 'whirl'; AN.i = M.slash[0][2]; }
+    else if (pl.whirl > 0) { AN.act = 'whirl'; if (sightOn()) { const W = [M.slash[0][1], M.slash[0][2], M.chop[0][2], M.thrust[0][2]]; AN.i = W[Math.floor((pl.spin || 0) / 1.5708) % 4]; } else AN.i = M.slash[0][2]; }   // 3.10.1: whirlwind runs through the strikes as it turns
     else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), cut = [0, 0.17, 0.33, 0.68]; let fi = 0; for (let q = 0; q < 4; q++) if (k >= cut[q]) fi = q; AN.act = 'attack'; AN.i = sw[fi]; const nx = fi < 3 ? cut[fi + 1] : 1, u = (k - cut[fi]) / (nx - cut[fi]); if (fi < 3 && fi !== 0 && u > 0.55) { AN.j = sw[fi + 1]; AN.k = (u - 0.55) / 0.45; } }
     else if (t - H.cs < 0.5) { const fr = M.cast[0], p = (t - H.cs) / 0.5, q = clamp(p, 0, 0.999) * fr.length, fi = Math.floor(q), fk = q - fi; AN.act = 'cast'; AN.i = fr[fi]; if (fi < fr.length - 1 && fk > 0.5) { AN.j = fr[fi + 1]; AN.k = (fk - 0.5) / 0.5; } }
     else if (t - H.ht < 0.26) seq('hit', M.hit[0], (t - H.ht) / 0.26);

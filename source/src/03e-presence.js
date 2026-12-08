@@ -217,8 +217,8 @@ const SCENE_RECIPES = {
     a: { an: 'c', S: [['q_fire_dead', [[0, 0]], { alt: 'd_fire', ad: 1 }]], places: [[-2, -1], [-1, -2], [1, -2], [2, -1], [3, 0], [2, 1], [0, 2], [-2, 1], [-3, 0]], T: [[0, 1], [-1, 1]] },
     b: { an: 'c', S: [['q_fire_dead', [[0, 0]], { alt: 'd_fire', ad: 1 }]], places: [[-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 1], [-1, 1], [1, 1], [2, 1]], G: [['g_snow', [[-1, 0], [1, 0]]]], T: [[0, 1], [2, 0]] } } },
   heap: { floors: [6, 8, 10], v: {
-    a: { an: 'c', B: [['bat', -3, 0, 1], ['bat', -2, 0, 1], ['spider', -1, 0, 1], ['spider', 0, 0, 1], ['goblin', 1, 0, 1]], G: [['g_stain', [[2, 0]]], ['g_grate', [[3, 0]], { sc: 1.6 }]], T: [[-1, 1], [3, 1]] },
-    b: { an: 'c', S: [['d_well', [[0, 0]]]], B: [['bat', -2, -1], ['spider', 0, -2], ['goblin', 2, -1], ['spider', 2, 1], ['goblin', -2, 1]], G: [['g_stain', [[-1, 0], [1, 0]]]], T: [[1, 1], [0, 1]] } } },
+    a: { an: 'c', B: [['bat', -3, 0, 1], ['bat', -2, 0, 1], ['spider', -1, 0, 1], ['spider', 0, 0, 1], ['goblin', 1, 0, 1]], G: [['g_stain', [[2, 0]]], ['g_grate', [[3, 0]], { sc: 1.6 }]], T: [[-1, 1, '@bodies'], [3, 1]] },
+    b: { an: 'c', S: [['d_well', [[0, 0]]]], B: [['bat', -2, -1], ['spider', 0, -2], ['goblin', 2, -1], ['spider', 2, 1], ['goblin', -2, 1]], G: [['g_stain', [[-1, 0], [1, 0]]]], T: [[1, 1, '@bodies'], [0, 1]] } } },
   frost: { floors: [11, 13, 15], v: {
     a: { an: 'c', S: [['p_brazier', [[-3, 0]]], ['d_ice', [[-3, -1]]], ['p_brazier_lit', [[3, 0]]], ['d_table', [[0, -2]]]], G: [['g_ice', [[-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0]]], ['g_snow', [[-2, 1]]]], T: [[-3, 1], [2, 0]] },
     b: { an: 'c', S: [['p_brazier_lit', [[0, -2]]], ['p_brazier', [[0, 2]]], ['d_ice', [[-1, 2]]], ['d_table', [[2, 0]]]], G: [['g_ice', [[0, 2], [0, 1], [0, 0]]], ['g_snow', [[-1, 1]]]], T: [[1, 2], [0, -1]] } } },
@@ -229,9 +229,9 @@ const SCENE_RECIPES = {
       G: [['g_scorch', [[0, 1]]]], ch: [[0, 1, -2, -2], [0, 1, 0, -2], [2, -2, 1.6, -1.2]], T: [[-1, 1], [2, -1]] } } },
   hatch: { floors: [16, 18, 19, 20], v: {
     a: { an: 'c', G: [['q_hatch', [[0, 0]], { alt: 'g_grate', asc: 2.0 }], ['g_cracks', [[-1, 1], [1, -1]]]], S: [['d_chains', [[-2, -1], [2, -1], [-2, 1], [2, 1]]], ['d_anvil', [[-1, 0], [1, 0]]]],
-      ch: [[-2, -1, 0, 0], [2, -1, 0, 0], [-2, 1, 0, 0], [2, 1, 0, 0]], T: [[0, 1], [2, 0]] },
+      ch: [[-2, -1, 0, 0], [2, -1, 0, 0], [-2, 1, 0, 0], [2, 1, 0, 0]], T: [[0, 1, 'q_hatch'], [2, 0]] },
     b: { an: 'c', G: [['q_hatch', [[0, 0]], { alt: 'g_grate', asc: 2.0 }]], S: [['d_cage', [[-2, -1]]], ['q_lectern', [[2, -1]], { alt: 'd_table' }], ['d_anvil', [[0, -1]]], ['d_chains', [[-2, 1], [2, 1]]]],
-      ch: [[-2, 1, 0, 0], [2, 1, 0, 0]], T: [[0, 1], [2, 0]] } } },
+      ch: [[-2, 1, 0, 0], [2, 1, 0, 0]], T: [[0, 1, 'q_hatch'], [2, 0]] } } },
   still: { floors: [21, 23, 24], v: {
     a: { an: 'c', S: [['p_lamp', [[0, 0]]]], ST: [['hound', -3, 0], ['shade', -2, -2], ['voidmage', 2, -2], ['shade', 3, 0], ['hound', 2, 2], ['shade', -2, 2]], T: [[0, 1], [-2, 0]] },
     b: { an: 'c', S: [['p_lamp', [[0, -2]]]], lamp: [0, -2], ST: [['shade', -3, 0], ['hound', -2, 1], ['shade', -1, 2], ['voidmage', 1, 2], ['shade', 2, 1], ['hound', 3, 0]], T: [[0, -1], [0, 1]] } } },
@@ -284,7 +284,9 @@ function sceneLay(id, vk, r, mir, f, o) {
     if (MON[mon] && artFor(MON[mon], 0)) out.S.push({ k: 'd_idol', x, y, fl: fc < 0, stand: mon, face: fc, scene: 1 }); else out.S.push({ k: 'd_idol', x, y, fl: !!mir, scene: 1 });
   }
   for (const c of (V.ch || [])) out.ch.push([ox + c[0] * mx + 0.5, oy + c[1] + 0.5, ox + c[2] * mx + 0.5, oy + c[3] + 0.5]);
-  (V.T || []).forEach((p, i) => { const [x, y] = at(p[0], p[1]); if (!p[2] || pic(p[2])) out.T.push({ x, y: Math.floor(y) + 0.5, n: i + 1 }); });
+  // a mark that speaks of something only the painted piece shows is placed only with that piece (3.10.1: '@bodies' = the dead drawn from their death frames, not bone piles)
+  const gate = g => !g || (g === '@bodies' ? out.S.some(d => d.body) && !out.S.some(d => d.k === 'd_bones' && !d.body) : !!pic(g));
+  (V.T || []).forEach((p, i) => { const [x, y] = at(p[0], p[1]); if (gate(p[2])) out.T.push({ x, y: Math.floor(y) + 0.5, n: i + 1 }); });
   return out;
 }
 // does a variant fit this room? every tile inside, off the doorways, and nothing of the floor's own inside its box (a wall torch over it is taken down instead)
@@ -379,7 +381,7 @@ function sceneDrawS(d, drawSpr, shadow, lit) {
     if (A && A.ok && A.M.acts.death) { A.used = animFloor; const fr = A.M.acts.death[0], op = A.M.acts.death[2] || {}, i = fr[fr.length - 1]; img = animFrame(A, i, D._an ? null : D._at); if (op.flip && op.flip.includes(i)) flip = !flip; }
     else if (!A || A.bad || !animOn()) { img = pic('d_bones'); sc = 0.95; flip = d.fl; }
     if (!img) return;
-    ctx.globalAlpha = 0.94; drawSpr(img, d.x, d.y + 0.22 * sc, sc, flip); if (!lit(d.x, d.y)) { ctx.globalAlpha = 0.6; drawSpr(sceneDark(img), d.x, d.y + 0.22 * sc, sc, flip); } ctx.globalAlpha = 1; return;
+    ctx.globalAlpha = 0.94; drawSpr(img, d.x, d.y + 0.22 * sc, sc, flip); if (!lit(d.x, d.y) || d.old) { ctx.globalAlpha = d.old ? (lit(d.x, d.y) ? 0.5 : 0.75) : 0.6; drawSpr(sceneDark(img), d.x, d.y + 0.22 * sc, sc, flip); } ctx.globalAlpha = 1; return;   // 3.10.1: old remains are long dead, darker
   }
   img = D ? artFor(D, 0) : null; if (!img) { img = pic('d_idol'); sc = 1.1; flip = d.fl; } if (!img) return;
   shadow(d.x, d.y + 0.1, 0.3 * sc); drawSpr(img, d.x, d.y + 0.22 * sc, sc, flip);

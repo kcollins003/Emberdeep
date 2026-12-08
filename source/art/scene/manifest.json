@@ -148,6 +148,21 @@
    "cx_J": 79
   }
  },
+ "people": {
+  "src": "scene/people.7c5338b4.webp",
+  "w": 576,
+  "h": 384,
+  "cell": 192,
+  "cols": 3,
+  "keys": {
+   "pe_dagna": 0,
+   "pe_merrow": 1,
+   "pe_lucky": 2,
+   "pe_dagna_b": 3,
+   "pe_merrow_b": 4,
+   "pe_lucky_b": 5
+  }
+ },
  "trophies": {
   "src": "scene/trophies.e921231e.webp",
   "w": 640,

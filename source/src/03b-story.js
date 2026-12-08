@@ -77,7 +77,7 @@ function storyReveal(x, y, r) {
     const i = yy * m.w + xx; if (!m.t[i] || !los(x, y, xx + 0.5, yy + 0.5)) continue;
     m.seen[i] = 1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const j = i + dx + dy * m.w; if (!m.t[j]) m.seen[j] = 1; }
   }
-  miniDirty = true;
+  miniDirty = true; fogDirty = true;
 }
 // standing beside something for a moment is a deliberate act; walking past it is not
 function holdNear(p, dt, r, need) {
@@ -385,6 +385,7 @@ function storyKill(e) {
 // a zone boss falls: its spark, and the answer to its chapter
 function storyBoss(e, f) {
   const s = P.story; bossFell(e, f);   // 3.10: his last word, and the kill counted
+  trophyStart(e, f);   // 3.10.1: the first time, the trophy rises from where it fell
   if (e.fin) {
     const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
     for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
@@ -472,7 +473,21 @@ function storyLabels(sx, sy, lit) {
   }
 }
 // cold iron plates lie under everything else on the floor
-function storyDrawFloor(sx, sy, seenAt) { if (!omenIs('bellows')) return; for (const p of G.props) if (p.k === 'plate' && seenAt(p.x, p.y)) storyDrawProp(p, null, sx, sy); }
+function storyDrawFloor(sx, sy, seenAt) {
+  // 3.10.1: painted decals under story props (runes under an echo, scorch under a lit brazier, a stain under the Company's remains, ice under the frozen Keeper, cracks under the graves)
+  if (sightOn()) for (const p of G.props) { const k = p.used && p.k !== 'brazier' ? null : STORY_DECAL[p.k]; if (!k || (p.k === 'brazier' && !p.lit) || !seenAt(p.x, p.y)) continue; storyDecal(k[0], p.x, p.y + k[2], k[1], sx, sy); }
+  if (!omenIs('bellows')) return; for (const p of G.props) if (p.k === 'plate' && seenAt(p.x, p.y)) storyDrawProp(p, null, sx, sy);
+}
+const STORY_DECAL = { echo: ['g_runes', 1.3, 0.15], brazier: ['g_scorch', 1.4, 0.25], remains: ['g_stain', 1.2, 0.2], statue: ['g_ice', 1.7, 0.25], grave: ['g_cracks', 1.2, 0.2], captive: ['g_scorch', 1.3, 0.2] };
+function storyDecal(k, x, y, size, sx, sy, a) { const im = pic(k); if (!im) return false; const W = TS * size; ctx.globalAlpha = a || 0.85; ctx.imageSmoothingEnabled = true; ctx.drawImage(im, Math.round(sx(x) - W / 2), Math.round(sy(y) - W / 2), W, W); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; return true; }
+// 3.10.1: floor 19's chains as painted links (x_chain from sheet 129) laid end to end; false when the picture is missing (the dashed line stays)
+function chainLinks(X0, Y0, X1, Y1) {
+  const im = pic('x_chain'); if (!im || !sightOn()) return false;
+  const d = Math.hypot(X1 - X0, Y1 - Y0), step = TS * 0.3, n = Math.max(1, Math.floor(d / step)), a = Math.atan2(Y1 - Y0, X1 - X0), W = TS * 0.42;
+  ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i <= n; i++) { const k = i / n; ctx.save(); ctx.translate(X0 + (X1 - X0) * k, Y0 + (Y1 - Y0) * k); ctx.rotate(a + (i & 1 ? 1.571 : 0)); ctx.scale(1, i & 1 ? 0.55 : 1); ctx.drawImage(im, -W / 2, -W / 2, W, W); ctx.restore(); }
+  ctx.imageSmoothingEnabled = false; return true;
+}
 function drawStoryChip(top, bb) {
   const c = G.rift ? null : storyChip(); UI.chipBox = null; if (!c) return;
   const maxW = VW - 124 * DPR, cx = (10 * DPR + VW - 104 * DPR) / 2; let size = 16, w;
@@ -513,6 +528,7 @@ function storyDrawProp(p, drawSpr, sx, sy) {
     }
     case 'remains': ctx.globalAlpha = p.used ? 0.3 : 1; drawSpr(pic('p_bag', '#7fc8b8') || hd('bag', { b: '#6a6a64', y: '#9fe0d0' }), p.x, p.y + 0.25, 0.72); ctx.globalAlpha = 1; if (!p.used) holdArc(p, X, Y - TS * 0.2, '#9fe0d0'); break;
     case 'campfire': {
+      { const a = sightOn() && pic('d_fire', '#9fe0d0'); if (a) { drawSpr(a, p.x, p.y + 0.3, 1); break; } }   // 3.10.1: the Company's fire is the painted campfire, gone ghost-teal
       ctx.fillStyle = '#2e2823'; ctx.beginPath(); ctx.ellipse(X, Y, TS * 0.4, TS * 0.2, 0, 0, 6.283); ctx.fill();
       const h = TS * (0.42 + Math.sin(t * 8) * 0.06); ctx.fillStyle = 'rgba(159,224,208,0.75)'; ctx.beginPath(); ctx.moveTo(X - TS * 0.16, Y); ctx.quadraticCurveTo(X - TS * 0.2, Y - h * 0.5, X + Math.sin(t * 5) * TS * 0.05, Y - h); ctx.quadraticCurveTo(X + TS * 0.2, Y - h * 0.5, X + TS * 0.16, Y); ctx.fill(); break;
     }
@@ -520,9 +536,11 @@ function storyDrawProp(p, drawSpr, sx, sy) {
     case 'hourglass': if (p.used) return; drawSpr(pic('p_hourglass') || hd('hourglass'), p.x, p.y + 0.25, 1.1, false, 0.12 + Math.sin(t * 2.5) * 0.05); break;
     case 'lamp': drawSpr(pic(p.lit ? 'p_lamp_lit' : 'p_lamp') || hd('lamp', p.lit ? { y: '#ffe9a0', m: '#8a8494' } : { y: '#221d2c', m: '#5a5468' }), p.x, p.y + 0.3, 1.05); break;
     case 'plate': {
-      const o = G.omen, warn = o && o.id === 'bellows' && o.t <= 3, R = p.r * TS;
-      ctx.fillStyle = 'rgba(34,40,50,0.9)'; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fill();
+      const o = G.omen, warn = o && o.id === 'bellows' && o.t <= 3, R = p.r * TS, pa = sightOn() && (pic('x_plate') || pic('g_grate'));
+      if (pa) { const W = R * 2.25; ctx.imageSmoothingEnabled = true; ctx.drawImage(pa, Math.round(X - W / 2), Math.round(Y - W / 2), W, W); ctx.imageSmoothingEnabled = false; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); }   // 3.10.1: cold iron, painted; the warning ring stays on top
+      else { ctx.fillStyle = 'rgba(34,40,50,0.9)'; ctx.beginPath(); ctx.arc(X, Y, R, 0, 6.283); ctx.fill(); }
       ctx.strokeStyle = warn ? 'rgba(160,230,255,' + (0.65 + Math.sin(t * 12) * 0.3).toFixed(2) + ')' : 'rgba(140,160,180,0.55)'; ctx.lineWidth = DPR * (warn ? 3.5 : 2); ctx.stroke();
+      if (pa) break;
       ctx.strokeStyle = 'rgba(140,160,180,0.3)'; ctx.lineWidth = DPR; ctx.beginPath(); ctx.arc(X, Y, R * 0.62, 0, 6.283); ctx.stroke();
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; ctx.fillStyle = 'rgba(160,180,200,0.6)'; ctx.fillRect(X + Math.cos(a) * R * 0.8 - DPR * 1.5, Y + Math.sin(a) * R * 0.8 - DPR * 1.5, DPR * 3, DPR * 3); }
       break;
@@ -530,9 +548,11 @@ function storyDrawProp(p, drawSpr, sx, sy) {
     case 'captive': {
       if (p.gone) return;
       ctx.strokeStyle = 'rgba(150,140,150,0.8)'; ctx.lineWidth = DPR * 2.5; ctx.setLineDash([TS * 0.14, TS * 0.1]);
-      for (const e of G.ens) if (e.anchor && !e.dead) { const d = dist(p.x, p.y, e.x, e.y) || 1, L = Math.min(d, 2.6); ctx.beginPath(); ctx.moveTo(X, Y - TS * 0.3); ctx.lineTo(sx(p.x + (e.x - p.x) / d * L), sy(p.y + (e.y - p.y) / d * L)); ctx.stroke(); }
+      for (const e of G.ens) if (e.anchor && !e.dead) { const d = dist(p.x, p.y, e.x, e.y) || 1, L = Math.min(d, 2.6), X1 = sx(p.x + (e.x - p.x) / d * L), Y1 = sy(p.y + (e.y - p.y) / d * L); ctx.setLineDash([]); if (!chainLinks(X, Y - TS * 0.3, X1, Y1)) { ctx.setLineDash([TS * 0.14, TS * 0.1]); ctx.beginPath(); ctx.moveTo(X, Y - TS * 0.3); ctx.lineTo(X1, Y1); ctx.stroke(); } }
       ctx.setLineDash([]);
-      { const a = artImg('wisp', Math.floor(t * 6) & 1); drawSpr(a || hd('wisp', { y: '#ff9a3a', w: '#fff3b0' }, false, Math.floor(t * 6) & 1), p.x, p.y + 0.2, a ? 0.6 : 0.75, false, 0.22 + Math.sin(t * 7) * 0.05); } break;
+      { const a = artImg('wisp', Math.floor(t * 6) & 1); drawSpr(a || hd('wisp', { y: '#ff9a3a', w: '#fff3b0' }, false, Math.floor(t * 6) & 1), p.x, p.y + 0.2, a ? 0.6 : 0.75, false, 0.22 + Math.sin(t * 7) * 0.05); }
+      { const c = sightOn() && pic('d_cage'); if (c) { ctx.globalAlpha = 0.9; drawSpr(c, p.x, p.y + 0.3, 1.2); ctx.globalAlpha = 1; } }   // 3.10.1: the spark sits in a cage
+      break;
     }
     case 'flame': { const big = P.story.end === 'kindle' ? 1.35 : P.story.end === 'carry' ? 0.55 : 1; drawFlame(X, Y, TS * 1.5 * big, t); holdArc(p, X, Y - TS * 0.8, '#ffd27a'); break; }
     case 'grave': drawSpr(pic('p_grave') || hd('grave', { s: '#4a4658', k: '#2a2636' }), p.x, p.y + 0.25, 0.8); break;
@@ -557,7 +577,9 @@ function storyGlow(sx, sy) {
 }
 function storyEnemyMark(e, sx, sy, sc, top) {
   const X = sx(e.x);
-  if (e.ice) { ctx.fillStyle = 'rgba(127,212,255,' + (e.thawT > 0 ? 0.22 : 0.42) + ')'; ctx.fillRect(X - TS * sc * 0.42, sy(e.y) - TS * sc * 0.72, TS * sc * 0.84, TS * sc * 0.94); }
+  if (e.ice && sightOn()) { /* 3.10.1: drawn in its own shape as ice (render); no box */ }
+  else if (e.ice) { ctx.fillStyle = 'rgba(127,212,255,' + (e.thawT > 0 ? 0.22 : 0.42) + ')'; ctx.fillRect(X - TS * sc * 0.42, sy(e.y) - TS * sc * 0.72, TS * sc * 0.84, TS * sc * 0.94); }
+  else if (e.sleep && sightOn() && pic('x_sleep')) { const k = (G.time * 0.45 + e.x * 0.37) % 1, W = TS * (0.32 + k * 0.18); ctx.globalAlpha = Math.min(1, k * 5) * (1 - k) * 0.85; ctx.imageSmoothingEnabled = true; ctx.drawImage(pic('x_sleep'), X + TS * (0.12 + k * 0.14) - W / 2, top - DPR * 4 - k * TS * 0.35 - W, W, W); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; }   // 3.10.1: a pale wisp of breath (sheet 129)
   else if (e.sleep) { const k = (G.time * 0.6 + e.x * 0.37) % 1; ctx.font = Math.round(TS * 0.42) + 'px ' + FB; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(210,210,230,' + (0.9 - k * 0.6).toFixed(2) + ')'; ctx.fillText('z', X + TS * (0.18 + k * 0.12), top - DPR * 4 - k * TS * 0.3); }
   else if (e.anchor) label('Chain anchor', X, top - DPR * 12, '#ff9a3a', 10);
   else if (e.egg && e.hatchT > 0) { const w = TS * 0.8; ctx.fillStyle = '#000000aa'; ctx.fillRect(X - w / 2 - 1, top - DPR * 11, w + 2, DPR * 4); ctx.fillStyle = '#ff5a4a'; ctx.fillRect(X - w / 2, top - DPR * 10, w * Math.min(1, e.hatchT), DPR * 2); }

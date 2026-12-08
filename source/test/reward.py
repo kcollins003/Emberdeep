@@ -1,7 +1,7 @@
 ST = r'''
 window.__want = function(ns){ for(const n of ns) if(SCENE_SRC[n]) sceneLoad(n); return ns.filter(n=>SCENE_SRC[n]); };
 window.__have = function(ns){ return ns.every(n=>!SCENE_SRC[n] || (SCENES[n]&&SCENES[n].ok)); };
-window.__apics = sel => document.querySelectorAll((sel||'body')+' .apic:not(.face)').length;   // 3.9: the people at the fire show their faces from floor 1; this counts emblems
+window.__apics = sel => document.querySelectorAll((sel||'body')+' .apic:not(.face):not(.folk)').length;   // 3.9: the people at the fire show their faces from floor 1; this counts emblems (3.10.1: and stand on the camp painting, .folk)
 window.__box = el => { if(typeof el==='string') el=document.querySelector(el); if(!el) return null; const r=el.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)]; };
 // a descent in progress with the boon modal forced to hold the given choices
 window.__boon = function(opts){ if(!G.run) G.run={k:P.kills,g:P.gold,f:0,l:0}; if(!G.run.boons) G.run.boons={st:{},pw:{},sk:{}}; UI.boon={opts, next:()=>{}}; openModal('boon'); };

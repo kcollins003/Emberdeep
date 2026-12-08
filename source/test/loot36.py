@@ -88,7 +88,7 @@ with sync_playwright() as p:
         check(f'card: {word} is a bottom sheet (sits on the bottom edge, not centred)', r['bottom'] == r['h'] and r['top'] > 60, (r['top'], r['bottom']))
         check(f'card: {word} shows Damage and Toughness, details folded', len(r['dl']) == 2 and r['dl'][0].startswith('Damage') and r['dl'][1].startswith('Toughness') and not r['det'] and not r['hasLvl'], r['dl'])
         if k == 'diff':
-            check('card: order is name, kind, verdict, deltas, power', r['kids'][:5] == ['H4', 'sub', 'vrow', 'dl', 'pow'], r['kids'][:6])
+            check('card: order is name, kind, verdict, deltas, power', r['kids'][:5] == ['H4', 'sub', 'vrow', 'dl', 'pow'] or r['kids'][:4] == ['ihead', 'vrow', 'dl', 'pow'], r['kids'][:6])   # 3.10.1: name and kind sit in .ihead beside the item's picture
             page.tap('#card [data-act="details"]'); page.wait_for_timeout(200); ev("$('card').scrollTop=9999"); page.wait_for_timeout(100); page.screenshot(path='shots/l36-2-card-details.png')
             check('card: Details unfolds level, damage range, values and the full comparison', ev("(()=>{ const t=$('card').querySelector('.det').textContent; return /item level/.test(t)&&/damage/.test(t)&&/Sells for/.test(t)&&/Attack/.test(t)&&/Skills/.test(t); })()"))
         ev("closeSheet()")

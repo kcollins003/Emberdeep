@@ -289,8 +289,13 @@ with sync_playwright() as p:
         r = ev("(()=>{ G.pl.flask=flaskMax(); G.pl.hp=G.st.maxHp*0.5; const h0=G.pl.hp, o=G.items.find(g=>g.k==='oil'); if(!o) return null; G.pl.x=o.x; G.pl.y=o.y; __wait(0.3); return [h0, G.pl.hp, G.st.maxHp]; })()")
         chk('with the flask full, oil heals instead', r and r[1] - r[0] >= r[2] * 0.14, r)
         # the seen toast waits out a fight
-        r = ev("""(()=>{ let Y=null; for(let i=0;i<30;i++){ P.story.ya={n:0,last:0}; enterCamp(); __enter(19); closeModal(); if(G.ya){ Y=G.ya; break; } } if(!Y) return null; __quiet(); $('toasts').innerHTML='';
-          const s=Y.st[0], m=G.map, p=tilePath(m,m.start.cx,m.start.cy,s.tx,s.ty); let mid=null; for(let i=p.length-1;i>=0;i--){ const d=dist(p[i][0]+0.5,p[i][1]+0.5,s.x,s.y); if(d>=6 && d<9 && los(p[i][0]+0.5,p[i][1]+0.5,s.x,s.y)){ mid=p[i]; break; } } if(!mid) return {nomid:1};
+        # the floor is drawn again until it has a place 6 to 9 tiles from her first stand that sees her (on some layouts the way in turns a corner, so
+        # no tile of the path from the start does; that was a {nomid} now and then): on the path from the start if it can, else any floor tile
+        r = ev("""(()=>{ let Y=null, mid=null; const at=(s,m,x,y)=>{ const d=dist(x+0.5,y+0.5,s.x,s.y); return m.t[y*m.w+x] && d>=6 && d<9 && los(x+0.5,y+0.5,s.x,s.y); };
+          for(let i=0;i<30 && !mid;i++){ P.story.ya={n:0,last:0}; enterCamp(); __enter(19); closeModal(); Y=G.ya; if(!Y) continue;
+            const s=Y.st[0], m=G.map, p=tilePath(m,m.start.cx,m.start.cy,s.tx,s.ty)||[]; for(let j=p.length-1;j>=0 && !mid;j--) if(at(s,m,p[j][0],p[j][1])) mid=p[j];
+            for(let y=0;y<m.h && !mid;y++) for(let x=0;x<m.w && !mid;x++) if(at(s,m,x,y)) mid=[x,y]; }
+          if(!Y) return null; if(!mid) return {nomid:1}; __quiet(); $('toasts').innerHTML='';
           G.pl.x=mid[0]+0.5; G.pl.y=mid[1]+0.5; updateVis(true); const q=freeSpotNear(G.pl.x,G.pl.y,2,3); const e=spawnEnemy('imp',q[0],q[1],19,0); e.aggro=true; e.hp=e.maxHp=1e12; e.dmg=0;
           __wait(0.8); const a=$('toasts').innerText.includes(YSOLDE_AHEAD.seen); e.dead=true; __wait(0.5); const c=$('toasts').innerText.includes(YSOLDE_AHEAD.seen); return {seen:Y.seen, during:a, after:c}; })()""")
         chk('the first-seen toast waits while an enemy is awake within 9 tiles', r and r.get('seen') and not r['during'] and r['after'], r)
