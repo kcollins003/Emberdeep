@@ -36,7 +36,7 @@ window.__bot = function(seconds, opts){
     let shelter=false; const om=G.omen;
     if(om && om.id==='bellows' && om.t<3.2 && !onPlate(pl.x,pl.y)){ let bp=null, bq=1e9; for(const p of G.props) if(p.k==='plate'){ const d=dist(pl.x,pl.y,p.x,p.y); if(d<bq){bq=d;bp=p;} } if(bp){ tx=bp.x; ty=bp.y; shelter=true; } }
     if(om && om.id==='unlit' && om.light<40){ let bp=null, bq=1e9; for(const p of G.props) if(p.k==='lamp'){ const d=dist(pl.x,pl.y,p.x,p.y); if(d<bq && (!p.lit || d>3.5)){bq=d;bp=p;} } if(bp && (!e||bd>3)){ tx=bp.x; ty=bp.y; shelter=true; } }
-    if(e && bd-e.r<reach && los(pl.x,pl.y,e.x,e.y) && !goItem && !shelter){ input.mx=0; input.my=0; input.attack=true; window.__idle=(pl.swing||pl.whirl>0||pl.leap?0:(window.__idle||0)+dt); if(window.__idle>1.5){ log.errs.push('cannot attack visible enemy at d='+bd.toFixed(2)); break; } }
+    if(e && bd-e.r<reach && !(e.ice && bd>2.4) && los(pl.x,pl.y,e.x,e.y) && !goItem && !shelter){ input.mx=0; input.my=0; input.attack=true; window.__idle=(pl.swing||pl.whirl>0||pl.leap?0:(window.__idle||0)+dt); if(window.__idle>1.5){ log.errs.push('cannot attack visible enemy at d='+bd.toFixed(2)); break; } }
     else { const v=__bfsStep(tx,ty); const l=Math.hypot(v[0],v[1])||1; input.mx=v[0]/l; input.my=v[1]/l; input.attack=false; }
     if(e && bd<4){ for(const id of P.bar) if(id) castSkill(id); }
     try{ update(dt); }catch(err){ log.errs.push(String(err.stack||err)); break; }

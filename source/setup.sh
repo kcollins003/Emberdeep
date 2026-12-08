@@ -20,4 +20,5 @@ F=/home/claude/fonts/node_modules/@fontsource
 mkdir -p $F/pirata-one/files $F/pt-sans/files
 cp $R/fonts/pirata-one.woff2 $F/pirata-one/files/pirata-one-latin-400-normal.woff2
 for w in 400 700; do cp $R/fonts/pt-sans-$w.woff2 $F/pt-sans/files/pt-sans-latin-$w-normal.woff2; done
+cd $G && python3 art/pilot_page.py > /dev/null 2>&1 || echo "note: pilot page not built (test/pilot.py will fail)"
 cd $G && python3 build.py && cmp web/index.html $R/index.html && echo "workspace ready: $G matches the published build"

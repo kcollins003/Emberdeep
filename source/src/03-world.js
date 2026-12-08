@@ -999,7 +999,7 @@ function updatePlayer(dt) {
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }
   if (pl.chillT > 0) pl.chillT -= dt;
-  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 ? 4 : 1));      // out of a fight, mana comes back four times as fast
+  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 && !(st.pw.cyclone && pl.whirl > 0) ? 4 : 1));      // out of a fight, mana comes back four times as fast (not while a Stormspindle spin is draining it)
   if (pl.healT > 0) { pl.healT -= dt; heal(pl.healR * dt); }
   let dot = 0; if (pl.burnT > 0) { pl.burnT -= dt; dot += pl.burnD; } if (pl.poisT > 0) { pl.poisT -= dt; dot += pl.poisD; }
   if (dot > 0) { pl.hp -= dot * dt; if (pl.hp <= 0) { G.slain = pl.poisT > 0 ? 'poison' : 'the flames'; hurtPlayer(1, 'phys', null, { dot: 1 }); if (pl.dead) return; } }

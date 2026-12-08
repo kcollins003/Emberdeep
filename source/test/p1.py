@@ -19,15 +19,15 @@ with sync_playwright() as p:
     page.screenshot(path='test/21-runes.png')
     # set items + stash
     page.evaluate("for(const b of ['helm','chest','shield']){ let it; do{ it=makeItem(9,{rar:4,base:b}); }while(it.set!=='grave'); P.inv.push(it);} for(let i=0;i<6;i++)P.inv.push(makeItem(9,{rar:4})); recalc(); UI.tab='bag'; renderPanel();")
-    for b in ['helm','chest']:
-        iid=page.evaluate(f"P.inv.find(i=>i.set==='grave'&&i.base==='{b}').id"); page.evaluate(f"openSheet({iid})"); page.wait_for_timeout(50); page.tap('#card [data-act="equip"]'); page.wait_for_timeout(50)
+    for bs in ['helm','chest']:
+        iid=page.evaluate(f"P.inv.find(i=>i.set==='grave'&&i.base==='{bs}').id"); page.evaluate(f"openSheet({iid})"); page.wait_for_timeout(50); page.tap('#card [data-act="equip"]'); page.wait_for_timeout(50)
     iid=page.evaluate("P.inv.find(i=>i.set==='grave'&&i.base==='shield').id"); page.evaluate(f"openSheet({iid})"); page.wait_for_timeout(80)
     page.screenshot(path='test/22-set.png')
     page.tap('#card [data-act="equip"]'); page.wait_for_timeout(50)
     print('sets', page.evaluate("JSON.stringify(G.st.sets)+' pw '+Object.keys(G.st.pw)+' mightM '+G.st.schoolM.might.toFixed(2)"))
     page.tap('#tabs [data-t="stash"]'); page.wait_for_timeout(80)
-    iid=page.evaluate("P.inv[0].id"); page.evaluate(f"openSheet({iid})"); page.wait_for_timeout(50); page.tap('#card [data-act="stash"]'); page.wait_for_timeout(50)
-    iid2=page.evaluate("P.inv[0].id"); page.evaluate(f"openSheet({iid2})"); page.wait_for_timeout(50); page.tap('#card [data-act="stash"]'); page.wait_for_timeout(50)
+    iid=page.evaluate("P.inv[0].id"); page.evaluate(f"openSheet({iid}); UI.det=true; renderSheet()"); page.wait_for_timeout(50); page.tap('#card [data-act="stash"]'); page.wait_for_timeout(50)
+    iid2=page.evaluate("P.inv[0].id"); page.evaluate(f"openSheet({iid2}); UI.det=true; renderSheet()"); page.wait_for_timeout(50); page.tap('#card [data-act="stash"]'); page.wait_for_timeout(50)
     page.evaluate(f"openSheet({iid})"); page.wait_for_timeout(50); page.tap('#card [data-act="take"]'); page.wait_for_timeout(50)
     print('stash', page.evaluate("P.stash.length+' inv '+P.inv.length"))
     page.screenshot(path='test/23-stash.png')

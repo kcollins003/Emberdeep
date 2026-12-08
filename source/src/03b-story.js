@@ -589,7 +589,7 @@ function chronHTML() {
   CHAPTERS.forEach((C, i) => {
     const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '', miss = 0;
     for (let f = C.from; f <= C.to; f++) {
-      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">${facePic(ECHO_FACE[f], 36)}written by ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
+      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">${facePic(ECHO_FACE[f], 36)}— ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }

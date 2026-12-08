@@ -298,7 +298,7 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #lore i { font-style: normal; font-size: 14px; color: var(--dim); }
 #lore.pop { animation: tutpop .35s ease-out; }
 body.loreon #toasts { top: var(--loreb, 260px); }
-body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
+body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 64px)); }      /* below a line or two of toasts, not on them */
 .dbar { height: 8px; background: #120d0b; border: 1px solid #33281f; }
 .dbar i { display: block; height: 100%; background: linear-gradient(90deg, #a8261d, #e2622b, #ffd27a); }
 .chap { padding: 0; gap: 0; }
@@ -526,7 +526,9 @@ h3 > .face { margin-right: 10px; }
 .boonrow > .apic, .boonrow > .sic { float: left; width: 28px; height: 28px; margin: 0 8px 2px 0; border-radius: 4px; }
 .boonrow { display: flow-root; }
 .cxs > .apic { display: block; margin: 0 auto 4px; }
-.cxp .apic.cxe { float: left; margin: 2px 10px 2px 0; }
+.cxp > div:has(> .cxe) { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.cxp .apic.cxe { float: none; grid-column: 1; grid-row: 1 / span 6; margin: 2px 0 0; }
+.cxp > div:has(> .cxe) > :not(.cxe) { grid-column: 2; }
 .cxp > div { flex: 1; }
 .pow > .apic { float: left; margin: 0 10px 2px 0; } .pow { display: flow-root; }
 .setbox > .spic { float: left; margin: 0 10px 4px 0; }

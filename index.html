@@ -320,7 +320,7 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #lore i { font-style: normal; font-size: 14px; color: var(--dim); }
 #lore.pop { animation: tutpop .35s ease-out; }
 body.loreon #toasts { top: var(--loreb, 260px); }
-body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 4px)); }
+body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 64px)); }      /* below a line or two of toasts, not on them */
 .dbar { height: 8px; background: #120d0b; border: 1px solid #33281f; }
 .dbar i { display: block; height: 100%; background: linear-gradient(90deg, #a8261d, #e2622b, #ffd27a); }
 .chap { padding: 0; gap: 0; }
@@ -548,7 +548,9 @@ h3 > .face { margin-right: 10px; }
 .boonrow > .apic, .boonrow > .sic { float: left; width: 28px; height: 28px; margin: 0 8px 2px 0; border-radius: 4px; }
 .boonrow { display: flow-root; }
 .cxs > .apic { display: block; margin: 0 auto 4px; }
-.cxp .apic.cxe { float: left; margin: 2px 10px 2px 0; }
+.cxp > div:has(> .cxe) { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.cxp .apic.cxe { float: none; grid-column: 1; grid-row: 1 / span 6; margin: 2px 0 0; }
+.cxp > div:has(> .cxe) > :not(.cxe) { grid-column: 2; }
 .cxp > div { flex: 1; }
 .pow > .apic { float: left; margin: 0 10px 2px 0; } .pow { display: flow-root; }
 .setbox > .spic { float: left; margin: 0 10px 4px 0; }
@@ -1109,7 +1111,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.8.0';
+const VERSION = '3.8.1';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -3013,7 +3015,7 @@ function updatePlayer(dt) {
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }
   if (pl.chillT > 0) pl.chillT -= dt;
-  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 ? 4 : 1));      // out of a fight, mana comes back four times as fast
+  pl.hp = Math.min(st.maxHp, pl.hp + st.hpRegen * dt); pl.mp = Math.min(st.maxMp, pl.mp + st.mpRegen * dt * (pl.ooc > 2.5 && !(st.pw.cyclone && pl.whirl > 0) ? 4 : 1));      // out of a fight, mana comes back four times as fast (not while a Stormspindle spin is draining it)
   if (pl.healT > 0) { pl.healT -= dt; heal(pl.healR * dt); }
   let dot = 0; if (pl.burnT > 0) { pl.burnT -= dt; dot += pl.burnD; } if (pl.poisT > 0) { pl.poisT -= dt; dot += pl.poisD; }
   if (dot > 0) { pl.hp -= dot * dt; if (pl.hp <= 0) { G.slain = pl.poisT > 0 ? 'poison' : 'the flames'; hurtPlayer(1, 'phys', null, { dot: 1 }); if (pl.dead) return; } }
@@ -4063,7 +4065,7 @@ function chronHTML() {
   CHAPTERS.forEach((C, i) => {
     const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '', miss = 0;
     for (let f = C.from; f <= C.to; f++) {
-      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">${facePic(ECHO_FACE[f], 36)}written by ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
+      if (ECHOES[f]) { all++; const got = !!s.e[f]; if (got) have++; if (s.nw['e' + f]) fresh = true; if (got) body += `<div class="entry${s.nw['e' + f] ? ' new' : ''}"><small>A note found on floor ${f}</small><p>${esc(ECHOES[f][1])}</p><p class="sig">${facePic(ECHO_FACE[f], 36)}— ${esc(ECHOES[f][0])}</p></div>`; else miss++; }
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }
