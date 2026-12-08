@@ -167,7 +167,7 @@ const joy = { on: false, ax: 0, ay: 0, x: 0, y: 0, id: -1 };
 // which sides of a wall top look onto open ground (bit 0 south, 1 west, 2 north, 3 east), worked out once per tile; openVault clears it
 function capMask(m, x, y, i) {
   const c = m.cap || (m.cap = new Uint8Array(m.w * m.h)); if (c[i]) return c[i] - 1;
-  const W = m.w, v = m.crack && !m.crack.open ? m.crack : null, t = j => m.t[j] && !(v && Math.abs(j % W + 0.5 - v.cx) < 2 && Math.abs(Math.floor(j / W) + 0.5 - v.cy) < 2);   // a hidden vault shows no lip until it is broken open
+  const W = m.w, vs = cracksOf(m).filter(c => !c.open), t = j => m.t[j] && !vs.some(v => Math.abs(j % W + 0.5 - v.cx) < 2 && Math.abs(Math.floor(j / W) + 0.5 - v.cy) < 2);   // a hidden vault shows no lip until it is broken open
   const k = (y < m.h - 2 && !m.t[i + W] && t(i + 2 * W) ? 1 : 0) | (x > 0 && t(i - 1) ? 2 : 0) | (y > 0 && t(i - W) ? 4 : 0) | (x < W - 1 && t(i + 1) ? 8 : 0);
   c[i] = k + 1; return k;
 }
@@ -252,13 +252,7 @@ function render() {
         ctx.fillStyle = hexA(ELCOL[h.el], 0.35 + Math.sin(G.time * 3 + h.x) * 0.2); ctx.beginPath(); ctx.arc(px, py, TS * 0.17, 0, 6.283); ctx.fill();
       }
     }
-    const ck = m.crack;
-    if (ck && !ck.open && m.seen[ck.y * m.w + ck.x]) {
-      const x = ox + ck.x * TS, y = oy + ck.y * TS, u = TS / 8;
-      ctx.fillStyle = '#0c0908';
-      for (const [a, b] of [[3, 1], [3, 2], [4, 3], [3, 4], [2, 5], [3, 6], [5, 4], [1, 4]]) ctx.fillRect(Math.round(x + a * u), Math.round(y + b * u), Math.ceil(u), Math.ceil(u));
-      if (Math.sin(G.time * 1.7) > 0.86) { ctx.fillStyle = 'rgba(255,240,200,0.8)'; ctx.fillRect(Math.round(x + 5 * u), Math.round(y + 2 * u), Math.ceil(u), Math.ceil(u)); }
-    }
+    for (const ck of cracksOf(m)) if (!ck.open && m.seen[ck.y * m.w + ck.x]) compCrackDraw(ck, ox + ck.x * TS, oy + ck.y * TS, TS / 8);   // the vault's crack; 3.11 the niche's, blinking pale gold
     for (const L of G.lurk) if (lit(L.x, L.y)) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(sx(L.x), sy(L.y), TS * (0.3 + Math.sin(G.time * 2 + L.x) * 0.03), TS * 0.14, 0, 0, 6.283); ctx.fill(); }
   }
   // stairs
@@ -379,6 +373,7 @@ function render() {
     tg.addColorStop(0, 'rgba(255,150,60,0.30)'); tg.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = tg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
   }
   if (!demo) storyGlow(sx, sy);
+  if (!demo) companyGlints(sx, sy, lit);   // 3.11: the only mark a token or a scrap has
   ctx.globalCompositeOperation = 'source-over';
   drawAmbient(ti);
   if (demo) return;
@@ -570,7 +565,7 @@ function drawMini(top) {
     ctx.globalAlpha = a; ctx.drawImage(miniCv, x0, y0, size, size); ctx.globalAlpha = 1;
     const k = size / m.w, u = Math.max(3 * DPR, k), dot = (x, y, c, s) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * k - s / 2, y0 + y * k - s / 2, s, s); };
     if (m.stairs && m.seen[Math.floor(m.stairs.y) * m.w + Math.floor(m.stairs.x)]) dot(m.stairs.x, m.stairs.y, '#e2622b', u * 1.3);
-    for (const p of G.props) if (!p.used && p.k !== 'barrel' && p.k !== 'trace' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
+    for (const p of G.props) if (!p.used && !p.nomark && p.k !== 'barrel' && p.k !== 'trace' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
     if (G.fin && m.seen[Math.floor(G.fin.y) * m.w + Math.floor(G.fin.x)]) dot(G.fin.x, G.fin.y, '#ffb060', u * 1.3);
     for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.anchor || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.anchor ? '#ff9a3a' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
     dot(G.pl.x, G.pl.y, Math.sin(G.time * 8) > 0 ? '#ffffff' : '#8fdc4a', u);

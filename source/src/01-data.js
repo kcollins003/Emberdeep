@@ -376,7 +376,7 @@ MON.sapper = { name: 'Sapper', spr: 'goblin', pal: { g: '#c8553a', e: '#a8452f',
 MON.bigslime = { name: 'Great Ooze', spr: 'slime', pal: { s: '#3f9a5a' }, hp: 2.6, dmg: 1.3, spd: 1.6, ai: 'melee', el: 'pois', r: 0.48, scale: 1.6, xp: 2, split: 'slime', res: { pois: 0.75 } };
 THEMES[0].pool.push('priest'); THEMES[1].pool.push('lurker', 'sapper'); THEMES[1].rare.push('bigslime'); THEMES[2].pool.push('stalker'); THEMES[3].pool.push('sapper'); THEMES[4].pool.push('lurker', 'priest', 'sapper'); THEMES[4].rare.push('bigslime');
 THEMES.forEach((t, i) => { t.haz = [null, 'pois', 'cold', 'fire', 'light'][i]; });
-const MINI_A = ['Grishnak', 'Vorgul', 'Mordrek', 'Ysolde', 'Karth', 'Bleak Anna', 'Old Thresh', 'Skarn', 'Uldra', 'Hob', 'Sister Maw', 'Ferrik'];
+const MINI_A = ['Grishnak', 'Vorgul', 'Mordrek', 'Mother Grue', 'Karth', 'Bleak Anna', 'Old Thresh', 'Skarn', 'Uldra', 'Hob', 'Sister Maw', 'Ferrik'];
 const MINI_B = ['Flayer', 'Unburied', 'Hollow', 'Gnawer', 'Pale', 'Butcher', 'Widowmaker', 'Ashen', 'Rotmouth', 'Cruel', 'Thrice-Dead', 'Lantern-Eater'];
 
 /* ---- phase 3: endgame ---- */
@@ -455,7 +455,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.10.1';
+const VERSION = '3.11.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],

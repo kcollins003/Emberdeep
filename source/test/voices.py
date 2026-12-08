@@ -209,9 +209,9 @@ with sync_playwright() as p:
       campArrive(true); const L=campLine(P.story.cv.cur.id); return {cand:cand.map(L=>L.id+':'+L.pri), got:L.id, pri:L.pri, rat:!!(L.if&&L.if.slain&&'a rat'.includes(L.if.slain))}; })()""")
     best = max([int(x.split(':')[1] or 0) for x in r['cand']] or [0])
     chk('killed by a rat: a rat line if one is unseen (or a line of higher priority)', not r['cand'] or r['rat'] or (r['pri'] or 0) >= best, r)
-    # reload keeps the line; a second line on tap
+    # reload keeps the line; a second line on tap (3.11: a save and a wait first, so file:// storage has committed before the reload)
     ev("__hero(9,'warrior'); __enter(4); closeModal(); enterCamp()"); page.wait_for_timeout(300)
-    before = ev("P.story.cv.cur.id"); page.reload(); page.wait_for_timeout(1000); page.evaluate(BOT); page.evaluate(H); page.evaluate(ST)
+    before = ev("P.story.cv.cur.id"); ev("saveLocal()"); page.wait_for_timeout(1500); page.reload(); page.wait_for_timeout(1000); page.evaluate(BOT); page.evaluate(H); page.evaluate(ST)
     page.tap('[data-act="cont"]'); page.wait_for_timeout(500)
     after = ev("P.story.cv.cur&&P.story.cv.cur.id"); txt = ev("($('atFire')||{}).innerText||''")
     chk('the line survives a page reload', before == after and ev("campLine(P.story.cv.cur.id).t") in txt, [before, after])

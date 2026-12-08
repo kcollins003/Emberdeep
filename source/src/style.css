@@ -660,3 +660,99 @@ body.art .slab.atfire { padding: 11px 16px 12px; }
 @keyframes folkbreath { 0% { opacity: 0; } 50% { opacity: 1; } }
 .campfolk.talk { filter: drop-shadow(0 0 5px rgba(255, 196, 120, .5)) brightness(1.04); }
 @media (prefers-reduced-motion: reduce) { .campfolk .apic + .apic { animation: none; } }
+
+/* ---- 3.11 The Company: the Ledger, the roll, the camp's candles, the death screen's way in ---- */
+#bLedger.dot::after { content: ''; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+#bLedgerD { margin-top: 10px; min-height: 44px; font-size: 17px; }
+body.toastup #toasts { z-index: 50; }
+#deathHollow.hwout { transition: opacity .3s; opacity: 0 !important; animation: none; }
+#deathHollow.hwfix { animation: none; opacity: 0; transition: opacity .6s ease-out; }
+#deathHollow.hwfix.hwin { opacity: 1; }
+#mcard.ledcard { max-width: 420px; padding: 14px 16px 16px; gap: 0; }
+body.art #mcard.ledcard { border-image: var(--ui-parch) 26 fill / 14px / 1px stretch; padding: 14px 16px 16px; }
+.ledpage { display: flex; flex-direction: column; gap: 6px; }
+.ledpage.fade { animation: ledfade .15s ease-out; }
+@keyframes ledfade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ledpage.fade { animation: none; } }
+#mcard .ledpage .kick { margin-top: 8px; font-size: 13px; }
+#mcard .ledh { font-size: 22px; }
+#mcard .ledsub { font-size: 13px; color: var(--dim); }
+#mcard .ledq { font: 400 20px/1.1 var(--display); margin: 0; }
+.ledrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 56px; padding: 6px 12px; text-align: left; background: rgba(30, 22, 17, .6); border: 1px solid var(--edge); color: var(--bone); font: 400 19px/1.1 var(--display); }
+.ledrow i { font: 400 15px var(--body, sans-serif); color: var(--dim); white-space: nowrap; font-style: normal; }
+.ledtr { display: flex; align-items: center; gap: 8px; min-height: 56px; }
+.ledt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ledt b { font-size: 16px; line-height: 1.2; color: var(--bone); font-weight: 400; }
+.ledt small { font-size: 13px; color: var(--gold); letter-spacing: .05em; }
+.ledinv { flex: none; width: 92px; min-height: 44px; padding: 6px 4px; font-size: 16px; }
+.ledclose { margin-top: 10px; min-height: 48px; width: 100%; }
+.ledtop { display: flex; align-items: center; gap: 8px; }
+.ledtop .kick { margin-top: 0 !important; }
+.ledback { width: 44px; height: 44px; flex: none; background: rgba(30, 22, 17, .6); border: 1px solid var(--edge); color: var(--bone); font: 700 24px/1 var(--body, sans-serif); padding: 0; }
+.ledanss { display: flex; flex-direction: column; gap: 8px; }
+.ledans { min-height: 48px; width: 100%; text-align: left; padding: 6px 12px; background: rgba(30, 22, 17, .6); border: 1px solid var(--edge); color: var(--bone); font-size: 16px; line-height: 1.15; }
+.ledans.on { border: 2px solid var(--gold); padding: 5px 11px; background: rgba(224, 178, 60, .14); }
+.ledans.lock { opacity: .7; }
+.ledchips { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ledchip { min-height: 72px; display: flex; align-items: center; gap: 7px; padding: 6px 7px; text-align: left; background: rgba(30, 22, 17, .6); border: 1px solid var(--edge); color: var(--bone); min-width: 0; }
+.ledchip.on { border: 2px solid var(--gold); padding: 5px 6px; background: rgba(224, 178, 60, .14); }
+.ledchip > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ledchip b { font-size: 14px; line-height: 1.15; font-weight: 700; color: var(--bone); }
+.ledchip small { font-size: 12px; line-height: 1.1; color: var(--dim); }
+.ledchip .lsym, .ledchip .face { width: 32px; height: 32px; flex: none; object-fit: contain; }
+.ledchip.none { border: 1px dashed #5a4a3a; background: none; justify-content: center; color: #6f6355; font-size: 12px; letter-spacing: .08em; }
+#mcard .ledmsg { font-size: 14px; color: var(--dim); margin-top: 4px; }
+.ledname { margin-top: 8px; min-height: 52px; width: 100%; }
+.ledname:disabled { opacity: .45; filter: grayscale(.6); }
+#mcard .ledtruth { font: 400 24px/1.12 var(--display); margin: 4px 0 2px; }
+#mcard .ledsay { font-size: 16px; }
+#mcard .ledpay { font-size: 14px; color: var(--gold); }
+body.art #mcard.ledcard h4 { color: #3a1a0a; }
+body.art #mcard.ledcard .kick { color: #6a4424; }
+body.art #mcard.ledcard p, body.art #mcard.ledcard .ledsub, body.art #mcard.ledcard .ledmsg { color: #3a2a18; }
+body.art #mcard.ledcard .ledpay, body.art #mcard.ledcard .ledt small { color: #7a4a0c; }
+body.art #mcard.ledcard .ledrow, body.art #mcard.ledcard .ledans, body.art #mcard.ledcard .ledchip, body.art #mcard.ledcard .ledback { background: rgba(60, 38, 20, .1); border-color: rgba(90, 60, 30, .55); color: #2a1c10; border-image: none; }
+body.art #mcard.ledcard .ledrow i, body.art #mcard.ledcard .ledchip small { color: #5a4630; }
+body.art #mcard.ledcard .ledt b, body.art #mcard.ledcard .ledchip b { color: #2a1c10; }
+body.art #mcard.ledcard .ledans.on, body.art #mcard.ledcard .ledchip.on { border-color: #8a4a08; background: rgba(214, 150, 40, .4); box-shadow: inset 0 0 0 1px #8a4a08; }
+body.art #mcard.ledcard .ledchip.none { background: none; border-color: rgba(90, 60, 30, .45); color: #7a6448; }
+.ledgo { width: 100%; margin: 0 0 10px; min-height: 48px; text-align: left; }
+.ledgo small { display: block; font-size: 13px; color: var(--dim); }
+.chap .qbtn { display: block; width: calc(100% - 24px); margin: 0 12px 9px; padding: 6px 10px; min-height: 44px; text-align: left; background: rgba(159, 216, 255, .06); border: 1px solid rgba(159, 216, 255, .35); font: 400 21px/1.1 var(--display); color: #9fd8ff; }
+.chap .qbtn i { font: italic 15px var(--body, sans-serif); color: #cfe6ff; }
+.chap .qbtn small { display: block; margin-top: 3px; font: 15px var(--body, sans-serif); color: var(--bone); }
+.darksaid small.took { display: block; margin-top: 2px; text-transform: none; letter-spacing: .02em; font-size: 13px; font-style: italic; }
+/* the roll */
+.rolls { display: flex; flex-direction: column; }
+.rollrow { display: flex; align-items: center; gap: 9px; min-height: 56px; width: 100%; padding: 6px 12px; border: 0; border-top: 1px solid #2c221b; background: none; text-align: left; color: var(--bone); font: inherit; }
+.rollrow .rt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.rollrow .rt b { font: 400 20px/1.05 var(--display); color: #f3c98a; }
+.rollrow .rt i { font-size: 14px; color: var(--dim); }
+.rollrow .rt .rf { flex-basis: 100%; font-size: 15px; line-height: 1.25; color: var(--bone); }
+.rollrow .rt small { flex-basis: 100%; font-size: 12px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; }
+.rollrow.dim { opacity: .62; }
+.rollrow.dim .rt b { color: #b9a98a; }
+.rollrow .ruled { flex-basis: 100%; height: 1px; margin-top: 14px; background: #4a3a2c; }
+.rollrow .rsym { flex: none; object-fit: contain; }
+.rollrow .rsym.none { display: inline-block; border: 1px dashed #3a2c22; border-radius: 50%; }
+.rollrow.dim .rsym, .rollrow.dim .face { filter: grayscale(.8) brightness(.7); }
+.rcandle { flex: none; width: 14px; height: 30px; object-fit: contain; }
+.rcandle.out:not(.own) { filter: grayscale(1) brightness(.45); }
+.rcandle.css { position: relative; display: inline-block; width: 14px; height: 30px; }
+.rcandle.css::before { content: ''; position: absolute; left: 5px; bottom: 2px; width: 4px; height: 10px; background: #e8dcc0; border-radius: 1px; }
+.rcandle.css b { position: absolute; left: 5px; bottom: 13px; width: 4px; height: 4px; border-radius: 50%; background: #ffb040; box-shadow: 0 0 5px 2px rgba(255, 170, 60, .7); }
+.rcandle.css.out::before { background: #6a625a; } .rcandle.css.out b { display: none; }
+.pellsaid { padding: 4px 12px 8px 35px; display: flex; flex-direction: column; gap: 4px; }
+.pellsaid p { margin: 0; font-size: 15px; line-height: 1.25; color: #dccfb2; font-style: italic; }
+.pellsaid .kick { color: var(--gold); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.pellsaid .pgbtn { min-height: 44px; text-align: left; font-size: 15px; }
+.rollfoot { margin: 0; padding: 8px 12px 4px; border-top: 1px solid #2c221b; color: var(--dim); font-size: 15px; }
+.rollfoot.boon b { color: #ffe9a0; font-weight: 400; font-family: var(--display); font-size: 18px; }
+#mcard .rpic { object-fit: contain; }
+/* the camp painting's candles: one per name found */
+.ccandle { position: absolute; z-index: 2; width: 4%; aspect-ratio: 1 / 2; transform: translate(-50%, -100%); pointer-events: none; }
+.ccandle img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); animation: ccand 2.4s ease-in-out infinite; animation-delay: var(--cf, 0s); }
+.ccandle.css b { position: absolute; left: 35%; bottom: 0; width: 30%; height: 50%; background: #e8dcc0; border-radius: 1px; }
+.ccandle.css b::after { content: ''; position: absolute; left: 0; right: 0; top: -40%; height: 30%; border-radius: 50%; background: #ffb040; box-shadow: 0 0 6px 2px rgba(255, 170, 60, .75); animation: ccand 2.4s ease-in-out infinite; animation-delay: var(--cf, 0s); }
+@keyframes ccand { 0%, 100% { filter: brightness(1) drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); } 45% { filter: brightness(1.25) drop-shadow(0 0 3px rgba(255, 190, 110, .8)); } 70% { filter: brightness(.9) drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); } }
+@media (prefers-reduced-motion: reduce) { .ccandle img, .ccandle.css b::after { animation: none; } }

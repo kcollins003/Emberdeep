@@ -199,7 +199,7 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && storyNew()) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && (storyNew() || ledgerDot())) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
@@ -249,7 +249,7 @@ const TABS = {
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>`;
     const fire = atFireHTML(), nu = urList().length;
-    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() : ''}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
+    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -776,6 +776,7 @@ function renderModal() {
     h = `<h4>Save code</h4><p>This code is your whole hero. Copy it, then paste it into Load a save on another device or in the other version of the game.</p><textarea id="codeTxt" readonly rows="5" aria-label="Save code">${code}</textarea><p class="sub">${fmt(code.length)} characters · level ${P.level} ${ORIGINS[P.origin].name}, floor ${P.maxFloor}</p><div class="mrow"><button type="button" class="btn go" data-act="copycode">Copy</button>${window.EMBER_WEB ? '<button type="button" class="btn" data-act="dlcode">Save as file</button>' : ''}</div><button type="button" class="btn" data-act="mclose">Close</button>`;
   } else if (M.kind === 'loadcode') {
     h = `<h4>Load a save</h4><p>Paste a save code here, or pick the file you saved.${P ? ' It replaces the hero on this device.' : ''}</p><textarea id="loadTxt" rows="5" placeholder="EMBER1..." aria-label="Paste a save code" autocapitalize="off" autocomplete="off" spellcheck="false">${esc(UI.loadTxt || '')}</textarea>${UI.loadErr ? `<p class="vd" style="border-color:var(--bad);color:#ffb3a8">${UI.loadErr}</p>` : ''}<label class="btn filebtn">Pick a save file<input type="file" id="loadFile" accept=".txt,text/plain"></label><div class="mrow"><button type="button" class="btn" data-act="mclose">Cancel</button><button type="button" class="btn go" data-act="loadcode">${UI.confirm === 'loadcode' ? 'Tap again to replace your hero' : 'Load this hero'}</button></div>`;
+  } else if (M.kind === 'ledger') { h = ledgerHTML();
   } else if (M.kind === 'read') { h = readHTML();
   } else if (M.kind === 'fin') { h = finModalHTML(M);
   } else if (M.kind === 'charge') { h = chargeModalHTML(M);
@@ -787,7 +788,7 @@ function renderModal() {
   } else {
     h = `<h4>Emberdeep</h4><p>Version ${VERSION}. A dungeon crawler in the old style: one hero, one fire, and a very long way down.</p><p>Designed, drawn, scored and built with Claude. Every sprite is 8 by 8 pixels, upscaled in the browser. Sound and music are synthesized as you play; nothing is downloaded but two typefaces, Pirata One and PT Sans.</p><p>Plays with touch, keyboard or a gamepad. Your hero saves on this device${cloud.state === 'cloud' ? ' and to your Claude account' : ''}. A save code from System moves it anywhere else.</p><button type="button" class="btn" data-act="mclose">Close</button>`;
   }
-  $('mcard').innerHTML = h; $('mcard').classList.toggle('hallcard', M.kind === 'feats' && hallOn()); $('mcard').classList.toggle('readcard', M.kind === 'read');
+  $('mcard').innerHTML = h; $('mcard').classList.toggle('hallcard', M.kind === 'feats' && hallOn()); $('mcard').classList.toggle('readcard', M.kind === 'read'); $('mcard').classList.toggle('ledcard', M.kind === 'ledger');
   if (M.kind === 'guide') { const on = $('mcard').querySelector('.gnav .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); }
 }
 /* ---- 3.8 the trophy hall: the feats list made into a place. Painted mode with both hall files listed; until both are in (or offline, or pixel mode) the plain list. ---- */
@@ -879,7 +880,7 @@ function announceFloor() {
   if (!card) { banner(a, b); return; }
   zoneCard(zi, G.map.theme.name, G.omen ? a + ' · ' + b.toLowerCase() : P.kills === 0 ? b : G.floor <= 25 ? 'Floors ' + (zi * 5 + 1) + ' to ' + (zi * 5 + 5) + (G.floor > zi * 5 + 1 ? ' · floor ' + G.floor : '') : 'Floor ' + G.floor);
 }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + slainText() : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; hollowShow(); deathScene(); }
+function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + slainText() : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; hollowShow(); ledgerDeath(hc); deathScene(); }
 /* ---- 3.8 Reward: where the hero fell. The painting has no figure; the hero's own last painted frame, in the gear worn, is laid onto its lit patch.
    The words and the button are there at once, as before; the scene fades in under them after the in-world death has played. ---- */
 const DEATH_SPOT = [54, 55, 46];   // centre x%, centre y% and width% of the hero on the death painting (entered by eye from shots/scene-death.jpg)
@@ -923,8 +924,9 @@ function refreshHud() {
 }
 let descShown = false, descN = 0;
 function hudFrame() {
-  if (_hudDirty) refreshHud();
+  if (_hudDirty) { refreshHud(); _ledForce = true; }
   const pl = G.pl; if (!pl) return;
+  ledgerHud();   // 3.11
   $('bRoll').lastElementChild.style.height = pl.rollCd > 0 ? Math.round(pl.rollCd / 1.1 * 100) + '%' : '0';
   for (let i = 0; i < 4; i++) { const id = P.bar[i]; if (!id) continue; const el = $('sk' + i), cd = pl.cds[id] || 0, mx = skillCd(id); el.lastChild.style.height = cd > 0 ? Math.round(cd / mx * 100) + '%' : '0'; if (el._cd > 0 && cd <= 0) { el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._cd = cd; el.classList.toggle('oom', pl.mp < skillCost(id)); }
   const on = onStairs() && !G.paused, nu = on ? readFirstFloor() : 0;
@@ -939,6 +941,7 @@ function hudFrame() {
 const keys = {};
 function keyVec() { let x = 0, y = 0; if (keys.KeyA || keys.ArrowLeft) x--; if (keys.KeyD || keys.ArrowRight) x++; if (keys.KeyW || keys.ArrowUp) y--; if (keys.KeyS || keys.ArrowDown) y++; if (!joy.on) { input.mx = x; input.my = y; } }
 function bindInput() {
+  companyBind();   // 3.11
   document.addEventListener('pointerdown', () => { if (!$('tip').hidden && performance.now() - (UI.tipAt || 0) > 150) hideTip(); }, true);
   document.addEventListener('click', e => { const t = e.target; if (!t || !t.closest || t.closest('button,[data-act],a,input,textarea,label,#tip,.notip')) return; if (!t.closest('#pbody,#pfoot,#card,#mcard')) return; tipFor(t); });
   document.addEventListener('click', onAct);
@@ -970,7 +973,7 @@ function bindInput() {
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Go to camp?'; banner('Return to camp?', G.tut ? 'Tap Camp again to leave the Threshold.' : 'You keep all you carry. This floor starts over when you come back. Tap again to go.'); portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
   $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
   $('bReadFirst').addEventListener('click', () => { if (G.mode === 'dungeon' && !G.paused) openRead(urList(G.floor), 'stairs'); });
-  $('bRise').addEventListener('click', () => { if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
+  $('bRise').addEventListener('click', () => { lieMissed(); if (UI.modal && UI.modal.kind === 'ledger') closeModal(); if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {
     if (e.repeat) return; keys[e.code] = true; audioInit();
     if (e.code === 'Escape') { if (UI.modal) { ACT.mclose(); } else if (UI.sheet) { closeSheet(); } else if (!$('panel').hidden) closePanel(); else if (G.mode === 'dungeon') openPanel('system'); return; }

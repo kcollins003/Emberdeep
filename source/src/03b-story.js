@@ -13,13 +13,14 @@ function storyDefaults() {
   // a hero who is already past a zone boss must have slain it: the spark and the answer are theirs
   for (const f of [5, 10, 15, 20]) if (P.maxFloor > f && !d.b[f]) { d.b[f] = 1; d.s['b' + f] = 1; d.nw['b' + f] = 1; }
   presenceDefaults();   // 3.10
+  companyDefaults();   // 3.11
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
 function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
 // permanent bonuses from sparks and from the ending chosen
 function storyMult() {
   const s = P && P.story; if (!s) return { d: 1, l: 1, r: 0 };
-  const n = 1 + sparkCount() / 100;
+  const n = 1 + sparkCount() / 100 + (rollDone() ? 0.02 : 0);   // 3.11: the Ninth Lantern, the size of two sparks
   return { d: n * (s.end === 'carry' || s.end === 'kindle' ? 1.1 : 1), l: n * (s.end === 'keep' || s.end === 'kindle' ? 1.1 : 1), r: s.end === 'keep' ? 5 : 0 };
 }
 function sparkGain(id, x, y) {
@@ -107,8 +108,9 @@ function storyFloor(f) {
   }
   if (f === LAST_FLOOR) finaleSetup(m);
   yaSetup(f);   // 3.10: her light ahead, on some floors from 16 to 24
+  companyFloor(f);   // 3.11: the Company's tokens and one scrap, on their own random stream
 }
-function storyLeave() { urLeave(); G.ya = null; G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
+function storyLeave() { if (G.coOrrin) companyBossEnd(G.coOrrin); G.coOrrin = null; urLeave(); G.ya = null; G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
 
 /* ---- every frame ---- */
 function storyUpdate(dt) {
@@ -228,7 +230,7 @@ const OM = {
         if (!holdNear(p, dt, 1.05, 1)) continue;
         p.used = true; o.n++; const g = G.allies.find(a => a.who === p.who && !a.dead);
         if (g) { g.dead = true; parts(g.x, g.y, 16, '#9fe0d0', 4); ring(g.x, g.y, 1.2, '#9fe0d0', 0.6); }
-        sfx('lore'); urMark('c' + p.who); hookToast(COMPANY[p.who][0], p.who, 'c' + p.who, '#9fe0d0');
+        sfx('lore'); urMark('c' + p.who); rollRest(p.who); hookToast(COMPANY[p.who][0], p.who, 'c' + p.who, '#9fe0d0');
         if (o.n >= o.need && !o.done) omenDone(o, p.x, p.y);
       }
     },
@@ -371,6 +373,7 @@ const OM = {
 
 /* ---- kills that matter to the story ---- */
 function storyKill(e) {
+  if (e.shard) shardDrop(e);   // 3.11: a scrap where its carrier fell
   const o = G.omen; if (!o) return;
   if (o.id === 'unlit' && !e.minion) o.light = Math.min(100, o.light + (e.elite ? 25 : 9));
   else if (o.id === 'hatch' && e.egg) { o.n++; num(e.x, e.y - 0.4, 'Broken', '#8fdc4a'); if (o.n >= o.need && !o.done) omenDone(o, e.x, e.y); }
@@ -384,7 +387,7 @@ function storyKill(e) {
 }
 // a zone boss falls: its spark, and the answer to its chapter
 function storyBoss(e, f) {
-  const s = P.story; bossFell(e, f);   // 3.10: his last word, and the kill counted
+  const s = P.story; companyBossEnd(e); bossFell(e, f);   // 3.10: his last word, and the kill counted
   trophyStart(e, f);   // 3.10.1: the first time, the trophy rises from where it fell
   if (e.fin) {
     const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
@@ -468,7 +471,7 @@ const PROP_LABEL = { echo: ['Echo', '#9fd8ff'], brazier: ['Unlit brazier', '#ffb
 const MINI_COL = { cursed: '#b46cff', shrine: '#6fd0ff', echo: '#9fd8ff', brazier: '#ffb060', lamp: '#ffe9a0', bell: '#e0b23c', remains: '#9fe0d0', statue: '#bfe8ff', hourglass: '#7fd4ff' };
 function storyLabels(sx, sy, lit) {
   for (const p of G.props) {
-    const L = PROP_LABEL[p.k]; if (!L || p.gone || (p.used && !L[2]) || !lit(p.x, p.y)) continue;
+    const L = PROP_LABEL[p.k]; if (!L || p.gone || p.nomark || (p.used && !L[2]) || !lit(p.x, p.y)) continue;
     label(p.k === 'remains' ? COMPANY[p.who][0].split(',')[0] + ' lies here' : L[0], sx(p.x), sy(p.y) - TS * (L[3] || 1.15), L[1], 10);
   }
 }
@@ -513,6 +516,7 @@ function drawFlame(X, Y, s, t) {
 }
 function storyDrawProp(p, drawSpr, sx, sy) {
   const X = sx(p.x), Y = sy(p.y), t = G.time;
+  if (p.k === 'token' || (p.k === 'shard' && p.nomark)) return companyDrawProp(p, drawSpr, sx, sy);   // 3.11
   if (p.k === 'trace' || p.k === 'shard') return presDrawProp(p, drawSpr, sx, sy);
   switch (p.k) {
     case 'echo': {
@@ -625,10 +629,10 @@ function chronHTML() {
   const s = P.story, reach = Math.min(P.maxFloor, LAST_FLOOR), cur = chapterIdx(reach), open = UI.chOpen === undefined ? cur : UI.chOpen;
   const nOm = Object.keys(s.o).length, nE = Object.keys(s.e).length;
   const nu = urList().length, hw = s.lastHw ? hwLastText() : '';
-  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you. A line comes up when you find one: tap it to read the note then, or read it here later. Each zone asks one question; its boss holds the answer.</p>${nu ? `<div class="unread"><span>${nu} unread</span><button type="button" class="btn" data-act="readall">Read</button></div>` : ''}${hw ? `<p class="darksaid"><small>The dark said</small><i>${esc(hw)}</i></p>` : ''}<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
+  let h = `<p class="hint campwhy"><b>This is the story so far, and it is optional.</b> Nothing here changes how you fight. As you go down you find <b>echoes</b>: notes left by people who went down before you. A line comes up when you find one: tap it to read the note then, or read it here later. Each zone asks one question; its boss holds the answer.</p>${nu ? `<div class="unread"><span>${nu} unread</span><button type="button" class="btn" data-act="readall">Read</button></div>` : ''}${ledgerChronHTML()}${hw ? `<p class="darksaid"><small>The dark said</small><i>${esc(hw)}</i>${s.lastHw && s.lg && s.lg.fix[s.lastHw] ? '<small class="took">and, answered, took it back</small>' : ''}</p>` : ''}<h3>The Descent <small>floor ${reach} of ${LAST_FLOOR}</small></h3>
     <div class="slab descent"><div class="dbar"><i style="width:${Math.round(reach / LAST_FLOOR * 100)}%"></i></div>
     <div class="kv two"><span>Sparks</span><b style="color:#ffb060">${sparkCount()} of ${SPARK_MAX}</b><span>Echoes found</span><b>${nE} of ${ECHO_COUNT}</b><span>Omens seen</span><b>${nOm} of ${OMEN_FLOORS.length}</b><span>Ending chosen</span><b>${s.end ? ENDINGS[s.end].title : 'not yet'}</b></div>
-    <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>`;
+    <p class="hint">${s.end ? 'You reached the First Flame. ' + FINALE.after : 'Your charge: reach the First Flame on floor ' + LAST_FLOOR + '.'} Each spark gives +1% damage and life. Bosses hold four, omens hide ten, and the last comes from finding every echo.</p></div>` + rollHTML();
   if (s.end) h += `<div class="slab chap notip"><div class="entry answer${s.nw.end ? ' new' : ''}" style="border-top:0">${finPic(SCENE_SRC['end_' + s.end] ? 'end_' + s.end : 'end', 'chron')}<small>Ending · ${ENDINGS[s.end].title}</small><p>${ENDINGS[s.end].text}</p><p class="spk">Boon: ${ENDINGS[s.end].boon}.</p></div></div>`;
   CHAPTERS.forEach((C, i) => {
     const reached = reach >= C.from; let have = 0, all = 0, fresh = false, body = '', miss = 0;
@@ -637,13 +641,13 @@ function chronHTML() {
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }
-    { const y = yaChron(C, reached && open === i); body += y.h; if (y.fresh) fresh = true; }   // 3.10: her notes, after the echoes of the chapter they were found in
+    { const y = shardChron(C, reached && open === i); body += y.h; if (y.fresh) fresh = true; }   // 3.10: her notes; 3.11: the scraps   // 3.10: her notes, after the echoes of the chapter they were found in
     if (miss) body += `<div class="entry miss"><small>${miss} more ${miss === 1 ? 'note' : 'notes'} to find on these floors</small></div>`;
     all++; const ans = i < 4 ? !!s.b[C.to] : !!s.fin; if (ans) have++; if (s.nw['b' + C.to]) fresh = true;
     const bf = ans ? facePic(BOSS_FACE[i], 56, 'fl') : '';
     body += ans ? `<div class="entry answer${bf ? ' hasface' : ''}${s.nw['b' + C.to] ? ' new' : ''}">${bf}<small>${i < 4 ? 'Answered · spark kindled' : 'Answered at the First Flame'}</small><p>${C.a}</p></div>` : `<div class="entry miss"><small>The answer</small><p>${i < 4 ? 'Held by whatever guards floor ' + C.to + '.' : 'At the bottom of the stair.'}</p></div>`;
     h += `<div class="slab chap${reached ? '' : ' locked'}"><button type="button" class="chead" data-act="chap" data-i="${i}" ${reached ? '' : 'disabled'}><b>${C.n} · ${reached ? C.name : 'Not yet reached'}${fresh && open !== i ? '<span class="ndot"></span>' : ''}</b><small>floors ${C.from} to ${C.to}${reached ? ' · ' + have + ' of ' + all + ' found' : ''}</small></button>`;
-    if (reached && open === i) { h += `<p class="q">${C.q}</p><div class="notip">${body}</div>`; for (let f = C.from; f <= C.to; f++) { delete s.nw['e' + f]; delete s.nw['o' + f]; delete s.nw['b' + f]; } }
+    if (reached && open === i) { h += `${ledgerQHTML(i, C.q)}<div class="notip">${body}</div>`; for (let f = C.from; f <= C.to; f++) { delete s.nw['e' + f]; delete s.nw['o' + f]; delete s.nw['b' + f]; } }
     h += `</div>`;
   });
   delete s.nw.sparks; delete s.nw.end;

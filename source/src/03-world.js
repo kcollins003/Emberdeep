@@ -122,6 +122,7 @@ function dressFloor(m) {
   for (const p of G.props) busy.push([p.x, p.y, 1.1]); for (const h of G.haz) busy.push([h.x, h.y, 1.1]); for (const tc of (m.torches || [])) busy.push([tc.x, tc.y + 1, 0.9]);
   if (m.stairs) busy.push([m.stairs.x, m.stairs.y, 1.4]); busy.push([m.start.cx + 0.5, m.start.cy + 0.5, 1.5]); if (m.crack) busy.push([m.crack.x + 0.5, m.crack.y + 0.5, 1.6]);
   if (G.ya) for (const q of G.ya.st) busy.push([q.x, q.y, 2]);   // 3.10: where her light waits
+  companyBusy(busy);   // 3.11: the tokens, the scraps, the niche
   scenePlace(m, busy);   // 3.10: one room where something is plainly wrong (its own random stream)
   const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
   const R2 = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x0B0D1E5) >>> 0);   // 3.10.1: old remains' own stream
@@ -162,6 +163,7 @@ function dressFloor(m) {
     }
     oldRemains(m, r, kd.k, R2, clear, busy, mineG);
   }
+  companyDress(m);   // 3.11: a token's few pieces
 }
 // 3.10.1: old remains, rare room dressing: one long-dead body of the zone's own monsters (its last death frame, darkened) in an ossuary, a den, a prison or a tomb.
 // Its own random stream (R2), so the rest of the dressing is exactly as before; painted only, and only with animated monsters on.
@@ -422,7 +424,7 @@ function explodeTnt(x, y) {
   breakProps(x, y, 2.2);
 }
 function breakProps(x, y, r) {
-  const c = G.map.crack; if (c && !c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) openVault();
+  for (const c of cracksOf(G.map)) if (!c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) crackOpen(c);   // the vault's crack and the niche's
   for (const p of G.props) {
     if ((p.k !== 'barrel' && p.k !== 'tnt') || p.gone || dist(x, y, p.x, p.y) >= r + 0.3) continue;
     // an explosive barrel hisses for a moment first, with its reach drawn on the floor: time to step back. One set off by another blast goes at once.
@@ -1355,8 +1357,10 @@ function bossMove(e, mv, d) {
   else if (mv === 'pools') { for (let i = 0; i < 4; i++) { const [x, y] = i === 0 ? [pl.x, pl.y] : freeSpotNear(pl.x, pl.y, 1.5, 4); G.zones.push({ k: 'pool', x, y, r: 1.4, t: 0, delay: 0.7, dur: 6, dmg: e.dmg * 0.5, el: 'pois', col: ELCOL.pois, tick: 0 }); } }
 }
 function bossAI(e, dt, d, sp, seen) {
+  if (bossNamedTick(e, dt)) return;   // 3.11: named, he holds
   const pl = G.pl, bd = e.d; bossVoiceTick(e);
-  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : bossName(e) + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); bossSay(e, 'low'); }
+  if (e.noRage) { if (!e._low && e.hp < e.maxHp * 0.3) { e._low = 1; bossSay(e, 'low'); } }   // 3.11: once named, he does not enrage this fight; his low line is still said
+  else if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : bossName(e) + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); bossSay(e, 'low'); }
   if (e.dashT > 0) { e.dashT -= dt; if (!moveEnt(e, e.dx * 12 * dt, e.dy * 12 * dt)) e.dashT = 0; if (!e.dashHit && dist(e.x, e.y, pl.x, pl.y) < e.r + pl.r + 0.2) { e.dashHit = true; hurtPlayer(e.dmg * 1.5, e.el, e); } return; }
   if (e.chargeT > 0) { e.chargeT -= dt; if (e.chargeT <= 0) { e.dashT = 0.55; e.dashHit = false; } return; }
   if (e.cd <= 0 && d < 12) { const mv = bd.moves[e.moveI++ % bd.moves.length]; e.cd = (e.enrage ? 2.4 : 4) + rnd(0.6); bossMove(e, mv, d); return; }
@@ -1370,7 +1374,7 @@ function updateProjs(dt) {
   for (const p of G.projs) {
     p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.back && p.life < p.back) { p.back = 0; p.vx = -p.vx; p.vy = -p.vy; p.seen = null; }
-    if (solid(p.x, p.y)) { const ck = G.map.crack; if (ck && !ck.open && p.own === 'p' && Math.floor(p.x) === ck.x && Math.floor(p.y) === ck.y) openVault(); p.dead = true; if (p.wall) p.wall(p.x - p.vx * dt, p.y - p.vy * dt); else parts(p.x - p.vx * dt, p.y - p.vy * dt, 3, p.col, 2); continue; }
+    if (solid(p.x, p.y)) { if (p.own === 'p') for (const ck of cracksOf(G.map)) if (!ck.open && Math.floor(p.x) === ck.x && Math.floor(p.y) === ck.y) crackOpen(ck); p.dead = true; if (p.wall) p.wall(p.x - p.vx * dt, p.y - p.vy * dt); else parts(p.x - p.vx * dt, p.y - p.vy * dt, 3, p.col, 2); continue; }
     if (p.life <= 0) { p.dead = true; if (p.end) p.end(p.x, p.y); continue; }
     if (p.own === 'n') continue;
     if (p.own === 'p') {

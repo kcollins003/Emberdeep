@@ -4,7 +4,8 @@
 // { n, seen: id -> visit, last, cur: { who, id, x: extra lines }, ctx, away, res }, since (what happened since the last camp visit), bet { t, taken, state, live }, betDay, betN.
 
 const VOICE_HOOK_MS = 9000;
-function vLines(k) { const B = typeof BETS !== 'undefined' ? BETS : null; return B && Array.isArray(B[k]) ? B[k].filter(t => typeof t === 'string' && t) : []; }
+function vLines(k) { if (typeof pellOut === 'function' && pellOut() && typeof BETS_PELL !== 'undefined' && BETS_PELL && Array.isArray(BETS_PELL[k]) && BETS_PELL[k].some(t => typeof t === 'string' && t)) return BETS_PELL[k].filter(t => typeof t === 'string' && t);   // 3.11: Pell's words, the same rules
+  const B = typeof BETS !== 'undefined' ? BETS : null; return B && Array.isArray(B[k]) ? B[k].filter(t => typeof t === 'string' && t) : []; }
 function vText(t, o) { return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (o && o[k] !== undefined ? o[k] : m)); }
 function vOne(a, seed) { return a.length ? a[Math.abs(seed | 0) % a.length] : ''; }
 function vHas(L, k) { return !!(L && L.if && typeof L.if === 'object' && k in L.if); }
@@ -12,7 +13,7 @@ function vKeys(L) { return L && L.if && typeof L.if === 'object' ? Object.keys(L
 
 /* ---- A. the Quiet Read: notes wait to be read; nothing opens over a fight ---- */
 // keys: e5 (echo of floor 5), b5 (the answer held by the boss of floor 5), o9 (omen of floor 9), ctam / cwren / codo (the Company laid to rest on floor 7)
-function urFloor(k) { return k[0] === 'c' ? 7 : k[0] === 'y' ? (P && P.story && P.story.ys && P.story.ys[k]) | 0 : +k.slice(1) || 0; }
+function urFloor(k) { return 'rkp'.includes(k[0]) ? compFloor(k) : k[0] === 'c' ? 7 : k[0] === 'y' ? (P && P.story && P.story.ys && P.story.ys[k]) | 0 : +k.slice(1) || 0; }
 function urMark(k) { const s = P.story; if (!s.ur) s.ur = {}; if (!s.ur[k]) s.ur[k] = Date.now() * 100 + (Object.keys(s.ur).length % 100); }
 function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => readDoc(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
 function readDoc(k) {
@@ -26,6 +27,7 @@ function readDoc(k) {
       goal: s.o[f] === 2 && !(o && o.again) ? 'Spark kindled. ' + D.done : (o && o.again ? '' : 'A spark sleeps here. ') + D.goal };
   }
   if (t === 'y') return yaDoc(k);   // 3.10: Ysolde's notes
+  if (t === 'r' || t === 'k' || t === 'p') return compDoc(k);   // 3.11: the roll, the scraps, Pell's pages
   if (t === 'c' && COMPANY[id]) return { kick: 'The Lantern Company', face: id, title: COMPANY[id][0], text: COMPANY[id][1] };
   return null;
 }
@@ -42,9 +44,9 @@ function readAuto(keys) { return openRead(keys, 'auto'); }
 function readHTML() {
   const R = UI.read, s = P.story; if (!R) return '<button type="button" class="btn" data-act="mclose">Close</button>';
   const k = R.list[R.i], d = readDoc(k); if (!d) return '<button type="button" class="btn" data-act="mclose">Close</button>';
-  if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); if (k[0] === 'y') logEv('shardRead'); }
+  if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); if (k[0] === 'y' || k[0] === 'k') logEv('shardRead'); }
   delete s.nw[k];
-  const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface');
+  const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface') || (d.pic ? `<img class="face rface rpic" src="${d.pic}" alt="" style="width:64px;height:64px">` : '');
   return `<div class="readhead${fp ? ' hasface' : ''}">${fp}<small class="kick">${esc(d.kick)}</small><h4>${esc(d.title)}</h4></div><p class="notip readtxt">${esc(d.text)}</p>`
     + (d.rule ? `<p class="notip readrule"><b>The rule.</b> ${esc(d.rule)}</p>` : '') + (d.goal ? `<p class="notip readgoal">${esc(d.goal)}</p>` : '')
     + `<div class="mrow"><button type="button" class="btn" data-act="mclose">Close</button>${rest ? `<button type="button" class="btn go" data-act="readnext">Next (${rest})</button>` : ''}</div>`;
@@ -87,7 +89,7 @@ function hwOk(L, c) {
   }
   return true;
 }
-function hwLines() { return typeof HOLLOW !== 'undefined' && Array.isArray(HOLLOW) ? HOLLOW.filter(L => L && L.id && typeof L.t === 'string' && L.t) : []; }
+function hwLines() { return typeof HOLLOW !== 'undefined' && Array.isArray(HOLLOW) ? HOLLOW.filter(L => L && L.id && typeof L.t === 'string' && L.t && !hwFixedOut(L)) : []; }   // 3.11: a lie answered leaves the pool
 function hollowPick(c) {
   const s = P.story; if (!s.hw) s.hw = {}; const hw = s.hw, last = s.lastHw;
   const el = hwLines().filter(L => hwOk(L, c) && (!c.rift || !vKeys(L) || vHas(L, 'rift')));
@@ -107,8 +109,9 @@ function hollowAtDeath(D, lost) {
   const f = G.floor, again = G.rift ? 0 : (s.dl || []).filter(x => x === f).length + (P.hc ? 1 : 0);   // a normal death is already in s.dl; a hardcore one is not
   const c = { D, f, cls: P.origin, boss: !!(G.boss && !G.boss.dead && G.boss.aggro), omen: !!G.omen, again, deeper: !G.rift && f >= P.maxFloor, rift: !!G.rift, hc: !!P.hc, ended: !!s.end, quick: (G.floorSecs || 0) < 60, gold: (lost | 0) >= 50 };
   if (c.boss) bossDied(G.boss);   // 3.10: what the boss remembers of you
-  let r = null; try { r = hollowPick(c); } catch (e) { r = null; }
-  G.hwT = r ? r.t : '';
+  let r = null; try { r = hollowAccuse(c) || hollowPick(c); } catch (e) { r = null; }   // 3.11: an accusation owed is paid before an ordinary line
+  G.hwT = r ? r.t : ''; G.hwLie = !P.hc && r ? hwLieOf(r.id) : null;
+  if (c.boss) companyBossEnd(G.boss);
   if (!P.hc) {   // what camp hears of it
     const n = sinceGet(); n.died = 1; n.slain = String(G.slain || '').toLowerCase(); n.diedF = G.rift ? 0 : f; n.diedBoss = c.boss ? 1 : 0;
     const b = s.bet; if (b && b.live && b.state === 'open') { b.state = 'lost'; n.betLost = 1; }
@@ -121,6 +124,7 @@ function hollowShow() {
 function hwLastText() {
   const s = P.story, hw = s.hw || {}; let id = s.lastHw, best = -1;
   for (const k in hw) if (hw[k] > best || (hw[k] === best && k === s.lastHw)) { best = hw[k]; id = k; }
+  { const ct = hwCompText(id); if (ct !== null) return ct; }   // 3.11: an answered lie says what it conceded; an accusation stays as said
   const L = hwLines().find(x => x.id === id); if (!L) return '';
   return vText(L.t, { n: P.deaths, f: (s.dl && s.dl[0]) || G.floor, cls: (ORIGINS[P.origin] ? ORIGINS[P.origin].name : 'hero').toLowerCase() });
 }
@@ -137,9 +141,9 @@ function sinceGet() {
   const n = s.since; if (!Array.isArray(n.bosses)) n.bosses = []; if (!Array.isArray(n.echoes)) n.echoes = [];
   return n;
 }
-function campLines() { return typeof CAMP_LINES !== 'undefined' && Array.isArray(CAMP_LINES) && typeof CAMP_PEOPLE !== 'undefined' ? CAMP_LINES.filter(L => L && L.id && typeof L.t === 'string' && L.t && CAMP_PEOPLE[L.who]) : []; }
+function campLines() { return typeof CAMP_LINES !== 'undefined' && Array.isArray(CAMP_LINES) && typeof CAMP_PEOPLE !== 'undefined' ? CAMP_LINES.concat(compCampLines()).filter(L => L && L.id && typeof L.t === 'string' && L.t && CAMP_PEOPLE[L.who]) : []; }   // 3.11: the Company's lines follow
 function campLine(id) { return campLines().find(L => L.id === id) || null; }
-function campPerson(who) { return (typeof CAMP_PEOPLE !== 'undefined' && CAMP_PEOPLE[who]) || null; }
+function campPerson(who) { const p = (typeof CAMP_PEOPLE !== 'undefined' && CAMP_PEOPLE[who]) || null; return p && who === 'lucky' && typeof pellOut === 'function' && pellOut() ? Object.assign({}, p, { name: 'Pell', role: 'the clerk' }) : p; }   // 3.11: once he has said it, he is Pell
 function campName(who, alt) { const p = campPerson(who); return p && p.name ? p.name : alt || ''; }
 function campSpoke(who) { const seen = P.story.cv.seen; return campLines().some(L => L.who === who && L.id in seen); }
 function campOk(L, c) {
@@ -163,6 +167,7 @@ function campOk(L, c) {
       case 'visitsMin': if (!((s.cv.n | 0) >= v)) return false; break;
       case 'forge': if (!!v !== opened('forge')) return false; break;
       case 'noforge': if (!!v === opened('forge')) return false; break;
+      case 'truthAny': case 'truth': case 'lucky': case 'roll': case 'rollMin': if (!campOkCo(k, v)) return false; break;   // 3.11
       default: return false;
     }
   }
@@ -173,7 +178,7 @@ const CAMP_EVENT_KEYS = ['died', 'slain', 'diedF', 'diedBoss', 'boss', 'newDeep'
 // ago to something that just happened; then idle talk, least recently heard. Never a line heard in the last 10 visits while another will do.
 function campPick(ctx, who, excl) {
   const cv = P.story.cv, seen = cv.seen, n = cv.n | 0;
-  const all = campLines().filter(L => (!who || L.who === who) && !(excl && excl.includes(L.id)));
+  const all = campLines().filter(L => (!who || L.who === who) && !(excl && excl.includes(L.id)) && !campBlocked(L));
   if (!all.length) return null;
   const recent = L => L.id in seen && n - seen[L.id] < 10, gone = L => L.once && L.id in seen, locked = L => L.after && !(L.after in seen);
   const el = all.filter(L => !gone(L) && !locked(L) && !recent(L) && campOk(L, ctx || {}));
@@ -183,13 +188,15 @@ function campPick(ctx, who, excl) {
   if (un.length) { const mx = Math.max(...un.map(L => L.pri | 0)); return pick(un.filter(L => (L.pri | 0) === mx)); }
   const ev = el.filter(L => (L.pri | 0) >= 3 && CAMP_EVENT_KEYS.some(k => vHas(L, k)));
   if (ev.length) { const mx = Math.max(...ev.map(L => L.pri | 0)); return lru(ev.filter(L => (L.pri | 0) === mx)); }
-  const idle = all.filter(L => !vKeys(L) && (L.pri | 0) <= 2 && !gone(L) && !locked(L));
+  const idleIf = L => !vKeys(L) || (vKeys(L) === 1 && vHas(L, 'lucky') && campOk(L, ctx || {}));   // 3.11: a line whose only condition is the naming is idle talk too (Pell's, after the telling)
+  const idle = all.filter(L => idleIf(L) && (L.pri | 0) <= 2 && !gone(L) && !locked(L));
   if (who) return lru(idle.filter(L => !recent(L))) || null;   // a second line from the same person: never one heard in the last 10 visits
   return lru(idle.filter(L => !recent(L))) || lru(idle) || lru(all.filter(L => !gone(L) && !locked(L) && campOk(L, ctx || {}) && !recent(L))) || (who ? null : lru(all.filter(L => !gone(L))) || lru(all));
 }
 // arriving at camp: from a descent, or from the title after one. A reload at camp keeps the line it had.
 function campArrive(came) {
   const s = P.story, cv = s.cv, n = sinceGet();
+  pellPage(came);   // 3.11: after the confession, a page each time the hero comes back up
   const b = s.bet;
   if (b && b.live) { if (b.state === 'open') b.state = 'back'; cv.res = b.state === 'won' ? null : { k: b.state, t: b.t }; s.bet = null; }   // the bet is settled the moment the hero is back
   else if (came || cv.away) cv.res = null;
@@ -222,7 +229,7 @@ function campLucky() {
 }
 function atFireHTML() {
   if (!P || !P.story || !P.story.cv) return '';
-  const cv = P.story.cv, c = cv.cur, L = c && campLine(c.id), bet = betRowHTML(!!(L && L.who === 'lucky'));
+  const cv = P.story.cv, c = cv.cur, L = c && campLine(c.id), bet = betRowHTML(!!(L && L.who === 'lucky')); compFireSeen(c);
   if (!L && !bet) return '';
   let h = `<div class="slab atfire" id="atFire"><small class="kick">At the fire</small>`;
   if (L) {
@@ -276,6 +283,7 @@ function betRowHTML(same) {   // same: Lucky is the one talking above, so his ro
   } else {
     const o = betOffer();
     if (o && o.txt) t.push(o.txt);
+    if (o && o.txt && UI.floor + 2 === 13 && P.story.lg) P.story.lg.n13 = 1;   // 3.11: he would not bet on it, and the hero saw
     if (o && o.can) { btn = `<button type="button" class="btn betgo" data-act="bettake">Take the bet<small>${o.pay}</small></button>`; }
   }
   if (!t.length && !btn && !sub) return '';

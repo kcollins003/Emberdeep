@@ -6,7 +6,7 @@
 
 const BOSS_AT = ['intro', 'mid', 'low', 'fall', 'named'];   // 'named' is kept for Invoke (3.11): a legal slot with no caller yet
 function prVoice(f) { return (typeof BOSS_VOICE !== 'undefined' && BOSS_VOICE && BOSS_VOICE[f]) || null; }
-function prLines() { return typeof BOSS_LINES !== 'undefined' && Array.isArray(BOSS_LINES) ? BOSS_LINES.filter(L => L && L.id && typeof L.t === 'string' && L.t && [5, 15, 20, 25].includes(L.b) && BOSS_AT.includes(L.at)) : []; }
+function prLines() { return (typeof BOSS_LINES !== 'undefined' && Array.isArray(BOSS_LINES) ? BOSS_LINES : []).concat(typeof coNamedLines === 'function' ? coNamedLines() : []).filter(L => L && L.id && typeof L.t === 'string' && L.t && [5, 15, 20, 25].includes(L.b) && BOSS_AT.includes(L.at)); }   // 3.11: Orrin's named lines live in 01e
 function prYA() { return typeof YSOLDE_AHEAD !== 'undefined' && YSOLDE_AHEAD && typeof YSOLDE_AHEAD === 'object' ? YSOLDE_AHEAD : {}; }
 function prStr(t) { return typeof t === 'string' && t.trim() ? t : ''; }
 function presenceDefaults() {
@@ -27,7 +27,7 @@ function bossF(e) {
   return d && e.name === d.name ? f : 0;
 }
 // the hero has read the chapter's answer (a kill alone is not enough; a save from before 3.9 with the boss slain counts as read)
-function bossKnown(f) { const V = prVoice(f), s = P && P.story; return !!(V && V.name && s && s.b && s.b[f] && !(s.ur && s.ur['b' + f])); }
+function bossKnown(f) { const V = prVoice(f), s = P && P.story; return !!(V && V.name && s && s.b && ((s.b[f] && !(s.ur && s.ur['b' + f])) || (typeof coBoards === 'function' && coBoards().some(B => B.boss === f && truthNamed(B.id))))); }   // 3.11: or the chapter's truth is named
 // what the hero sees: e.name itself never changes (logic, art and the camp's lines read it)
 function bossShown(e) {
   const f = bossF(e), V = f && bossKnown(f) ? prVoice(f) : null, T = typeof BOSS_TITLE !== 'undefined' ? BOSS_TITLE : {};
@@ -77,7 +77,7 @@ function bossPick(f, at, e) {
 // once per fight, where the entrance would start (whether or not it plays): the meeting is counted and the line under the banner chosen
 function bossMeet(e, I) {
   const f = bossF(e); if (!f || f === 10 || !P || !P.story) return null;
-  const v = bvGet(f); e._vfirst = v.met === 0 ? 1 : 0; v.met = (v.met | 0) + 1;
+  const v = bvGet(f); e._vfirst = v.met === 0 ? 1 : 0; v.met = (v.met | 0) + 1; companyMeet(e, f);
   const L = bossPick(f, 'intro', e); if (!L) return null;
   logEv('bossLine');
   if (I) { I.line = L.t; I.lineCol = bvCol(f); I.dur = 2.9; }
@@ -156,7 +156,7 @@ function yaSetup(f) {
 function yaAwake(r) { const pl = G.pl; return G.ens.some(e => !e.dead && e.aggro && !e.sleep && !e.ice && !e.egg && dist(e.x, e.y, pl.x, pl.y) < r); }
 function yaUpdate(dt) {
   const Y = G.ya, pl = G.pl; if (!pl) return;
-  for (const p of G.props) if (p.k === 'shard' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) yaShardTake(p);
+  for (const p of G.props) if (p.k === 'shard' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) shardTake(p);   // 3.11: Ysolde's and the scraps
   if (!Y || Y.phase === 'gone') return;
   const s = P.story, d = dist(pl.x, pl.y, Y.x, Y.y);
   if (Y.phase === 'wait') Y.vis = d < 10 && los(pl.x, pl.y, Y.x, Y.y);   // while she moves or goes out, the light stays in view
@@ -308,7 +308,7 @@ function sceneFits(m, r, id, vk, mir, f, o) {
   const near = (x, y) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1;   // and a tile of room around it, so a chest or a trap does not stand in the picture
   if (G.props.some(p => near(Math.floor(p.x), Math.floor(p.y))) || G.haz.some(h => near(Math.floor(h.x), Math.floor(h.y)))) return false;
   if (m.stairs && inBox(Math.floor(m.stairs.x), Math.floor(m.stairs.y))) return false;
-  if (m.crack && (inBox(m.crack.x, m.crack.y) || inBox(Math.floor(m.crack.cx), Math.floor(m.crack.cy)))) return false;
+  for (const ck of cracksOf(m)) if (inBox(ck.x, ck.y) || inBox(Math.floor(ck.cx), Math.floor(ck.cy))) return false;
   if (G.ya && G.ya.st.some(q => q.tx >= x0 - 2 && q.tx <= x1 + 2 && q.ty >= y0 - 2 && q.ty <= y1 + 2)) return false;
   return true;
 }
@@ -414,12 +414,12 @@ function presGlow(glow) {
   if (Y && Y.a > 0.01) { glow(Y.x, Y.y - 0.3, 2.2 * flick(7), '#ffd27a', 0.4 * Y.a); glow(Y.x, Y.y - 0.3, 0.35, '#fff3b0', 0.95 * Y.a); }
   const m = G.map;
   for (const p of G.props) {
-    if (p.k === 'shard' && !p.used && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) glow(p.x, p.y, 1.5, '#ffd27a', 0.3);
+    if (p.k === 'shard' && !p.used && !p.nomark && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) glow(p.x, p.y, 1.5, '#ffd27a', 0.3);
     else if (p.k === 'trace' && sceneOn() && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) glow(p.x, p.y, 0.9, '#ffe9a0', P.story.tr && p.id in P.story.tr ? 0.06 : 0.14);
   }
 }
 function presLights(add) { const Y = G.ya; if (Y && Y.a > 0.01) add(Y.x, Y.y, 3.4 * flick(7), '#ffd27a', 0.85 * Y.a); }
-function presUpdate(dt) { yaUpdate(dt); traceUpdate(dt); }
+function presUpdate(dt) { yaUpdate(dt); traceUpdate(dt); companyUpdate(dt); }
 
 /* ---- D. provenance: one line of history under a legendary's power and a set's name ---- */
 function provText(power) { return typeof PROVENANCE !== 'undefined' && PROVENANCE ? prStr(PROVENANCE[power]) : ''; }
