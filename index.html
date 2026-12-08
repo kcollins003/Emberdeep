@@ -1111,7 +1111,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.8.1';
+const VERSION = '3.8.2';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -1341,7 +1341,7 @@ const OMENS = {
   2: { id: 'vigil', name: 'The Vigil', lore: 'The Keepers kept a candle for every one of their dead. The candles are out, and the dark here is older than the stone.', rule: 'This floor is dark. Braziers stand unlit in its rooms: walk up to one to light it and push the dark back.', goal: 'Light every brazier.', done: 'The Vigil is kept. For one night the dead are counted, and at rest.' },
   4: { id: 'bell', name: 'The Waking Bell', lore: 'The dead on this floor are only sleeping. The Keepers hung a bell to wake them, should the stair ever be threatened. You are the threat.', rule: 'Everything here sleeps until you strike it or blunder into it, and the blow that wakes a sleeper hits twice as hard. Stand by the bell to ring it, and every sleeper on the floor comes for you at once. Loot is richer while it tolls.', goal: 'Ring the bell and outlive what answers.', done: 'You rang the bell and stood your ground. The dead lie down again.' },
   7: { id: 'camp', name: 'The Last Camp', lore: 'The Lantern Company made their last good camp here. Three of them never left the caverns. They have come back to the fire.', rule: 'Tam, Wren and Odo walk with you on this floor, and nothing can harm them. Somewhere here lie their remains. Stand beside one to lay that companion to rest: you lose their help, and they gain their peace.', goal: 'Lay all three to rest.', done: 'Tam, Wren and Odo are at rest. Their lantern is yours to carry.' },
-  9: { id: 'hatch', name: 'The Hatchery', lore: 'The walls are soft here, and warm. Clutches line every room, and the things inside can feel a footstep.', rule: 'Egg clutches hatch if you linger near them. Break them first, from range or with a fast strike, and nothing comes out.', goal: 'Break ten clutches before they hatch.', done: 'Ten clutches broken before they woke. The nest will not recover.' },
+  9: { id: 'hatch', name: 'The Hatchery', lore: 'The walls are soft here, and warm. Clutches line every room, and the things inside can feel a footstep.', rule: 'Egg clutches have tough shells and hatch if you linger near them, and a hatching wakes the clutches beside it. Break them first, from range or with a hard blow, and nothing comes out.', goal: 'Break clutches before they hatch.', done: 'Enough clutches broken before they woke. The nest will not recover.' },
   12: { id: 'host', name: 'The Stilled Host', lore: 'An army stands here in mid-stride under the ice: Keepers of an older age, and what they marched against. The frost took both in the same breath.', rule: 'Everything on this floor is frozen and cannot be harmed until your warmth wakes it. Walk close to a monster and it wakes hungry. Walk close to a frozen Keeper and it fights for you.', goal: 'Wake every Keeper.', done: 'The whole host woke and marched with you. Their war is finished at last.' },
   14: { id: 'hour', name: 'The Stilled Hour', lore: 'The Vaultwrights stole one hour from the dying Flame and locked it in this hall. You are standing inside it.', rule: 'Time moves only when you do. Stand still and everything stops: monsters, arrows, fire in the air. Your own wounds and cooldowns keep their own time.', goal: 'Find the hourglass and take the hour back.', done: 'You took the stolen hour back. It was never the Vaultwrights\' to keep.' },
   17: { id: 'bellows', name: 'The Bellows', lore: 'The forge still breathes. Every breath it draws comes back out as fire, through every hall at once.', rule: 'When the forge draws breath, get onto cold iron: the round plates set into the floor. Anything caught off a plate burns, and that includes the monsters.', goal: 'Let the forge kill twelve monsters for you.', done: 'Twelve burned by the forge that made them. It does not care whom it feeds on.' },
@@ -1398,8 +1398,8 @@ Object.assign(ALLY, {
   spark: { spr: 'wisp', pal: { y: '#ff9a3a', w: '#fff3b0' }, r: 0.25, spd: 5.2, aps: 1.5, scale: 0.8 },
 });
 Object.assign(MON, {
-  egg: { name: 'Egg Clutch', spr: 'egg', pal: { w: '#d8d0a8', g: '#8fdc4a' }, hp: 0.25, dmg: 0, spd: 0, ai: 'egg', el: 'pois', r: 0.3, xp: 0.2 },
-  hatchling: { name: 'Hatchling', spr: 'spider', pal: { b: '#b8c070' }, hp: 0.28, dmg: 0.55, spd: 4.3, ai: 'melee', el: 'pois', r: 0.2, xp: 0.3, scale: 0.65 },
+  egg: { name: 'Egg Clutch', spr: 'egg', pal: { w: '#d8d0a8', g: '#8fdc4a' }, hp: 1.1, dmg: 0, spd: 0, ai: 'egg', el: 'pois', r: 0.3, xp: 0.2 },
+  hatchling: { name: 'Hatchling', spr: 'spider', pal: { b: '#b8c070' }, hp: 1.0, dmg: 0.7, spd: 4.3, ai: 'melee', el: 'pois', r: 0.2, xp: 0.3, scale: 0.65 },
   anchor: { name: 'Chain Anchor', spr: 'anchor', pal: { m: '#6a5a58', r: '#ff7a2f' }, hp: 5, dmg: 0, spd: 0, ai: 'still', el: 'fire', r: 0.42, xp: 2, scale: 1.25, res: { fire: 0.5 } },
   hollow: { name: 'Hollow', spr: 'hero', pal: HOLLOW_PAL, hp: 2.2, dmg: 1.25, spd: 3.7, ai: 'melee', el: 'phys', r: 0.32, xp: 4, pcol: '#c58cff' },
 });
@@ -3611,7 +3611,8 @@ function omenEgg(e, dt, d) {
     e.hatchT = (e.hatchT || 0) + dt / 1.5; if (Math.sin(e.hatchT * 40) > 0) e.flash = 0.03;   // a second and a half from first footstep to hatching
     if (e.hatchT >= 1) {
       e.dead = true; parts(e.x, e.y, 12, '#b8c070', 4); sfx('growl'); num(e.x, e.y - 0.4, 'Hatched', '#ff5a4a');
-      for (let i = 0; i < 2; i++) { const q = freeSpotNear(e.x, e.y, 0.2, 0.8), c = spawnEnemy('hatchling', q[0], q[1], e.f, 0); c.aggro = true; c.mcd = 0.5; }
+      for (let i = 0; i < 3; i++) { const q = freeSpotNear(e.x, e.y, 0.7, 1.7), c = spawnEnemy('hatchling', q[0], q[1], e.f, 0); c.aggro = true; c.mcd = 0.5 + i * 0.25; }
+      for (const n of G.ens) if (n.egg && !n.dead && n !== e && dist(n.x, n.y, e.x, e.y) < 3.2) n.hatchT = Math.max(n.hatchT || 0, 0.45);   // the clutches beside it start to stir
     }
   } else if (e.hatchT > 0) e.hatchT = Math.max(0, e.hatchT - dt * 0.5);
 }
@@ -3704,7 +3705,7 @@ const OM = {
         if (dist(x, y, pl.x, pl.y) < 4 || (m.stairs && dist(x, y, m.stairs.x, m.stairs.y) < 1.5) || G.ens.some(e => e.egg && dist(e.x, e.y, x, y) < 1.7)) continue;
         const e = spawnEnemy('egg', x, y, o.f, 0); e.egg = e.fixed = e.minion = true; e.aggro = true; n++;
       }
-      o.need = Math.min(10, Math.max(1, n - 4));
+      o.need = Math.min(6, Math.max(1, n - 6));
     },
     update() { },
     chip(o) { return [o.done ? 'The nest is broken' : 'The Hatchery · ' + Math.min(o.n, o.need) + ' of ' + o.need + ' clutches broken', o.n / o.need, '#8fdc4a']; },

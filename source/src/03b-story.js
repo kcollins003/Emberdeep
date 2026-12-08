@@ -135,7 +135,8 @@ function omenEgg(e, dt, d) {
     e.hatchT = (e.hatchT || 0) + dt / 1.5; if (Math.sin(e.hatchT * 40) > 0) e.flash = 0.03;   // a second and a half from first footstep to hatching
     if (e.hatchT >= 1) {
       e.dead = true; parts(e.x, e.y, 12, '#b8c070', 4); sfx('growl'); num(e.x, e.y - 0.4, 'Hatched', '#ff5a4a');
-      for (let i = 0; i < 2; i++) { const q = freeSpotNear(e.x, e.y, 0.2, 0.8), c = spawnEnemy('hatchling', q[0], q[1], e.f, 0); c.aggro = true; c.mcd = 0.5; }
+      for (let i = 0; i < 3; i++) { const q = freeSpotNear(e.x, e.y, 0.7, 1.7), c = spawnEnemy('hatchling', q[0], q[1], e.f, 0); c.aggro = true; c.mcd = 0.5 + i * 0.25; }
+      for (const n of G.ens) if (n.egg && !n.dead && n !== e && dist(n.x, n.y, e.x, e.y) < 3.2) n.hatchT = Math.max(n.hatchT || 0, 0.45);   // the clutches beside it start to stir
     }
   } else if (e.hatchT > 0) e.hatchT = Math.max(0, e.hatchT - dt * 0.5);
 }
@@ -228,7 +229,7 @@ const OM = {
         if (dist(x, y, pl.x, pl.y) < 4 || (m.stairs && dist(x, y, m.stairs.x, m.stairs.y) < 1.5) || G.ens.some(e => e.egg && dist(e.x, e.y, x, y) < 1.7)) continue;
         const e = spawnEnemy('egg', x, y, o.f, 0); e.egg = e.fixed = e.minion = true; e.aggro = true; n++;
       }
-      o.need = Math.min(10, Math.max(1, n - 4));
+      o.need = Math.min(6, Math.max(1, n - 6));
     },
     update() { },
     chip(o) { return [o.done ? 'The nest is broken' : 'The Hatchery · ' + Math.min(o.n, o.need) + ' of ' + o.need + ' clutches broken', o.n / o.need, '#8fdc4a']; },
