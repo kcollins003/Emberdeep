@@ -240,6 +240,7 @@ function render() {
     const bob = Math.sin(G.time * 4 + g.x * 3) * 0.05, pop = g.t < 0.3 ? Math.sin(g.t / 0.3 * 3.14) * 0.5 : 0;
     if (g.k === 'gold') { const Q = poseReset(); Q.sx = Math.cos(G.time * 5 + g.x * 9) * 0.85 || 0.05; drawSprX(pic('p_coin') || hd('coin'), g.x, g.y + 0.2, 0.5, false, pop + Math.abs(Math.sin(G.time * 3 + g.x * 5)) * 0.04, Q); }
     else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
+    else if (g.k === 'oil') drawSpr(pic('q_oil') || pic('i_potion', '#e0b23c') || hd('lamp', { y: '#ffd27a', m: '#8a6a3a' }), g.x, g.y + 0.2, 0.55, false, pop + bob);   // 3.10
     else if (g.k === 'scrap') drawSpr(pic('i_scrap') || hd('gem', { g: '#8d877b' }), g.x, g.y + 0.2, 0.42, false, pop);
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
@@ -448,7 +449,7 @@ function drawHud() {
     ctx.fillStyle = 'rgba(10,7,6,0.8)'; ctx.fillRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
     ctx.fillStyle = b.enrage ? '#ff5a3a' : '#a8261d'; ctx.fillRect(x, y, w * clamp(b.hp / b.maxHp, 0, 1), 10 * DPR);
     ctx.strokeStyle = '#6a5744'; ctx.lineWidth = DPR; ctx.strokeRect(x - 2 * DPR, y - 2 * DPR, w + 4 * DPR, 14 * DPR);
-    ctx.font = `${Math.round(18 * DPR)}px "Pirata One", serif`; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(b.name, mid, y - 7 * DPR); ctx.fillStyle = '#f1ead8'; ctx.fillText(b.name, mid, y - 7 * DPR);
+    ctx.font = `${Math.round(18 * DPR)}px "Pirata One", serif`; ctx.textAlign = 'center'; ctx.lineWidth = DPR * 3; ctx.strokeStyle = '#0a0706'; ctx.strokeText(bossName(b), mid, y - 7 * DPR); ctx.fillStyle = '#f1ead8'; ctx.fillText(bossName(b), mid, y - 7 * DPR);
   }
   if (G.rift) {
     const R = G.rift, tt = Math.max(0, Math.ceil(R.t)), clk = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
@@ -485,7 +486,7 @@ function drawMini(top) {
     ctx.globalAlpha = a; ctx.drawImage(miniCv, x0, y0, size, size); ctx.globalAlpha = 1;
     const k = size / m.w, u = Math.max(3 * DPR, k), dot = (x, y, c, s) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * k - s / 2, y0 + y * k - s / 2, s, s); };
     if (m.stairs && m.seen[Math.floor(m.stairs.y) * m.w + Math.floor(m.stairs.x)]) dot(m.stairs.x, m.stairs.y, '#e2622b', u * 1.3);
-    for (const p of G.props) if (!p.used && p.k !== 'barrel' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
+    for (const p of G.props) if (!p.used && p.k !== 'barrel' && p.k !== 'trace' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
     if (G.fin && m.seen[Math.floor(G.fin.y) * m.w + Math.floor(G.fin.x)]) dot(G.fin.x, G.fin.y, '#ffb060', u * 1.3);
     for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.anchor || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.anchor ? '#ff9a3a' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
     dot(G.pl.x, G.pl.y, Math.sin(G.time * 8) > 0 ? '#ffffff' : '#8fdc4a', u);

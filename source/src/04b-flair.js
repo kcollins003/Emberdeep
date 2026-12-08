@@ -23,7 +23,7 @@ function artLoad(src) {
       const n = Math.max(1, Math.round(im.width / im.height)), s = im.height;
       for (let i = 0; i < n; i++) {
         const c = document.createElement('canvas'), big = key[1] === '_' ? (key[0] === 'i' ? 1.15 : 1.35) : key.slice(0, 5) === 'hero_' ? 1.98 : 1.7; c.width = c.height = s; c.art = big; c.cre = big === 1.7 ? 1 : 0; c.getContext('2d').drawImage(im, i * s, 0, s, s, 0, 0, s, s);
-        if (!/^(t\d|g_|d_)/.test(key)) { const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s); c.w = w; }   // 3.7: tiles, decals and room dressing never flash white, so they keep no white copy
+        if (!/^(t\d|g_|d_|q_)/.test(key)) { const w = document.createElement('canvas'); w.width = w.height = s; w.art = big; const x = w.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, s, s); c.w = w; }   // 3.7: tiles, decals and room dressing never flash white, so they keep no white copy
         A.f.push(c);
       }
       try { const d = A.f[0].getContext('2d').getImageData(0, 0, s, s).data; let top = 0; scan: for (let y = 0; y < s; y++) for (let x = 0; x < s; x += 2) if (d[(y * s + x) * 4 + 3] > 60) { top = y; break scan; } A.top = top / s; } catch (e) { A.top = 0.1; }
@@ -272,7 +272,7 @@ function flairUpdate(dt) {
     else if (p.big || p.own === 'e') fp('mote', p.x, p.y, { z: 0.25, vz: 0.1, col: p.col, dur: 0.25, s: 0.8 });
   }
   // loot that vanished next to the hero was picked up: it streaks home
-  if (FL.it.length) { const now = new Set(G.items); for (const g of FL.it) if (!now.has(g) && dist(g.x, g.y, pl.x, pl.y) < 2.2) { const col = g.k === 'gold' ? '#f4d24a' : g.k === 'gem' ? GEMS[g.gem.k].col : g.k === 'scrap' ? '#b9b3a5' : RAR[g.item.rar].col; for (let i = 0; i < (g.k === 'gold' ? 2 : 4); i++) fp('zip', g.x + rnd(-0.2, 0.2), g.y + rnd(-0.2, 0.2), { col, dur: rnd(0.2, 0.34), s: g.k === 'gold' ? 0.8 : 1.2 }); } }
+  if (FL.it.length) { const now = new Set(G.items); for (const g of FL.it) if (!now.has(g) && dist(g.x, g.y, pl.x, pl.y) < 2.2) { const col = g.k === 'gold' ? '#f4d24a' : g.k === 'gem' ? GEMS[g.gem.k].col : g.k === 'scrap' ? '#b9b3a5' : g.item ? RAR[g.item.rar].col : '#ffd27a'; for (let i = 0; i < (g.k === 'gold' ? 2 : 4); i++) fp('zip', g.x + rnd(-0.2, 0.2), g.y + rnd(-0.2, 0.2), { col, dur: rnd(0.2, 0.34), s: g.k === 'gold' ? 0.8 : 1.2 }); } }
   FL.it = G.items.slice();
   // props: chests burst open, shrines answer, barrels fly apart
   for (const b of FL.bar) if (b.gone) { burst('shard', b.x, b.y, 9, b.k === 'tnt' ? ['#a8261d', '#ffd23a', '#3a2a20'] : ['#8a5a30', '#5a3a20', '#3a2a20'], 4.5, { up: 1.2, life: 1.6 }); burst('smoke', b.x, b.y, 2, '#3a2f28', 1.5); }
@@ -496,12 +496,13 @@ function flairLights(m, lit, seenAt) {
     if (p.k === 'brazier' && p.lit) add(p.x, p.y, 4.2 * flick(p.x), '#ff963c', 0.85); else if (p.k === 'lamp' && p.lit) add(p.x, p.y, 4.6, '#ffe9a0', 0.8); else if (p.k === 'flame') add(p.x, p.y - 0.5, 6.5 * flick(1), '#ff963c', 0.95);
     else if (p.k === 'campfire') add(p.x, p.y, 3, '#9fe0d0', 0.6); else if ((p.k === 'echo' || p.k === 'hourglass') && !p.used) add(p.x, p.y, 1.8, '#9fd8ff', 0.5); else if (p.k === 'captive' && !p.gone) add(p.x, p.y, 2.2 * flick(p.y), '#ff9a3a', 0.6);
     else if (p.k === 'shrine' && !p.used) add(p.x, p.y, 2.2, SHRINES[p.kind] ? SHRINES[p.kind].col : '#ffe9a0', 0.5); }
+  presLights(add);   // 3.10: her light ahead (no seen test: it is what draws the eye)
   for (const p of G.projs) if (lit(p.x, p.y)) add(p.x, p.y, (p.big ? 3 : 2) * (0.92 + Math.sin(t * 30 + p.x) * 0.08), p.col, 0.6);
   for (const z of G.zones) { if (!lit(z.x, z.y)) continue; if (z.k === 'meteor') add(z.x, z.y, z.r * (1 + Math.min(1, z.t / z.delay) * 1.2), z.col, 0.25 + Math.min(1, z.t / z.delay) * 0.5); else if (z.k === 'pool' && z.t >= z.delay) add(z.x, z.y, z.r * 1.7, z.col, 0.45); else if (z.k === 'cloud') add(z.x, z.y, z.r * 1.4, z.col, 0.25); }
   for (const f of G.fx) { const k = f.t / f.dur; if (f.k === 'ring' || f.k === 'shock') add(f.x, f.y, f.r * 2.1 + 0.6, f.col, 0.85 * (1 - k)); else if (f.k === 'pillar' || f.k === 'rays' || f.k === 'circle') { const fo = f.follow && G.pl; add(fo ? G.pl.x : f.x, fo ? G.pl.y : f.y, (f.r || 1) * 1.6 + 1, f.col, 0.6 * (1 - k)); } else if (f.k === 'bolt') for (const q of f.pts) add(q[0], q[1], 2.4, f.col, 0.8 * (1 - k)); }
   for (const e of G.ens) if (!e.dead && e.burnT > 0 && lit(e.x, e.y)) add(e.x, e.y, 1.6 * flick(e.x), ELCOL.fire, 0.5);
   for (const g of G.items) if (g.item && g.item.rar >= 3 && seenAt(g.x, g.y)) add(g.x, g.y, 1.5, RAR[g.item.rar].col, 0.5);
-  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k]; if (!D || !D.glow || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, D.glow[0] * flick(d.x * 3 + d.y), D.glow[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
+  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k], gl = d.dead ? null : d.glow || (D && D.glow); if (!gl || d.stand || d.body || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, gl[0] * flick(d.x * 3 + d.y), gl[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
   for (const l of FL.lights) add(l.x, l.y, l.r * (0.7 + 0.3 * Math.min(1, l.t / l.dur * 4)), l.col, 0.9 * (1 - l.t / l.dur));
   return out;
 }
@@ -652,7 +653,7 @@ const BOSS_TITLE = { 'The Bone King': 'Warden of the Crypt', 'Broodmother': 'Que
 // called at the top of the world update. Returns true while the world should stand still.
 function flairIntro(dt) {
   const b = G.boss;
-  if (!FL.intro && b && b.aggro && !b.dead && !b._intro) { b._intro = 1; if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) FL.intro = { e: b, t: 0, dur: 2.3, roar: false, sub: BOSS_TITLE[b.name] || (b.name.slice(0, 8) === 'Guardian' ? 'It will not let you pass' : (CHAPTERS[Math.min(4, Math.floor((G.floor - 1) / 5))] || CHAPTERS[4]).name) }; }
+  if (!FL.intro && b && b.aggro && !b.dead && !b._intro) { b._intro = 1; const bs = bossShown(b); if (juicy() && G.pl && !G.pl.dead && dist(G.pl.x, G.pl.y, b.x, b.y) < 9) FL.intro = { e: b, t: 0, dur: 2.3, roar: false, name: bs.name, sub: bs.title || (b.name.slice(0, 8) === 'Guardian' ? 'It will not let you pass' : (CHAPTERS[Math.min(4, Math.floor((G.floor - 1) / 5))] || CHAPTERS[4]).name) }; bossMeet(b, FL.intro); }   // 3.10: the meeting is counted, and a line chosen, whether or not the entrance plays
   const I = FL.intro; if (!I) return false;
   I.t += dt; if (I.t >= I.dur || I.e.dead || !G.pl || G.pl.dead) { FL.intro = null; return false; }
   if (!I.roar && I.t > 0.55) { I.roar = true; I.e.castAt = G.time; I.e.face = G.pl.x < I.e.x ? -1 : 1; G.shake = 0.5; sfx('growl'); kick(Math.atan2(G.pl.y - I.e.y, G.pl.x - I.e.x), 0.25); fxPush({ k: 'shock', x: I.e.x, y: I.e.y, r: 3.2, col: ELCOL[I.e.el] || '#ffd9a0', dur: 0.6 }); light(I.e.x, I.e.y, 6, ELCOL[I.e.el] || '#ffd9a0', 0.7); }
@@ -671,9 +672,10 @@ function flairIntroDraw() {
   ctx.save(); ctx.globalAlpha = s * o; ctx.translate(cx, cy); ctx.scale(sc, sc);
   if (UI_BANNER && !S.pixel) { ctx.imageSmoothingEnabled = true; ctx.drawImage(UI_BANNER, -W / 2, -H / 2, W, H); ctx.imageSmoothingEnabled = false; }
   else { const g = ctx.createLinearGradient(-W / 2, 0, W / 2, 0); g.addColorStop(0, 'rgba(8,5,4,0)'); g.addColorStop(0.2, 'rgba(8,5,4,0.86)'); g.addColorStop(0.8, 'rgba(8,5,4,0.86)'); g.addColorStop(1, 'rgba(8,5,4,0)'); ctx.fillStyle = g; ctx.fillRect(-W / 2, -H * 0.36, W, H * 0.72); }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const pb = UI_BANNER && !S.pixel; let fs = Math.round(H * (pb ? 0.2 : 0.3)); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; const mw = W * 0.6, tw = ctx.measureText(I.e.name).width; if (tw > mw) { fs = Math.floor(fs * mw / tw); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; }
-  ctx.fillStyle = 'rgba(0,0,0,0.85)'; const ny = pb ? H * 0.01 : -H * 0.07; ctx.fillText(I.e.name, DPR, ny + DPR * 2); ctx.fillStyle = '#f3d28a'; ctx.fillText(I.e.name, 0, ny);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const pb = UI_BANNER && !S.pixel; let fs = Math.round(H * (pb ? 0.2 : 0.3)); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; const nm = I.name || I.e.name, mw = W * 0.6, tw = ctx.measureText(nm).width; if (tw > mw) { fs = Math.floor(fs * mw / tw); ctx.font = `400 ${fs}px "Pirata One", Georgia, serif`; }
+  ctx.fillStyle = 'rgba(0,0,0,0.85)'; const ny = pb ? H * 0.01 : -H * 0.07; ctx.fillText(nm, DPR, ny + DPR * 2); ctx.fillStyle = '#f3d28a'; ctx.fillText(nm, 0, ny);
   ctx.font = `500 ${Math.round(H * (pb ? 0.085 : 0.115))}px ${FB}`; ctx.fillStyle = '#cbbfa8'; ctx.fillText(I.sub, 0, pb ? H * 0.185 : H * 0.17);
+  bossLineDraw(I, W, H, pb, o);   // 3.10: what he says, under the plate
   ctx.restore(); ctx.textBaseline = 'alphabetic';
 }
 function flairOverlay() {
@@ -744,20 +746,24 @@ function flairDressG(m, sx, sy, seenAt, lit) {
     const img = pic(g.k); if (!img) continue;
     ctx.globalAlpha = lit(cx, cy) ? 0.85 : 0.33;
     if (g.web) { const s = TS * 1.2; ctx.save(); ctx.translate(X + (g.fx ? TS : 0), Y + (g.fy ? TS : 0)); ctx.scale(g.fx ? -1 : 1, g.fy ? -1 : 1); ctx.drawImage(img, -TS * 0.03, -TS * 0.03, s, s); ctx.restore(); continue; }
-    const s = TS * (DRESS_G[g.k] || 1.3); ctx.save(); ctx.translate(X, Y); ctx.rotate((g.rot || 0) * Math.PI / 2); if (g.fx) ctx.scale(-1, 1); ctx.drawImage(img, -s / 2, -s / 2, s, s); ctx.restore();
+    const s = TS * (DRESS_G[g.k] || 1.3) * (g.sc || 1); ctx.save(); ctx.translate(X, Y); ctx.rotate((g.rot || 0) * Math.PI / 2); if (g.fx) ctx.scale(-1, 1); ctx.drawImage(img, -s / 2, -s / 2, s, s); ctx.restore();
   }
   ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+  sceneChains(m, sx, sy, seenAt);   // 3.10
 }
 // how big each floor piece is drawn, in tiles
-const DRESS_G = { g_runner: 2.6, g_runes: 2.4, g_rug: 1.9, g_grate: 0.95, g_bones: 1.2, g_cracks: 1.2, g_puddle: 1.25, g_straw: 1.2, g_ice: 1.45, g_snow: 1.45, g_lava: 1.45, g_rift: 1.45, g_scorch: 1.35, g_moss: 1.3, g_stain: 1.3 };
+const DRESS_G = { g_runner: 2.6, g_runes: 2.4, g_rug: 1.9, g_grate: 0.95, g_bones: 1.2, g_cracks: 1.2, g_puddle: 1.25, g_straw: 1.2, g_ice: 1.45, g_snow: 1.45, g_lava: 1.45, g_rift: 1.45, g_scorch: 1.35, g_moss: 1.3, g_stain: 1.3, q_hatch: 2.2 };
 const dressDk = {};
 // one standing piece, sorted in with the actors. Anything that matters standing just above it (the hero, a monster, loot, a trap, a warning ring) shows through it.
 function flairDressS(d, drawSpr, shadow, lit) {
-  const img = pic(d.k); if (!img) return; const D = DRESS[d.k] || {}, sc = D.tall ? 1.55 : D.s || 0.95, hx = 0.5 * sc, top = d.y - 1.3 * sc;
+  if (d.stand || d.body) return sceneDrawS(d, drawSpr, shadow, lit);   // 3.10: a scene's dead and standing dead
+  const img = pic(d.k); if (!img) return; const D = DRESS[d.k] || {}, sc = d.sc || (D.tall ? 1.55 : D.s || 0.95), hx = 0.5 * sc, top = d.y - 1.3 * sc;
   const hit = (x, y, r) => Math.abs(x - d.x) < hx + r && y < d.y - 0.05 + r && y > top - r;
-  const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => hit(p.x, p.y, 0.2));
+  const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => p.k !== 'trace' && hit(p.x, p.y, 0.2));
   shadow(d.x, d.y + 0.1, 0.3 * sc); ctx.globalAlpha = hide ? 0.4 : 1; drawSpr(img, d.x, d.y + 0.25, sc, d.fl);
   if (!lit(d.x, d.y)) { let k = dressDk[d.k]; if (!k) { k = dressDk[d.k] = document.createElement('canvas'); k.width = k.height = img.width; k.art = img.art; const x = k.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#080606'; x.fillRect(0, 0, k.width, k.height); } ctx.globalAlpha = (hide ? 0.4 : 1) * 0.62; drawSpr(k, d.x, d.y + 0.25, sc, d.fl); }
+  if (d.dead) { ctx.globalAlpha = (hide ? 0.4 : 1) * 0.72; drawSpr(sceneDark(img), d.x, d.y + 0.25, sc, d.fl); }   // 3.10: gone out
+  if (d.flame) { ctx.globalAlpha = hide ? 0.4 : 1; if (presSX) drawFlame(presSX(d.x), presSY(d.y) - TS * 0.55 * sc, TS * 0.5, G.time); }
   ctx.globalAlpha = 1;
 }
 /* ---- 3.7 Place: painted scenes (the camp, the zone cards) are files of their own beside the page, loaded when wanted, never read back as pixels ---- */

@@ -12,19 +12,20 @@ function vKeys(L) { return L && L.if && typeof L.if === 'object' ? Object.keys(L
 
 /* ---- A. the Quiet Read: notes wait to be read; nothing opens over a fight ---- */
 // keys: e5 (echo of floor 5), b5 (the answer held by the boss of floor 5), o9 (omen of floor 9), ctam / cwren / codo (the Company laid to rest on floor 7)
-function urFloor(k) { return k[0] === 'c' ? 7 : +k.slice(1) || 0; }
+function urFloor(k) { return k[0] === 'c' ? 7 : k[0] === 'y' ? (P && P.story && P.story.ys && P.story.ys[k]) | 0 : +k.slice(1) || 0; }
 function urMark(k) { const s = P.story; if (!s.ur) s.ur = {}; if (!s.ur[k]) s.ur[k] = Date.now() * 100 + (Object.keys(s.ur).length % 100); }
 function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => readDoc(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
 function readDoc(k) {
   if (!k || !P || !P.story) return null;
   const t = k[0], id = k.slice(1), f = +id, s = P.story;
   if (t === 'e' && ECHOES[f]) return { kick: 'A note found on floor ' + f, face: ECHO_FACE[f], title: ECHOES[f][0], text: ECHOES[f][1] };
-  if (t === 'b') { const ch = f / 5 - 1, C = CHAPTERS[ch]; if (C && f % 5 === 0 && f <= 20) return { kick: 'Chapter ' + C.n + ' · answered', face: BOSS_FACE[ch], title: C.q, text: C.a }; }
+  if (t === 'b') { const ch = f / 5 - 1, C = CHAPTERS[ch]; if (C && f % 5 === 0 && f <= 20) return { kick: 'Chapter ' + C.n + ' · ' + (prVoice(f) && prVoice(f).kick || 'answered'), face: BOSS_FACE[ch], title: C.q, text: C.a }; }
   if (t === 'o' && OMENS[f]) {
     const D = OMENS[f], o = G.mode === 'dungeon' && G.omen && G.omen.def === D ? G.omen : null;
     return { kick: (o && o.again ? 'An omen returns' : 'Omen') + ' · floor ' + (o ? o.f : f), title: D.name, text: D.lore, rule: D.rule + (o && o.note ? ' ' + o.note : ''),
       goal: s.o[f] === 2 && !(o && o.again) ? 'Spark kindled. ' + D.done : (o && o.again ? '' : 'A spark sleeps here. ') + D.goal };
   }
+  if (t === 'y') return yaDoc(k);   // 3.10: Ysolde's notes
   if (t === 'c' && COMPANY[id]) return { kick: 'The Lantern Company', face: id, title: COMPANY[id][0], text: COMPANY[id][1] };
   return null;
 }
@@ -41,7 +42,7 @@ function readAuto(keys) { return openRead(keys, 'auto'); }
 function readHTML() {
   const R = UI.read, s = P.story; if (!R) return '<button type="button" class="btn" data-act="mclose">Close</button>';
   const k = R.list[R.i], d = readDoc(k); if (!d) return '<button type="button" class="btn" data-act="mclose">Close</button>';
-  if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); }
+  if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); if (k[0] === 'y') logEv('shardRead'); }
   delete s.nw[k];
   const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface');
   return `<div class="readhead${fp ? ' hasface' : ''}">${fp}<small class="kick">${esc(d.kick)}</small><h4>${esc(d.title)}</h4></div><p class="notip readtxt">${esc(d.text)}</p>`
@@ -105,6 +106,7 @@ function hollowAtDeath(D, lost) {
   const s = P && P.story; G.hwT = ''; if (!s) return;
   const f = G.floor, again = G.rift ? 0 : (s.dl || []).filter(x => x === f).length + (P.hc ? 1 : 0);   // a normal death is already in s.dl; a hardcore one is not
   const c = { D, f, cls: P.origin, boss: !!(G.boss && !G.boss.dead && G.boss.aggro), omen: !!G.omen, again, deeper: !G.rift && f >= P.maxFloor, rift: !!G.rift, hc: !!P.hc, ended: !!s.end, quick: (G.floorSecs || 0) < 60, gold: (lost | 0) >= 50 };
+  if (c.boss) bossDied(G.boss);   // 3.10: what the boss remembers of you
   let r = null; try { r = hollowPick(c); } catch (e) { r = null; }
   G.hwT = r ? r.t : '';
   if (!P.hc) {   // what camp hears of it

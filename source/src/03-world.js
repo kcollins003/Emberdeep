@@ -121,9 +121,12 @@ function dressFloor(m) {
   const busy = [];   // [x, y, how far to keep]
   for (const p of G.props) busy.push([p.x, p.y, 1.1]); for (const h of G.haz) busy.push([h.x, h.y, 1.1]); for (const tc of (m.torches || [])) busy.push([tc.x, tc.y + 1, 0.9]);
   if (m.stairs) busy.push([m.stairs.x, m.stairs.y, 1.4]); busy.push([m.start.cx + 0.5, m.start.cy + 0.5, 1.5]); if (m.crack) busy.push([m.crack.x + 0.5, m.crack.y + 0.5, 1.6]);
+  if (G.ya) for (const q of G.ya.st) busy.push([q.x, q.y, 2]);   // 3.10: where her light waits
+  scenePlace(m, busy);   // 3.10: one room where something is plainly wrong (its own random stream)
   const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
   let prev = -1;
   for (const r of m.rooms) {
+    if (m.scene && r === m.scene.room) { m.kinds.push('scene'); continue; }
     if (r.boss) { // the lair: four tall pieces two tiles in from the corners, and the zone's mark under the boss
       for (const [x, y] of [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 3], [r.x + r.w - 3, r.y + r.h - 3]]) if (clear(x + 0.5, y + 0.5)) S.push({ k: DRESS_TALL[ti], x: x + 0.5, y: y + 0.5, fl: x > r.cx });
       if (DRESS_LAIR[ti]) Gd.push({ k: DRESS_LAIR[ti], x: r.cx + 0.5, y: r.cy + 0.5, rot: 0 });
@@ -601,7 +604,7 @@ function killEnemy(e, o) {
       if (!hold) { G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1); }
       if (f >= 10) gainKey(1);
       if (f >= 20 && (P.dread || 0) >= P.dreadMax && P.dreadMax < 10) { P.dreadMax++; toast('Dread ' + ROMAN[P.dreadMax] + ' unlocked at camp', '#ff7a5a'); }
-      banner(e.fin ? 'The Last Lantern kneels' : e.name + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
+      banner(e.fin ? 'The Last Lantern kneels' : bossName(e) + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
       storyBoss(e, f);
     }
     saveLocal();
@@ -632,6 +635,7 @@ function tryPickup(dt) {
       if (d < 0.5) {
         g.gone = true;
         if (g.k === 'gold') { P.gold += g.amt; num(pl.x, pl.y - 0.5, '+' + g.amt, '#e0b23c'); sfx('coin'); if (st.pw.avarice) heal(st.maxHp * 0.01); }
+        else if (g.k === 'oil') yaOilTake(g);   // 3.10: what her light left
         else if (g.k === 'scrap') { addMats(g.mat); const n = Object.keys(g.mat).reduce((a, k) => a + g.mat[k], 0); num(pl.x, pl.y - 0.5, '+' + n + (g.mat.scrap === n ? ' Scrap' : ' materials'), '#b9b3a5'); sfx('coin'); tip('scrap', 'Scrap. Plain gear falls as forge materials now, so your bag only holds pieces worth a look.'); }
         else { toast(gemName(g.gem), GEMS[g.gem.k].col); addGem(g.gem.k, g.gem.t); sfx('gem'); tip('gem', 'A gem. Socket it from any item with an open socket. Three of a kind join into a better one on their own.'); }
       }
@@ -664,7 +668,7 @@ function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0) return;
   pl.ooc = 0;
-  if (!o.dot) G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast');
+  if (!o.dot) bossSlainShown(src, G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast'));
   if (!o.dot && !o.aoe) {
     if (chance(st.dodge / 100)) { num(pl.x, pl.y, 'Dodge', '#8fdc4a'); return; }
     if (st.block && chance(st.block / 100)) {
@@ -1333,8 +1337,8 @@ function bossMove(e, mv, d) {
   else if (mv === 'pools') { for (let i = 0; i < 4; i++) { const [x, y] = i === 0 ? [pl.x, pl.y] : freeSpotNear(pl.x, pl.y, 1.5, 4); G.zones.push({ k: 'pool', x, y, r: 1.4, t: 0, delay: 0.7, dur: 6, dmg: e.dmg * 0.5, el: 'pois', col: ELCOL.pois, tick: 0 }); } }
 }
 function bossAI(e, dt, d, sp, seen) {
-  const pl = G.pl, bd = e.d;
-  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : e.name + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); }
+  const pl = G.pl, bd = e.d; bossVoiceTick(e);
+  if (!e.enrage && e.hp < e.maxHp * 0.3) { e.enrage = true; banner(e.fin ? 'The lantern flares' : bossName(e) + ' is enraged', e.fin ? 'She burns everything she has left' : ''); ring(e.x, e.y, 3, '#d8352f', 0.5); sfx('growl'); bossSay(e, 'low'); }
   if (e.dashT > 0) { e.dashT -= dt; if (!moveEnt(e, e.dx * 12 * dt, e.dy * 12 * dt)) e.dashT = 0; if (!e.dashHit && dist(e.x, e.y, pl.x, pl.y) < e.r + pl.r + 0.2) { e.dashHit = true; hurtPlayer(e.dmg * 1.5, e.el, e); } return; }
   if (e.chargeT > 0) { e.chargeT -= dt; if (e.chargeT <= 0) { e.dashT = 0.55; e.dashHit = false; } return; }
   if (e.cd <= 0 && d < 12) { const mv = bd.moves[e.moveI++ % bd.moves.length]; e.cd = (e.enrage ? 2.4 : 4) + rnd(0.6); bossMove(e, mv, d); return; }

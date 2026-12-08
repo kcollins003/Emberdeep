@@ -7,7 +7,7 @@ function logLoad() { try { LOG = JSON.parse(localStorage.getItem(LOG_KEY) || 'nu
 function logStart() {
   if (!LOG) logLoad();
   LOG.s = LOG.s.filter(s => s.play + s.camp + s.bag > 20);   // a glance at the title screen is not a sitting
-  logS = { at: Date.now(), ver: VERSION, web: window.EMBER_WEB ? 1 : 0, o: '', lvl: 0, play: 0, bag: 0, menu: 0, camp: 0, runs: 0, rifts: 0, floors: 0, deep: 0, deaths: 0, dc: {}, hurt: {}, casts: {}, hits: 0, rolls: 0, flasks: 0, ch: {}, first: -1, firstK: '', kills: 0, leg: 0, eq: 0, scrap: 0, fl: [], end: 'title', noteRead: 0, noteLater: 0, campTap: 0, betTaken: 0, betWon: 0 };
+  logS = { at: Date.now(), ver: VERSION, web: window.EMBER_WEB ? 1 : 0, o: '', lvl: 0, play: 0, bag: 0, menu: 0, camp: 0, runs: 0, rifts: 0, floors: 0, deep: 0, deaths: 0, dc: {}, hurt: {}, casts: {}, hits: 0, rolls: 0, flasks: 0, ch: {}, first: -1, firstK: '', kills: 0, leg: 0, eq: 0, scrap: 0, fl: [], end: 'title', noteRead: 0, noteLater: 0, campTap: 0, betTaken: 0, betWon: 0, traceSeen: 0, shardFound: 0, shardRead: 0, oil: 0, yaSeen: 0, bossLine: 0 };
   LOG.s.push(logS); if (LOG.s.length > 40) LOG.s.splice(0, LOG.s.length - 40);
 }
 function logSave() { if (!LOG || !logDirty) return; logDirty = false; try { localStorage.setItem(LOG_KEY, JSON.stringify(LOG)); } catch (e) { /* optional */ } cloud.logDirty = true; }

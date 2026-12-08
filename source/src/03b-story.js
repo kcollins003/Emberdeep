@@ -12,6 +12,7 @@ function storyDefaults() {
   if (d.bet && (typeof d.bet !== 'object' || !d.bet.t)) d.bet = null;
   // a hero who is already past a zone boss must have slain it: the spark and the answer are theirs
   for (const f of [5, 10, 15, 20]) if (P.maxFloor > f && !d.b[f]) { d.b[f] = 1; d.s['b' + f] = 1; d.nw['b' + f] = 1; }
+  presenceDefaults();   // 3.10
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
 function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
@@ -105,14 +106,16 @@ function storyFloor(f) {
     if (first) readAuto(['o' + f]);
   }
   if (f === LAST_FLOOR) finaleSetup(m);
+  yaSetup(f);   // 3.10: her light ahead, on some floors from 16 to 24
 }
-function storyLeave() { urLeave(); G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
+function storyLeave() { urLeave(); G.ya = null; G.read1 = null; G.omen = null; G.fin = null; G.visR = 0; G.tflow = 1; G.flowCap = 22; hideLore(true); }
 
 /* ---- every frame ---- */
 function storyUpdate(dt) {
   const pl = G.pl; if (!pl || pl.dead) return;
   G.floorSecs = (G.floorSecs || 0) + dt;
   for (const p of G.props) if (p.k === 'echo' && !p.used && dist(pl.x, pl.y, p.x, p.y) < 0.8) echoFind(p);
+  presUpdate(dt);   // 3.10: the light ahead, its note, the marks on the floor
   // the first echo ever opens itself, once, to teach the reader: but only when nothing is coming at the hero
   if (G.read1 && !UI.modal && !G.ens.some(e => !e.dead && e.aggro && !e.sleep && !e.ice && dist(e.x, e.y, pl.x, pl.y) < 9)) { const k = G.read1; G.read1 = null; try { localStorage.setItem('emberdeep.read1', '1'); } catch (e) { /* optional */ } readAuto([k]); }
   const o = G.omen; if (o) { OM[o.id].update(o, dt); hollowFell(); }
@@ -381,7 +384,7 @@ function storyKill(e) {
 }
 // a zone boss falls: its spark, and the answer to its chapter
 function storyBoss(e, f) {
-  const s = P.story;
+  const s = P.story; bossFell(e, f);   // 3.10: his last word, and the kill counted
   if (e.fin) {
     const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers
     for (const t of G.ens) if (!t.dead && !t.boss) { t.dead = true; parts(t.x, t.y, 6, '#b46cff'); }
@@ -495,6 +498,7 @@ function drawFlame(X, Y, s, t) {
 }
 function storyDrawProp(p, drawSpr, sx, sy) {
   const X = sx(p.x), Y = sy(p.y), t = G.time;
+  if (p.k === 'trace' || p.k === 'shard') return presDrawProp(p, drawSpr, sx, sy);
   switch (p.k) {
     case 'echo': {
       if (p.used) return;
@@ -548,6 +552,7 @@ function storyGlow(sx, sy) {
     else if (p.k === 'hourglass' && !p.used) glow(p.x, p.y, 1.6, '#7fd4ff', 0.28);
     else if (p.k === 'captive' && !p.gone) glow(p.x, p.y, 1.8, '#ff9a3a', 0.34);
   }
+  if (G.mode === 'dungeon') presGlow(glow);
   if (G.pl && P.story.end === 'kindle') glow(G.pl.x, G.pl.y - 0.3, 1.5 + Math.sin(G.time * 8) * 0.08, '#ff963c', 0.3);
 }
 function storyEnemyMark(e, sx, sy, sc, top) {
@@ -610,6 +615,7 @@ function chronHTML() {
       const D = OMENS[f];
       if (D) { all++; const st = s.o[f] || 0; if (st) have++; if (s.nw['o' + f]) fresh = true; body += st ? `<div class="entry omen${s.nw['o' + f] ? ' new' : ''}"><small>Omen · floor ${f}</small><b>${D.name}</b><p>${D.lore}</p><p class="rule">${D.rule}</p><p class="spk">${st === 2 ? 'Spark kindled. ' + D.done : 'A spark sleeps here. ' + D.goal}</p></div>` : `<div class="entry miss"><small>Omen · floor ${f}</small><p>${reach >= f ? 'You passed this floor before it showed itself. Go back and see.' : 'Something waits on this floor.'}</p></div>`; }
     }
+    { const y = yaChron(C, reached && open === i); body += y.h; if (y.fresh) fresh = true; }   // 3.10: her notes, after the echoes of the chapter they were found in
     if (miss) body += `<div class="entry miss"><small>${miss} more ${miss === 1 ? 'note' : 'notes'} to find on these floors</small></div>`;
     all++; const ans = i < 4 ? !!s.b[C.to] : !!s.fin; if (ans) have++; if (s.nw['b' + C.to]) fresh = true;
     const bf = ans ? facePic(BOSS_FACE[i], 56, 'fl') : '';
