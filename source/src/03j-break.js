@@ -76,7 +76,7 @@ function brkCols(d) { return BRK_COL[d.k] || ['#8a7e6e', '#554b40']; }
 function pieceBreak(d) {
   const m = G.map, mr = Math.random; d.broke = 1; d.solid = 0; d.brokeAt = G.time; Math.random = m.brkR || mr;
   try {
-    const c = brkCols(d); parts(d.x, d.y - 0.2, 7, c[0], 3.2); parts(d.x, d.y - 0.2, 5, c[1], 2.4); sfx('crack');
+    const c = brkCols(d); parts(d.x, d.y - 0.2, 7, c[0], 3.2); parts(d.x, d.y - 0.2, 5, c[1], 2.4); snd(sndMat(d.k), d.x, d.y);   // 3.16.1: by material
     if (window.__brkRoll) window.__brkRoll();   // tests count breaks
     if (Math.random() < BRK_LOOT) {   // a toast-free drop on the ground, as a barrel's: mostly the floor's gold, sometimes scrap, one in ten an item from the floor's table
       const r = Math.random(); G.brkLoot = (G.brkLoot | 0) + 1;

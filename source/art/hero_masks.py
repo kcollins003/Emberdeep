@@ -10,7 +10,7 @@ OUT = 'art/anim'
 # hair: what the unarmoured painting's hair looks like (the head is found by it). heads: {frame: [x, y]} as fractions of the cell, where the finder gets it wrong.
 # single: frames where gear is not mixed (the chest piece decides the whole figure), for poses the finder cannot read.
 # grip: {frame: [x, y, angle]} where the weapon hand's fist is (fractions of the cell) and which way the weapon points, in degrees (0 = forward, -90 = straight up, 90 = down);
-#       add 'b' as a fourth value to draw the weapon behind the body. A frame with no grip shows no weapon (the roll's tumble, lying dead).
+#       add 'b' as a fourth value to draw the weapon behind the body. 3.16.1: an optional fifth value shortens the weapon along its length (foreshortened, pointing at the viewer). A frame with no grip shows no weapon (the roll's tumble, lying dead).
 HERO = {
     'warrior': {'hair': 'dark', 'heads': {}, 'single': [], 'grip': {}},
     'rogue': {'hair': 'dark', 'heads': {}, 'single': [], 'grip': {}},
@@ -37,9 +37,9 @@ async function run(src, M, O) {
     // tenths of the cell as faint ticks, to read positions off by eye
     dx.fillStyle = 'rgba(255,255,255,0.28)'; for (let q = 1; q < 10; q++) for (let w = 1; w < 10; w++) dx.fillRect((ox + q * C / 10) * Z - (q === 5 || w === 5 ? 1.5 : 0.5), (oy + w * C / 10) * Z - (q === 5 || w === 5 ? 1.5 : 0.5), q === 5 || w === 5 ? 3 : 1, q === 5 || w === 5 ? 3 : 1);
     m.hands.forEach((p, k) => { dx.fillStyle = '#000'; dx.fillRect((ox + p[0] * C) * Z - 6, (oy + p[1] * C) * Z - 7, 12, 14); dx.fillStyle = '#fff'; dx.font = 'bold 12px sans-serif'; dx.fillText(k, (ox + p[0] * C) * Z - 4, (oy + p[1] * C) * Z + 4); });
-    if (gp) { const gx = (ox + gp[0] * C) * Z, gy = (oy + gp[1] * C) * Z, an = gp[2] * Math.PI / 180, Lw = C * 0.42 * Z; dx.strokeStyle = gp[3] ? '#f0f' : '#ff0'; dx.lineWidth = 3; dx.beginPath(); dx.moveTo(gx - Math.cos(an) * Lw * 0.15, gy - Math.sin(an) * Lw * 0.15); dx.lineTo(gx + Math.cos(an) * Lw, gy + Math.sin(an) * Lw); dx.stroke(); dx.fillStyle = '#f00'; dx.beginPath(); dx.arc(gx, gy, 4, 0, 7); dx.fill(); }
+    if (gp) { const gx = (ox + gp[0] * C) * Z, gy = (oy + gp[1] * C) * Z, an = gp[2] * Math.PI / 180, Lw = C * 0.42 * Z * (gp[4] || 1); dx.strokeStyle = gp[3] ? '#f0f' : '#ff0'; dx.lineWidth = 3; dx.beginPath(); dx.moveTo(gx - Math.cos(an) * Lw * 0.15, gy - Math.sin(an) * Lw * 0.15); dx.lineTo(gx + Math.cos(an) * Lw, gy + Math.sin(an) * Lw); dx.stroke(); dx.fillStyle = '#f00'; dx.beginPath(); dx.arc(gx, gy, 4, 0, 7); dx.fill(); }
     dx.fillStyle = '#fff'; dx.font = '12px sans-serif'; dx.fillText(fi, ox * Z + 4, oy * Z + 14);
-    heads.push([+m.head[0].toFixed(3), +m.head[1].toFixed(3)]); found.push(m.hands.map(h => [+h[0].toFixed(3), +h[1].toFixed(3)])); hands.push(gp ? [gp[0], gp[1], gp[2], gp[3] ? 1 : 0] : null);
+    heads.push([+m.head[0].toFixed(3), +m.head[1].toFixed(3)]); found.push(m.hands.map(h => [+h[0].toFixed(3), +h[1].toFixed(3)])); hands.push(gp ? (gp[4] ? [gp[0], gp[1], gp[2], gp[3] ? 1 : 0, gp[4]] : [gp[0], gp[1], gp[2], gp[3] ? 1 : 0]) : null);
   });
   ax.putImageData(id, 0, 0); return { mask: A.toDataURL('image/png'), dbg: D.toDataURL('image/png'), heads, hands, found };
 }

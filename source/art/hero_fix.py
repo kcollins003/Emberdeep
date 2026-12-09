@@ -45,3 +45,12 @@ HERO['conjurer']['grip'].update({58: [0.5, 0.52, -140, 'b'], 59: [0.73, 0.64, -2
 # 3.15 B: the conjurer's back-view turn (63): the finder reads the whole figure as legs (hair and cloth hide the shape), so the chest piece decides that frame.
 HERO['conjurer']['single'] = HERO['conjurer'].get('single', []) + [63]
 HERO['conjurer']['heads'][63] = [0.50, 0.42]   # 3.15 B: the back-view turn's head (the finder put it in the corner)
+# 3.16.1 1A: the sweep repaint (sheets 173-184, art/sweep16.py) replaces 66-69. Fists: the painter's, put through the cut map, checked by eye on shots/masks-<class>.png.
+# 66 wind-up: weapon trailing behind the back hip, drawn behind the body ('b'). 67 mid-swing, facing the viewer: the weapon points at the viewer and down-forward,
+# drawn in front and foreshortened (fifth value: a length factor along the weapon, 0.55). 68 follow-through: level and forward. 69 guard.
+# The fourth value 0 means "in front" (only there so the length factor can follow).
+HERO['warrior']['grip'].update({66: [0.30, 0.66, 168, 'b'], 67: [0.50, 0.64, 70, 0, 0.55], 68: [0.80, 0.49, -8], 69: [0.54, 0.60, -40]})
+HERO['rogue']['grip'].update({66: [0.33, 0.66, 168, 'b'], 67: [0.53, 0.64, 70, 0, 0.55], 68: [0.84, 0.49, -8], 69: [0.56, 0.62, -40]})
+HERO['sorcerer']['grip'].update({66: [0.32, 0.67, 168, 'b'], 67: [0.52, 0.65, 70, 0, 0.55], 68: [0.81, 0.49, -8], 69: [0.55, 0.63, -40]})
+HERO['conjurer']['grip'].update({66: [0.37, 0.70, 168, 'b'], 67: [0.54, 0.68, 70, 0, 0.55], 68: [0.80, 0.54, -8], 69: [0.57, 0.67, -40]})
+HERO['sorcerer']['heads'][67] = [0.49, 0.36]   # 3.16.1: the sweep's front view (the finder put the head on the fists)

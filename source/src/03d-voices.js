@@ -143,7 +143,7 @@ function hollowAtDeath(D, lost) {
   if (c.boss) companyBossEnd(G.boss);
   if (!P.hc) {   // what camp hears of it
     const n = sinceGet(); n.died = 1; n.slain = String(G.slain || '').toLowerCase(); n.diedF = G.rift ? 0 : f; n.diedBoss = c.boss ? 1 : 0;
-    const b = s.bet; if (b && b.live && b.state === 'open') { b.state = 'lost'; n.betLost = 1; }
+    const b = s.bet; if (b && b.live && b.state === 'open') { b.state = 'lost'; n.betLost = 1; snd('u.betlost'); }
   }
 }
 function hollowShow() {
@@ -334,7 +334,7 @@ function betDescend() {
 // a floor reached by the stairs
 function betFloor(f) {
   const s = P.story, b = s.bet; if (!b || !b.live || b.state !== 'open' || G.rift || f < b.t) return;
-  b.state = 'won'; const n = sinceGet(); n.betWon = 1; logEv('betWon');
+  b.state = 'won'; const n = sinceGet(); n.betWon = 1; logEv('betWon'); snd('u.betwon');
   if (s.betDay !== betToday()) { s.betDay = betToday(); s.betN = 0; }
   const face = facePic('gambler', 32);
   if ((s.betN | 0) >= 3) { const x = vOne(vLines('empty'), s.cv.n | 0); if (x) toast(x, '#e0b23c', 6500, face); return; }

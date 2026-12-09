@@ -400,7 +400,8 @@ with sync_playwright() as p:
         page.screenshot(path='shots/presence-card-legendary.png')
         ev("closeSheet(); openSheet(__T.id)"); page.wait_for_timeout(300)
         r = ev("(()=>{ const c=$('card'), sb=c.querySelector('.setbox'), pv=sb&&sb.querySelector('.prov'); return {prov:pv?pv.textContent:'', want:setProvText(__T.set), btns:[...c.querySelectorAll('.btn')].map(x=>{ const r=x.getBoundingClientRect(); return [Math.round(r.top),Math.round(r.bottom)]; }), vh:innerHeight}; })()")
-        chk('a set piece (not an off-hand): the set\'s line under its name, buttons on screen', r['want'] and r['prov'] == r['want'] and all(0 <= t and bt <= r['vh'] for t, bt in r['btns']), r)
+        # 3.16.1 1B: the card now also compares with what is worn; on this tall card (set box, provenance, comparison) the first button (Equip) is on screen and the card scrolls to the rest
+        chk('a set piece (not an off-hand): the set\'s line under its name, Equip on screen (the card scrolls to the rest)', r['want'] and r['prov'] == r['want'] and r['btns'] and 0 <= r['btns'][0][0] and r['btns'][0][1] <= r['vh'], r)
         page.screenshot(path='shots/presence-card-set.png')
         # a legendary set piece would carry both: the heaviest card there is
         ev("closeSheet(); const ks=[]; for(const s in SETS) for(const bk in SETS[s].pieces) if(BASES[bk].slot!=='offhand') ks.push(bk); const X=makeItem(24,{rar:4,base:ks[0]}); X.power=__L.power; P.inv.unshift(X); window.__X=X; openSheet(X.id)"); page.wait_for_timeout(300)

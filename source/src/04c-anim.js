@@ -208,7 +208,7 @@ function heroPick(pl, A, moving) {
     else if (pl.swing) {
       // 3.15 B: the move is the next one in the weapon's sequence (strikeMove, below); each move has its own frame timing, with the blow on screen before the hit lands at 0.38
       const mv = strikeMove(pl, M, st), fr = M[mv][0], cut = STRIKE_CUT[mv] || STRIKE_CUT.slash, k = Math.min(1, pl.swing.t / pl.swing.dur); let fi = 0; for (let q = 0; q < 4; q++) if (k >= cut[q]) fi = q;
-      AN.act = 'attack'; AN.mv = mv; AN.i = fr[fi]; const nx = fi < 3 ? cut[fi + 1] : 1, u = (k - cut[fi]) / (nx - cut[fi]); if (fi < 3 && fi !== 0 && u > 0.55) { AN.j = fr[fi + 1]; AN.k = (u - 0.55) / 0.45; }
+      AN.act = 'attack'; AN.mv = mv; AN.i = fr[fi]; const nx = fi < 3 ? cut[fi + 1] : 1, u = (k - cut[fi]) / (nx - cut[fi]); if (fi < 3 && fi !== 0 && u > 0.55 && mv !== 'sweep') { AN.j = fr[fi + 1]; AN.k = (u - 0.55) / 0.45; }   // 3.16.1: the sweep's frames turn the body (back, front, side): cut, not cross-faded (a front view half over a side view read as a double figure)
       if (mv === 'flourish' && fi >= 1 && fi <= 2 && sightOn()) { AN.ag = fr[fi - 1]; AN.agk = 1 - u; }   // the flourish's after-image: the pose just left, fading
     }
     else if (t - H.cs < 0.5) { const fr = M.cast[0], p = (t - H.cs) / 0.5, q = clamp(p, 0, 0.999) * fr.length, fi = Math.floor(q), fk = q - fi; AN.act = 'cast'; AN.i = fr[fi]; if (fi < fr.length - 1 && fk > 0.5) { AN.j = fr[fi + 1]; AN.k = (fk - 0.5) / 0.5; } }
@@ -283,7 +283,7 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
     if (!w || !g || dead) return; const b = BASES[w.base], W = WPN[b.icon] || WPN.sword, pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * W[3] * (pa ? 1 : 0.8)), pole = b.icon === 'spear' || b.icon === 'staff';
     let ang = g[2]; if (pole && (F.act === 'idle' || F.act === 'walk' || F.act === 'hit')) ang = -78; if (F.act === 'whirl') ang = (pl.spin || 0) * 57.3 * (flip ? -1 : 1);
     if (F.act === 'idle') ang += Math.sin(G.time * 2.2) * 1.5;
-    ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(img, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); if (g[4]) { ctx.rotate(ang * 0.017453); ctx.scale(g[4], 1); ctx.rotate(0.7854); } else ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(img, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;   // 3.16.1: g[4] foreshortens the weapon along its length (the sweep's front view)
   };
   function offhand() { if (oh && (ohk === 'shield' || ohk === 'tome') && HD && !dead && !tumble && F.act !== 'roll' && !pl.whirl) { const hd0 = HD[F.i], pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.56 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }), two = F.act === 'attack' && (F.mv ? F.mv === 'chop' || F.mv === 'sweep' || F.mv === 'smash' : heroStyle() === 'chop'); if (!two) { ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(PX(hd0[0] + ohx) - os / 2), Math.round(PY(hd0[1] + 0.3) - os / 2), os, os); ctx.imageSmoothingEnabled = false; } } }
   const ohk = oh ? oh.base : '';
@@ -291,7 +291,8 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
   // 3.13 B2: walking away (north, north-east) the off-hand is on the far side: drawn before the body
   const back = F.row === 'n' || F.row === 'ne' || (F.mv === 'flourish' && g && g[3]), ohx = F.row === 'n' ? -0.13 : F.row === 'ne' ? -0.14 : 0.13;   // 3.15: the flourish's back-view turn too
   if (back) offhand();
-  if (F.mv) strikeUnder(pl, A, F, g, PX, PY, flip, lift, Q, x, y, drawSprX, sx, sy);   // 3.15 B: the smash's crack and dust, the flourish's after-image (under the body)
+  if (F.mv) strikeUnder(pl, A, F, g, PX, PY, flip, lift, Q, x, y, drawSprX, sx, sy);
+  if (F.mv === 'sweep') sweepFar(sx, sy);   // 3.16.1: the far half of the sweep's level ring passes behind him   // 3.15 B: the smash's crack and dust, the flourish's after-image (under the body)
   body();
   // the off-hand rides on the leading arm, a little ahead of the chest (offhand(), above)
   if (ohk === 'ward' && HD && !dead) {
@@ -363,6 +364,7 @@ function strikeTrail(f, k, X, Y, R) {
       ctx.strokeStyle = hexA('#ffffff', 0.85 * (1 - k)); ctx.lineWidth = Math.max(DPR, wd * 0.5); ctx.beginPath(); ctx.moveTo(X + c * (tl + (hd - tl) * 0.4), Y + s * (tl + (hd - tl) * 0.4)); ctx.lineTo(X + c * hd, Y + s * hd); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
     return true;
   }
+  if (mv === 'sweep' && wb !== 'dagger') { sweepRing(f, k, X, Y, R, 1); return true; }   // 3.16.1: the true side arc: a level ring round the body (near half here, over him)
   const back = mv === 'backhand', wide = mv === 'sweep' ? 1.3 : 1, arc = Math.min(5.4, f.arc * wide), a0 = back ? f.dir + arc / 2 : f.dir - arc / 2, sp = back ? -arc : arc;
   if (wb === 'dagger') {
     // two thin quick crescents, the second a beat behind and a little inside; the flourish adds a third, wider, the other way
@@ -374,6 +376,41 @@ function strikeTrail(f, k, X, Y, R) {
   skCres(X, Y, R, a0, sp, k, th0 * w * wide, f.col, 0.55, 1, Math.max(DPR, TS * 0.05 * Math.min(1.4, w)));
   if (f.arc < 5.5) { const ww = R * 1.15, hgt = Math.min(2.3, Math.max(0.9, arc)) * R * 0.95 * Math.min(1.5, w); fxDraw('fx_slash', k, X + Math.cos(f.dir) * R * 0.5, Y + Math.sin(f.dir) * R * 0.5, ww, f.dir, 0.95, [1, (back ? -1 : 1) * hgt / ww]); }
   return true;
+}
+
+/* ---- 3.16.1 1A: the sweep's wake, a wide flat ellipse at waist height round the hero. The blade comes from behind the back hip (the far side, behind him),
+   round through the near side (in front of him, toward the camera) to level and forward, a little past. The near half is drawn over the hero (flairFx, through
+   strikeTrail), the far half under him (heroDraw, through sweepFar). Drawing only; the shape is fixed (no random). ---- */
+const SWEEP_RING = { ry: 0.3, in: 0.5, a0: Math.PI + 0.4, a1: -0.55, up: 0.42 };   // flatness, inner radius share, start and end angle (screen, y down), lift above the swing's y in tiles
+function sweepRing(f, k, X, Y, R, half) {
+  if (k >= 1) return;
+  if (f.fc === undefined) f.fc = HERO_AN.face || (Math.cos(f.dir) < 0 ? -1 : 1);
+  const S = SWEEP_RING, fc = f.fc, Yc = Y - TS * S.up, w = STRIKE_W[f.wb] || 1, rx = Math.min(R * 1.05, TS * 1.9), ry = rx * S.ry, th = Math.min(0.75, 0.38 + 0.12 * w),
+    hk = Math.min(1, k * 2.6), ah0 = hk * (2 - hk), tk = Math.max(0, (k - 0.2) * 1.5), span = S.a1 - S.a0, ah = S.a0 + span * ah0, at = S.a0 + span * Math.min(ah0, tk);
+  if (Math.abs(ah - at) < 0.02) return;
+  const n = 28, P = [];
+  for (let i = 0; i <= n; i++) { const a = at + (ah - at) * i / n, u = i / n, t2 = th * (0.25 + 0.75 * u) * (1 - k * 0.5), c = Math.cos(a) * fc, s = Math.sin(a);
+    P.push([X + c * rx, Yc + s * ry, X + c * rx * (1 - t2), Yc + s * ry * (1 - t2), s >= 0 ? 1 : -1]); }
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(f.col, 0.5 * (1 - k));
+  // runs of the same half, each filled as one band (no seams)
+  const segH = i => Math.sin(at + (ah - at) * (i + 0.5) / n) >= 0 ? 1 : -1;
+  for (let i0 = 0; i0 < n;) {
+    const h = segH(i0); let i1 = i0 + 1; while (i1 < n && segH(i1) === h) i1++;
+    if (h === half) { ctx.beginPath(); for (let i = i0; i <= i1; i++) ctx.lineTo(P[i][0], P[i][1]); for (let i = i1; i >= i0; i--) ctx.lineTo(P[i][2], P[i][3]); ctx.closePath(); ctx.fill(); }
+    i0 = i1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // the leading edge: a bright line along the outer rim near the blade
+  ctx.strokeStyle = hexA('#ffffff', 0.85 * (1 - k)); ctx.lineWidth = Math.max(DPR, TS * 0.045); ctx.lineCap = 'round'; ctx.beginPath(); let on = false;
+  for (let i = Math.floor(n * 0.6); i <= n; i++) { if (P[i][4] !== half) { on = false; continue; } if (!on) { ctx.moveTo(P[i][0], P[i][1]); on = true; } else ctx.lineTo(P[i][0], P[i][1]); }
+  ctx.stroke();
+}
+function sweepFar(sx, sy) {
+  if (!G.fx) return;
+  for (const f of G.fx) if (f.k === 'arc' && f.bas) {
+    if (f.mv === undefined) { f.mv = HERO_AN.on && HERO_AN.full && sightOn() ? HERO_AN.mv || '' : ''; f.wb = wpnIcon(); }
+    if (f.mv === 'sweep' && f.wb !== 'dagger' && STRIKE_W[f.wb]) sweepRing(f, f.t / f.dur, sx(f.x), sy(f.y) - TS * 0.2, f.r * TS * 0.88, -1);
+  }
 }
 
 /* ---- 3.13 B1: the walk, smoother (painted heroes only; pixel mode and the four poses are as before) ----

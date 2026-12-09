@@ -1,6 +1,7 @@
 # 3.15 Part B "per-weapon strikes": sheet E (frames 58-73: backhand, flourish, sweep, smash), a strike sequence per weapon, and each weapon's own swing feel (drawing only).
 # usage: python3 test/strike15.py           -> checks (combat against 3.14.0: the warrior's six weapons; 'full' adds the rogue's); one line per check ending True/False, then FAILED [...] and ERRORS [...]
 #        python3 test/strike15.py base      -> (re)record test/strike15-base.json, the combat numbers of the build at STRIKE_URL (it was recorded from the 3.14.0 build)
+#        python3 test/strike15.py sweep [class ...]  -> 3.16.1: shots/sweep16-<class>-<axe|spear|staff>.png and sweep16-strip60.png; not in the suite
 #        python3 test/strike15.py shots [class ...]  -> shots/strike15-<class>-<weapon>.png (every frame of every move, weapon in hand); not in the suite
 import json, os, sys, time, traceback
 from playwright.sync_api import sync_playwright
@@ -85,7 +86,15 @@ def checks(b):
     M = ev("ANIM_SRC.hero_warrior.acts")
     chk('manifest: backhand 58-61, flourish 62-65, sweep 66-69, smash 70-73 (n 74)', M.get('backhand', [0])[0] == [58, 59, 60, 61] and M['flourish'][0] == [62, 63, 64, 65] and M['sweep'][0] == [66, 67, 68, 69] and M['smash'][0] == [70, 71, 72, 73] and ev("ANIM_SRC.hero_warrior.n") == 74)
     chk('every class and tier: 74 frames, the same acts, cell and masks', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>['','_l','_h'].every(s=>{ const m=ANIM_SRC['hero_'+c+s]; return m.n===74 && ['backhand','flourish','sweep','smash'].every(a=>JSON.stringify(m.acts[a])===JSON.stringify(ANIM_SRC['hero_'+c].acts[a])) && m.cell===ANIM_SRC['hero_'+c].cell; }) && !!ANIM_SRC['hero_'+c].mask)"))
-    chk('every new frame has a grip; only the backhand cocked pose (58) and the flourish back view (63) are behind the body', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>{ const g=ANIM_SRC['hero_'+c].grip; for(let i=58;i<74;i++){ if(!g[i]) return false; if(!!g[i][3] !== (i===58 || i===63)) return false; } return true; })"))
+    # 3.16.1: the sweep's wind-up (66) trails the weapon behind the body too
+    chk('every new frame has a grip; only the backhand cocked pose (58), the flourish back view (63) and the sweep wind-up (66) are behind the body', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>{ const g=ANIM_SRC['hero_'+c].grip; for(let i=58;i<74;i++){ if(!g[i]) return false; if(!!g[i][3] !== (i===58 || i===63 || i===66)) return false; } return true; })"))
+    # 3.16.1 1A: the true side arc (sheets 173-184 in 66-69)
+    chk('sweep16: every class and tier has the repainted sweep (the manifest names the sweep16 atlases; 74 frames)', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>['','_l','_h'].every(s=>ANIM_SRC['hero_'+c+s].n===74))") and all(json.load(open('art/pilot/%s_%s_s.json' % (c, t)))['frames'] for c in ('warrior', 'rogue', 'sorcerer', 'conjurer') for t in ('std', 'light', 'heavy')))
+    chk('sweep16 grips: 66 behind, 67 in front and foreshortened (length factor under 1), 68 level forward (within 20 degrees), 69 guard', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>{ const g=ANIM_SRC['hero_'+c].grip; return g[66][3]===1 && g[67][3]===0 && g[67][4]>0.3 && g[67][4]<1 && Math.abs(g[68][2])<=20 && !g[69][3]; })"))
+    r = ev("""(()=>{ const pl=G.pl; P.equip.weapon=makeItem(10,{base:'axe',rar:1}); recalc(); __flat(); const calls=[]; const o=sweepRing; sweepRing=function(f,k,X,Y,R,h){ calls.push(h); return o(f,k,X,Y,R,h); };
+      try { HERO_AN.swT=G.time; HERO_AN.swW='axe'; HERO_AN.sw=null; HERO_AN.sq=0; const sw={t:0.3,dur:0.7,hit:true}; pl.swing=sw; pl.face=1; window.__an=null; render(); const mv=(window.__an||{}).mv;
+        G.fx.push({k:'arc',x:pl.x,y:pl.y,dir:0,arc:2,r:1.5,t:0.05,dur:0.16,col:'#f1ead8',bas:1}); render(); const f=G.fx[G.fx.length-1]; pl.swing=null; G.fx=[]; return {mv, fmv:f.mv, calls}; } finally { sweepRing=o; } })()""")
+    chk('sweep16 trail: the sweep wake is a ring drawn in two halves, the far half under the hero (heroDraw) and the near half over him (fx pass)', r['mv'] == 'sweep' and r['fmv'] == 'sweep' and -1 in r['calls'] and 1 in r['calls'] and r['calls'].index(-1) < r['calls'].index(1), r)
     # the sequences, and the frame on screen when the hit lands
     for cls in ('warrior', 'rogue'):
         if cls != 'warrior': ctx.close(); ctx, page = boot(b, 160, 240, 1); ready(page, cls); ev = page.evaluate; ev("window.frame=function(){}")
@@ -168,6 +177,36 @@ def shots(b, classes):
                 name = 'shots/strike15-%s-%s%s.png' % (cls, wb, '' if gk == 'std' else '-' + gk); out.save(name); print('saved', name, out.size)
         ctx.close()
 
+def sweep_shots(b, classes):
+    """3.16.1 1A: shots/sweep16-<class>-<weapon>.png for axe, spear and staff: the sweep at 60 fps against nothing, every third frame (the trail pushed at the hit
+    as the game does), and shots/sweep16-strip60.png: the warrior's axe sweep, every frame"""
+    from PIL import Image, ImageDraw
+    for cls in classes:
+        ctx, page = boot(b, dpr=3); ready(page, cls); ev = page.evaluate
+        ev("window.frame=function(){}; zoneHide(); hideLore&&hideLore(true); $('banner').style.display='none'; $('toasts').style.display='none'; FL.card=null; const z=$('zcard'); if(z) z.hidden=true; G.fog=0; __flat(); input.attack=false; S.auto=false; for(let i=0;i<120;i++){ update(1/60); render(); } FL.iris=0;")
+        for wb in ('axe', 'spear', 'staff'):
+            ev(GEAR['std'] + " P.equip.weapon=makeItem(10,{base:'%s',rar:1}); recalc(); const A=heroAnim(); if(A) A.hc={};" % wb); page.wait_for_timeout(250)
+            qi = SEQ[wb].index('sweep'); tiles = []; every = 1 if (cls == 'warrior' and wb == 'axe') else 3; allt = []
+            ev("__flat(); window.__sw={t:0,dur:0.7,hit:false}; G.fx=[];")
+            for n in range(0, 46):
+                a = ev("""(([qi])=>{ const pl=G.pl; camX=pl.x; camY=pl.y; pl.face=1; pl.fs=1; pl.dir=0; FL.kx=FL.ky=0; STRIKE_FX.length=0; const sw=window.__sw; HERO_AN.sw=sw; HERO_AN.sq=qi; HERO_AN.swT=G.time; HERO_AN.kk=null; pl.swing=sw.t<sw.dur?sw:null;
+                      for(const f of G.fx) f.t+=1/60; G.fx=G.fx.filter(f=>f.t<f.dur);
+                      if(!sw.hit && sw.t>=sw.dur*0.38){ sw.hit=true; G.fx.push({k:'arc',x:pl.x,y:pl.y,dir:0,arc:G.st.arc*Math.PI/180,r:G.st.range,t:0,dur:0.16,col:'#f1ead8',bas:1}); }
+                      window.__an=null; render(); G.time+=1/60; sw.t+=1/60; const a=window.__an||{}; return {i:a.i, mv:a.mv, x:(camO[0]+pl.x*TS)/DPR, y:(camO[1]+pl.y*TS)/DPR, ts:TS/DPR, fx:G.fx.length}; })""" + "(%s)" % json.dumps([qi]))
+                if n % every: continue
+                fn = '/tmp/_s16.png'; page.screenshot(path=fn, clip={'x': a['x'] - a['ts'] * 1.9, 'y': a['y'] - a['ts'] * 1.9, 'width': a['ts'] * 3.8, 'height': a['ts'] * 2.6})
+                tiles.append((Image.open(fn).copy(), '%d %s %s%s' % (n, a['mv'] or '-', a['i'], ' fx' if a['fx'] else '')))
+            ev("G.pl.swing=null; G.fx=[];")
+            w, h = tiles[0][0].size; cols = 8; rows = -(-len(tiles) // cols); out = Image.new('RGB', (w * cols, (h + 16) * rows), (20, 16, 14)); d = ImageDraw.Draw(out)
+            for i, (im, lab) in enumerate(tiles):
+                out.paste(im, ((i % cols) * w, (i // cols) * (h + 16) + 16)); d.text(((i % cols) * w + 4, (i // cols) * (h + 16) + 2), lab, fill=(255, 220, 120))
+            name = 'shots/sweep16-strip60.png' if every == 1 else 'shots/sweep16-%s-%s.png' % (cls, wb); out.save(name); print('saved', name, out.size)
+            if every == 1:
+                sub = tiles[::3]; out = Image.new('RGB', (w * cols, (h + 16) * -(-len(sub) // cols)), (20, 16, 14)); d = ImageDraw.Draw(out)
+                for i, (im, lab) in enumerate(sub): out.paste(im, ((i % cols) * w, (i // cols) * (h + 16) + 16)); d.text(((i % cols) * w + 4, (i // cols) * (h + 16) + 2), lab, fill=(255, 220, 120))
+                out.save('shots/sweep16-%s-%s.png' % (cls, wb))
+        ctx.close()
+
 def base(b):
     rec = {}
     for cls in os.environ.get('STRIKE_CLS', 'warrior rogue').split():
@@ -183,6 +222,7 @@ def main():
         try:
             if mode == 'base': base(b)
             if mode in ('all', 'check', 'full'): checks(b)
+            if mode == 'sweep': sweep_shots(b, tuple(sys.argv[2:]) or ('warrior', 'rogue', 'sorcerer', 'conjurer'))
             if mode == 'shots': shots(b, tuple(sys.argv[2:]) or ('warrior', 'rogue', 'sorcerer', 'conjurer'))
         except Exception:
             traceback.print_exc(); fails.append('exception')

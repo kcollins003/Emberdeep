@@ -41,7 +41,7 @@ function hollowDraw(e, Q, still, white, drawSprX, sx, sy, x, y, sc) {
   const weapon = () => {
     if (!w || !g || F.act === 'death') return; const b = BASES[w.base], W = WPN[b.icon] || WPN.sword, pa = pic(itemKey(w), HOLLOW_T); if (!pa) return;
     const size = Math.round(TS * W[3] * sc), pole = b.icon === 'spear' || b.icon === 'staff'; let ang = g[2]; if (pole && (F.act === 'idle' || F.act === 'walk' || F.act === 'hit')) ang = -78;
-    ctx.imageSmoothingEnabled = true; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(pa, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); if (g[4]) { ctx.rotate(ang * 0.017453); ctx.scale(g[4], 1); ctx.rotate(0.7854); } else ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(pa, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;
   };
   if (g && g[3]) weapon();
   if (F.j >= 0 && !white) { const c1 = fr(F.j); ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, sc, flip, 0, Q); if (c1) { ctx.globalAlpha = ga * F.k; drawSprX(c1, x, y, sc, flip, 0, Q); } ctx.globalAlpha = ga; }

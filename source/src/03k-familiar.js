@@ -157,11 +157,13 @@ function famSpawn(f, half) {
   a.coeff = T.bite * famK(f) * (half ? 0.5 : 1); a.sigT = 1.5; a.tint = FAM_COAT_TINT[f.kind][f.coat] || null;
   a.pal = f.coat ? FAM_PIX_PAL[T.spr](FAM_COAT_TINT[f.kind][f.coat]) : null; a.ranged = f.kind === 'toad' ? 1 : 0;
   if (f.kind === 'crow' || f.kind === 'owl') a.fly = 1;
+  sndFam(f.kind, 'ret', a.x, a.y);   // 3.16.1: it arrives or comes back
   return a;
 }
 // it fell: back after 20 s (sooner with Hardy and the line); the Banner heals the hero
 function famAllyDown(a) {
   const f = a.rec; if (!f) return;
+  sndFam(f.kind, 'fall', a.x, a.y);
   const s = FAM_TUNE.back * (1 - FAM_TUNE.trait.hardy / 100 * Math.min(1.5, famHasT(f, 'hardy', a)) * 0.6) * (1 - Math.min(60, famLine(f, 'back')) / 100);
   (G.famDown = G.famDown || {})[f.id + (a.half ? 'h' : '')] = G.time + s;
   if (!a.half) G.famDownMsg = { name: f.name, at: G.time + s };
@@ -231,7 +233,7 @@ function famAttack(a, T) {
     if (a.crit || (famFab(f, FAB.hood) && !T.famBit) || (a.shadowCrit)) { o.fcrit = 1; a.crit = 0; a.shadowCrit = 0; }
     if (a.conduit) { const C = a.conduit; a.conduit = null; o.school = C.school || o.school; if (C.conv) o.conv = C.conv; c = Math.max(c, C.c); num(a.x, a.y - 0.6, f.name, '#a878e8'); }
     if (a.ranged) { const d = dist(a.x, a.y, T.x, T.y) || 1; G.projs.push({ x: a.x, y: a.y, vx: (T.x - a.x) / d * 9, vy: (T.y - a.y) / d * 9, r: 0.12, life: 0.8, own: 'p', col: '#b8d860', hit: e => famCall(() => famHit(a, e, c, o)) }); }
-    else { famHit(a, T, c, o); sfx('hit'); }
+    else { famHit(a, T, c, o); sndFam(K, 'bite', a.x, a.y); }
   });
 }
 function famHit(a, e, c, o) {
@@ -286,14 +288,14 @@ function famTick(dt) {
 function famSpit(a, T, k) {
   const c = a.coeff * allyM() * FAM_TUNE.K.toad.spit / FAM_TUNE.K.toad.bite * (k || 1), d = dist(a.x, a.y, T.x, T.y) || 1; a.lunge = 0.2; a.lx = T.x; a.ly = T.y; a.atkAt = G.time;
   G.projs.push({ x: a.x, y: a.y, vx: (T.x - a.x) / d * 10, vy: (T.y - a.y) / d * 10, r: 0.16, life: 0.9, own: 'p', col: ELCOL.pois, big: 1, hit: e => famCall(() => famHit(a, e, c, { school: 'conjure', noProc: 1, minion: 1, by: a, fam: 1, conv: 'pois', spit: 1 })) });
-  sfx('cast');
+  sndFam('toad', 'spit', a.x, a.y);
 }
 function famBreath(a, t, k) {
   const f = a.rec, R = famHasT(f, 'd_wing', a) ? 5 : 3, dir = Math.atan2(t.y - a.y, t.x - a.x), hoard = famHasT(f, 'd_hoard', a) ? 1 + Math.min(0.5, Math.log10(1 + P.gold) * 0.08) * famHasT(f, 'd_hoard', a) : 1;
   const c = a.coeff * allyM() * FAM_TUNE.K.drake.br / FAM_TUNE.K.drake.bite * hoard * (k || 1);
   a.lunge = 0.2; a.lx = t.x; a.ly = t.y; a.face = t.x < a.x ? -1 : 1;
   G.fx.push({ k: 'arc', x: a.x, y: a.y, dir, arc: 1.1, r: R, t: 0, dur: 0.3, col: ELCOL.fire }); for (let i = 0; i < 10; i++) { const q = dir + (i / 9 - 0.5) * 1.1, v = 3 + (i % 3); G.fx.push({ k: 'part', x: a.x, y: a.y, vx: Math.cos(q) * v * R / 3, vy: Math.sin(q) * v * R / 3, col: i % 2 ? '#ffb040' : ELCOL.fire, t: 0, dur: 0.4 }); }
-  sfx('boom');
+  snd('k.fireball', a.x, a.y, { p: 1.35, v: 0.8 });   // 3.16.1: the drake's breath (its call is the signature)
   famCall(() => { for (const e of G.ens.slice()) { if (e.dead) continue; const d = dist(a.x, a.y, e.x, e.y); if (d > R + e.r) continue; let da = Math.atan2(e.y - a.y, e.x - a.x) - dir; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > 0.6 && d > 0.8) continue; famHit(a, e, c, { school: 'conjure', noProc: 1, minion: 1, by: a, fam: 1, conv: 'fire' }); } });
 }
 // the crow flies ahead: on entering a room, the nearest room not yet seen is drawn and its elites marked
@@ -485,7 +487,7 @@ function famLeave(nextF) {
   F.fedF = 0;
   if (f) {
     f.h.floors++; f.h.deep = Math.max(f.h.deep, G.floor); f.xp = (f.xp || 0) + 1;
-    while (f.bond < FAM_BOND.max && f.xp >= FAM_TUNE.xpAt[f.bond + 1]) { f.bond++; toast(f.name + ': ' + FAM_BOND.names[f.bond] + ' (bond ' + f.bond + ')', '#f3c98a'); }
+    while (f.bond < FAM_BOND.max && f.xp >= FAM_TUNE.xpAt[f.bond + 1]) { f.bond++; toast(f.name + ': ' + FAM_BOND.names[f.bond] + ' (bond ' + f.bond + ')', '#f3c98a'); snd('f.bond'); }
     if (famHasT(f, 'r_key') && mulberry32(((F.seed | 0) ^ G.floor * 7349 ^ f.h.floors * 31) >>> 0)() < 0.08 * famHasT(f, 'r_key')) gainKey(1);
   }
 }
@@ -539,7 +541,7 @@ function famStrayPlace(f) {
   if (s.acc) { const d = s.x < G.map.w / 2 ? 0.7 : -0.7; G.items.push({ k: 'acc', x: s.x + d, y: s.y, acc: s.acc, t: 1 }); }
 }
 function famStrayTick(p, dt) {
-  const m = G.map; if (!p.seen && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)] && visAt(p.x, p.y)) p.seen = 1;
+  const m = G.map; if (!p.seen && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)] && visAt(p.x, p.y)) { p.seen = 1; if (p.fam) sndFam(p.fam.kind, 'stray', p.x, p.y); }
   if (p.ask === 2 && dist(G.pl.x, G.pl.y, p.x, p.y) > 2) p.ask = 0;   // the full-camp card was closed: it asks again once the hero has stepped away
   if (UI.modal || p.ask) { p.hold = 0; return; }
   if (holdNear(p, dt, 1.25, 1.2)) { p.hold = 0; famFeed(p); }
@@ -553,7 +555,7 @@ function famJoin(p) {
   const F = P.fam, f = p.fam; p.used = true; p.ask = 0;
   f.h.since = G.floor; F.own.push(f); F.n = (F.n | 0) + 1; F.dry = 0; F.fedF = G.floor;
   const walk = !famOut(); if (walk) F.out = f.id;
-  toast(FAM_TXT.joined.replace('{name}', f.name), '#f3c98a', 5000); sfx('rare'); parts(p.x, p.y, 14, '#f3c98a', 3);
+  toast(FAM_TXT.joined.replace('{name}', f.name), '#f3c98a', 5000); sndFam(f.kind, 'join'); parts(p.x, p.y, 14, '#f3c98a', 3);
   if (walk) { famSync(); const a = famAllies().find(a => a.rec === f); if (a) { a.x = p.x; a.y = p.y; } }
   saveLocal();
 }
@@ -596,7 +598,7 @@ function famAccChest(p) { famAccRoll(p.x, p.y, 0.08); }
 function famAccTake(g) {
   const F = P.fam;
   if (F.bag.length >= FAM_BAG) { g.gone = false; if (!(G.pl.fullT > 0)) { G.pl.fullT = 2.5; toast('The familiar bag is full', '#d8352f'); } return; }
-  F.bag.push(g.acc); toast(accName(g.acc), ACC_RCOL[g.acc.rar]); sfx('gem');
+  F.bag.push(g.acc); toast(accName(g.acc), ACC_RCOL[g.acc.rar]); snd('p.acc');
 }
 const ACC_RCOL = ['#c9c2b2', '#6f9bff', '#e0b23c', '#ff8b2b'], ACC_RNAME = ['', 'Uncommon', 'Rare', 'Fabled'];
 function accName(a) { return a.name; }

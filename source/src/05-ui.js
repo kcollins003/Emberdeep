@@ -32,7 +32,7 @@ function bannerFit(el) {   // shrink the type until the words fit the strip: the
   const b = el.children[0], i = el.children[1]; b.style.fontSize = i.style.fontSize = '';
   for (let n = 0; n < 6 && el.scrollHeight > BAN_H + 0.5; n++) { b.style.fontSize = (20 - n) + 'px'; i.style.fontSize = (12.5 - n * 0.5) + 'px'; }
 }
-function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.remove('plq'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.toggle('one', !b);
+function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } snd('u.banner'); const el = $('banner'); el.classList.remove('plq'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.toggle('one', !b);
   const y = bannerTop(); el.style.setProperty('--bant', y + 'px'); el.classList.remove('show'); bannerFit(el); void el.offsetWidth; el.classList.add('show');
   const tt = parseFloat(getComputedStyle($('toasts')).top) || 132; document.body.style.setProperty('--bano', Math.max(0, y + BAN_H + 4 - tt) + 'px'); document.body.classList.add('banon');
   clearTimeout(bannerT); bannerT = setTimeout(() => { el.classList.remove('show'); document.body.classList.remove('banon'); }, 2600); }
@@ -56,7 +56,7 @@ function musicTick() {
   try {
     if (!music.gain) { music.gain = actx.createGain(); music.gain.gain.value = 0; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; music.gain.connect(lp); lp.connect(actx.destination); music.next = actx.currentTime + 0.1; }
     const want = S.music !== false && !document.hidden ? 1 : 0, now = actx.currentTime;
-    music.gain.gain.setTargetAtTime(want * 0.55 * fireDuck(), now, 0.6);
+    music.gain.gain.setTargetAtTime(want * 0.55 * fireDuck() * sndDuck(), now, 0.6);   // 3.16.1: a little under boss entrances and explosions
     if (!want || music.next < now - 0.5) { music.next = now + 0.08; if (!want) return; }
     const dun = G.mode === 'dungeon' || G.mode === 'dead';
     const mode = dun ? ((G.boss && G.boss.aggro) || (G.mini && G.mini.aggro && !G.mini.dead) || (G.rift && !G.rift.done) || G.ev ? 'fight' : 'delve') : 'camp';
@@ -110,40 +110,8 @@ function padPoll() {
   pad.prev = gp.buttons.map(x => x.pressed || x.value > 0.5);
 }
 
-function sfx(n) {
-  if (!S.sfx || !actx || actx.state !== 'running') return;
-  const now = performance.now(); if (now - (lastSfx[n] || 0) < 50) return; lastSfx[n] = now;
-  try {
-    switch (n) {
-      case 'swing': noise(0.08, 0.05, 2600); break;
-      case 'hit': noise(0.07, 0.12, 1400); tone(150, 0.06, 'square', 0.04, 80); break;
-      case 'kill': tone(220, 0.14, 'square', 0.05, 60); noise(0.1, 0.08, 800); break;
-      case 'hurt': tone(110, 0.16, 'sawtooth', 0.09, 55); break;
-      case 'coin': tone(1320, 0.05, 'square', 0.03); tone(1760, 0.08, 'square', 0.03, 0, 0.05); break;
-      case 'gem': tone(1568, 0.1, 'sine', 0.06); tone(2093, 0.16, 'sine', 0.05, 0, 0.08); break;
-      case 'pick': tone(520, 0.06, 'square', 0.04, 780); break;
-      case 'ember': noise(0.22, 0.07, 3200); [330, 495, 742].forEach((f, i) => tone(f, 0.16, 'sawtooth', 0.05, f * 1.5, i * 0.06)); break;
-      case 'rare': [660, 880, 1100].forEach((f, i) => tone(f, 0.12, 'triangle', 0.07, 0, i * 0.07)); break;
-      case 'legend': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, 0, i * 0.09)); break;
-      case 'level': [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'square', 0.05, 0, i * 0.08)); break;
-      case 'boom': noise(0.32, 0.22, 420); tone(90, 0.25, 'sine', 0.12, 40); break;
-      case 'crack': noise(0.16, 0.14, 900); noise(0.06, 0.08, 2600); tone(120, 0.08, 'square', 0.04, 60); break;   // 3.14: a standing piece breaks
-      case 'cast': tone(380, 0.14, 'sine', 0.06, 900); break;
-      case 'zap': tone(1400, 0.1, 'sawtooth', 0.04, 200); noise(0.08, 0.06, 5000); break;
-      case 'ice': tone(1800, 0.22, 'sine', 0.06, 500); noise(0.15, 0.05, 6000); break;
-      case 'dash': noise(0.14, 0.09, 3200); break;
-      case 'cry': tone(160, 0.35, 'sawtooth', 0.08, 240); break;
-      case 'drink': tone(300, 0.08, 'sine', 0.07, 500); tone(420, 0.1, 'sine', 0.07, 700, 0.09); break;
-      case 'block': tone(900, 0.07, 'square', 0.05, 600); noise(0.05, 0.08, 4000); break;
-      case 'die': tone(300, 0.9, 'sawtooth', 0.1, 40); break;
-      case 'growl': tone(80, 0.3, 'sawtooth', 0.07, 50); break;
-      case 'lore': tone(880, 0.5, 'sine', 0.05, 660); tone(1320, 0.7, 'sine', 0.03, 990, 0.12); break;
-      case 'spark': [784, 1175, 1568].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, 0, i * 0.1)); noise(0.2, 0.04, 5000); break;
-      case 'bell': tone(196, 2.2, 'sine', 0.16, 190); tone(392, 1.8, 'sine', 0.08, 388); tone(588, 1.2, 'triangle', 0.05, 580); break;
-      case 'rumble': noise(1.6, 0.12, 160); tone(55, 1.4, 'sawtooth', 0.07, 40); break;
-    }
-  } catch (e) { /* audio is optional */ }
-}
+// 3.16.1 1C: every name the game calls is a row of SND (src/02c-sound.js); x, y: a world point for distance and left/right
+function sfx(n, x, y) { snd(n, x, y); }
 
 /* ---- item lookup ---- */
 function findItem(id) {
@@ -442,7 +410,7 @@ function vdWhy(v, it) {
   if (v.gains) return it.set ? 'A set piece.' : 'Its power changes how you play.';
   return v.k === 'up' ? 'Better than what you wear.' : v.k === 'down' ? 'Weaker than what you wear.' : Math.max(Math.abs(v.off), Math.abs(v.tough)) >= 0.03 ? 'Better one way, worse the other.' : 'About the same.';
 }
-function openSheet(id) { const f0 = findItem(id); if (f0) delete f0.it.nw; UI.sheet = { id }; UI.det = false; UI.gemPick = false; UI.confirm = null; $('sheet').hidden = false; renderSheet(); $('card').scrollTop = 0; }
+function openSheet(id) { const f0 = findItem(id); if (f0) delete f0.it.nw; UI.sheet = { id }; UI.det = false; UI.cmpRing = null; UI.cmpAll = false; UI.cmpFold = 0; UI.gemPick = false; UI.confirm = null; $('sheet').hidden = false; renderSheet(); $('card').scrollTop = 0; }
 function renderSheet() {
   const f = UI.sheet && findItem(UI.sheet.id);
   if (!f) { closeSheet(); return; }
@@ -458,7 +426,8 @@ function renderSheet() {
   if (it.power) { const e = relicPic(it.power, 40); s += `<p class="pow">${e}${LEGEND_BY_POWER[it.power].desc}</p>${provHTML(provText(it.power))}`; }
   if (it.set && SETS[it.set]) { const S2 = SETS[it.set], n = (G.st.sets && G.st.sets[it.set]) || 0; s += `<div class="setbox">${setPic(it.set, 36)}<b>${S2.name}</b> <span class="sub">${S2.sch ? S2.sch.map(k => SCHOOLS[k].name).join(' and ') + ' · ' : ''}${n} of 3 worn</span>${provHTML(setProvText(it.set))}<ul>${Object.keys(S2.pieces).map(b => `<li class="${wornPiece(it.set, b) ? 'on' : 'empty'}">${S2.pieces[b]}</li>`).join('')}</ul><p class="${n >= 2 ? 'on' : 'sub'}">(2) ${S2.t2}</p><p class="${n >= 3 ? 'on' : 'sub'}">(3) ${S2.t3}</p></div>`; }
   if (OFFH[it.base]) { const O = OFFH[it.base], c = it.care === undefined ? 100 : it.care, kept = c >= 40; s += `<ul><li class="inn offh">${O.does}</li><li class="inn offh ${kept ? 'kept' : 'lost'}">${O.kept}</li><li class="care"><span>${O.state[kept ? 1 : 0]}</span><i><b style="width:${Math.round(c)}%"></b></i>${own ? (camp ? `<button type="button" data-act="care" ${c >= 100 ? 'disabled' : ''}>${O.verb}</button>` : `<small>${O.verb} at camp</small>`) : ''}</li></ul>`; }
-  if (it.aff.length && full) s += '<ul class="lines">' + it.aff.map(a => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span></li>`).join('') + '</ul>';
+  if (full && v) s += cmpHTML(it, v);   // 3.16.1 1B: the piece's own lines side by side with what is worn in that slot (cmpHTML, below)
+  else if (it.aff.length && full) s += '<ul class="lines">' + it.aff.map(a => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span></li>`).join('') + '</ul>';
   // the main card: Equip, Salvage, Sell. Everything else (forge work, Lock, stash, sockets) waits behind Details.
   s += '<div class="acts">';
   if (UI.gemPick) {
@@ -515,6 +484,45 @@ function renderSheet() {
   }
   s += `${UI.gemPick || !full ? '' : `<button type="button" class="btn dtl" data-act="details" aria-expanded="${UI.det ? 'true' : 'false'}">${UI.det ? 'Hide details' : 'Details'}</button>` + det}<button type="button" class="btn" data-act="closeSheet">Close</button>`;
   $('card').innerHTML = s;
+  // 3.16.1 1B: if the comparison pushes a button (the last one, Close, is measured) below the card's first screen, fold the equal lines away (a "show all" toggle brings them back)
+  if (full && v && !UI.cmpAll && !UI.cmpFold) { const C = $('card'), bs = C.querySelectorAll(':scope > .btn, .acts .btn'), bt = bs[bs.length - 1], cm = C.querySelector('.cmpw'); if (bt && cm && cm.dataset.eq > 0 && bt.getBoundingClientRect().bottom - C.getBoundingClientRect().top > C.clientHeight) { UI.cmpFold = 1; renderSheet(); } }
+}
+/* ---- 3.16.1 1B: compare with what is worn ----
+   Two columns, "This" and "Worn", one row per stat where both pieces have it (else a blank opposite). Weapon damage, attack speed, armour, block and the innate
+   lines first, then the stat lines; then power, set and sockets, named on both sides. Differences are marked on the new piece's side only: a small green up-arrow
+   or red down-arrow and the difference. Equal lines are dimmed. Rings compare with the ring Equip would replace, with a Ring 1 / Ring 2 switch. */
+function cmpLines(it) {
+  const b = BASES[it.base], tm = 1 + 0.08 * (it.plus || 0), L = [], seen = {};
+  const add = (k, v, txt, g, u, dec) => { let key = k; while (seen[key]) key += '+'; seen[key] = 1; L.push({ k: key, v, txt, g, u: u || '', dec: dec || 0 }); };
+  if (it.dmg) { const lo = Math.round(it.dmg[0] * tm), hi = Math.round(it.dmg[1] * tm); add('dmg', (lo + hi) / 2, lo + '–' + hi + ' damage', 0); add('aps', b.aps, b.aps.toFixed(1) + ' attacks/s', 0, '', 1); }
+  if (it.armor) { const ar = Math.round(it.armor * tm); add('armor', ar, ar + ' armor', 0); }
+  if (b.innate) { const ks = Object.keys(b.innate).sort((x, y) => (y === 'block') - (x === 'block')); for (const k of ks) add('i.' + k, b.innate[k], STAT_FMT[k](b.innate[k]), 0, /%/.test(STAT_FMT[k](1)) ? '%' : '', DECIMAL_STATS[k] ? 1 : 0); }
+  for (const a of it.aff) { const st = AFFIXES[a.a].stat; add(st, a.v, affText(a) + (a.e ? ' <em class="embt">Ember-touched</em>' : ''), 1, /%/.test(STAT_FMT[st](1)) ? '%' : '', DECIMAL_STATS[st] ? 1 : 0); }
+  return L;
+}
+function cmpNum(x, dec, u) { const r = dec ? Math.round(x * 10) / 10 : Math.round(x); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r) + u; }
+function cmpSock(it) { if (!it.sock.length) return ''; return it.sock.length + (it.sock.length > 1 ? ' sockets' : ' socket') + (it.sock.some(g => g) ? ': ' + it.sock.filter(g => g).map(g => gemName(g)).join(', ') : ''); }
+function cmpHTML(it, v) {
+  const ring = BASES[it.base].slot === 'ring', sl = ring && UI.cmpRing ? UI.cmpRing : v.slot, old = P.equip[sl];
+  const sw = ring ? `<span class="cmpsw">${['ring1', 'ring2'].map((r, i) => `<button type="button" data-act="cmpring" data-slot="${r}" class="${sl === r ? 'on' : ''}" aria-pressed="${sl === r}">${i ? 'Right' : 'Left'} ring</button>`).join('')}</span>` : '';
+  if (!old) return (it.aff.length ? '<ul class="lines">' + it.aff.map(a => `<li><span>${affText(a)}${a.e ? ' <em class="embt">Ember-touched</em>' : ''}</span></li>`).join('') + '</ul>' : '') + `<div class="cmpw" data-eq="0"><div class="cmph"><span class="cmpl">Worn now</span>${sw}</div><p class="cmpno">Nothing worn there.</p></div>`;
+  const A = cmpLines(it), B = cmpLines(old), bi = {}; B.forEach(x => bi[x.k] = x); const ai = {}; A.forEach(x => ai[x.k] = x);
+  const keys = A.map(x => x.k).concat(B.filter(x => !ai[x.k]).map(x => x.k)), grp = k => (ai[k] || bi[k]).g, ord = {}; keys.forEach((k, i) => ord[k] = i); keys.sort((x, y) => grp(x) - grp(y) || ord[x] - ord[y]);
+  const fold = UI.cmpFold && !UI.cmpAll; let rows = '', eq = 0;
+  const up = d => `<i class="cmpd up">▲ ${d}</i>`, dn = d => `<i class="cmpd dn">▼ ${d}</i>`;
+  for (const k of keys) {
+    const a = ai[k], o = bi[k];
+    if (a && o) { const dd = a.v - o.v, same = Math.abs(dd) < (a.dec ? 0.05 : 0.5); if (same) { eq++; if (fold) continue; }
+      rows += `<div class="cmpr${same ? ' eq' : ''}"><span>${a.txt}${same ? '' : dd > 0 ? up(cmpNum(dd, a.dec, a.u)) : dn(cmpNum(dd, a.dec, a.u))}</span><span>${o.txt}</span></div>`; }
+    else if (a) rows += `<div class="cmpr"><span>${a.txt}${up('new')}</span><span></span></div>`;
+    else rows += `<div class="cmpr"><span>${dn('lost')}</span><span>${o.txt}</span></div>`;
+  }
+  // power, set and sockets: named on both sides, gained green, lost red
+  const named = (x, y, lbl) => { if (!x && !y) return; if (x === y) { eq++; if (fold) return; rows += `<div class="cmpr eq"><span>${x}</span><span>${y}</span></div>`; return; } rows += `<div class="cmpr nm"><span class="${x ? 'upc' : ''}">${x || ''}</span><span class="${y ? 'dnc' : ''}">${y || ''}</span></div>`; };
+  const pn = x => x.power && LEGEND_BY_POWER[x.power] ? '✦ ' + esc(LEGEND_BY_POWER[x.power].name) : '', st = x => x.set && SETS[x.set] ? '◈ ' + esc(SETS[x.set].name) : '';
+  named(pn(it), pn(old)); named(st(it), st(old)); named(cmpSock(it), cmpSock(old));
+  const tog = (UI.cmpFold || UI.cmpAll) && eq ? `<button type="button" class="cmpall" data-act="cmpall">${UI.cmpAll ? 'Show only what differs' : 'Show all ' + (eq === 1 ? 'one equal line' : eq + ' equal lines')}</button>` : '';
+  return `<div class="cmpw" data-eq="${eq}"><div class="cmph"><span class="cmpl">This</span><span class="cmpl cmpo"><span>Worn</span><img src="${iconOf(old)}" alt=""><b style="color:${RAR[old.rar].col}">${esc(itemName(old))}</b></span></div>${sw ? `<div class="cmph"><span></span>${sw}</div>` : ''}${rows || '<p class="cmpno">No lines.</p>'}${tog}</div>`;
 }
 function confirmTap(key) { if (UI.prevConfirm === key) return true; UI.confirm = key; return false; }
 
@@ -546,8 +554,10 @@ const ACT = {
   gempick() { if (opened('sock')) UI.gemPick = true; },
   gemback() { UI.gemPick = false; },
   pickgem(d) { const f = findItem(UI.sheet.id), i = f ? f.it.sock.findIndex(g => !g) : -1; if (i < 0) return; if (d.l) { const lg = P.lgems[d.l]; if (!lg || lg.in) return; f.it.sock[i] = { L: d.l }; lg.in = true; UI.gemPick = false; sfx('gem'); return; } if (!P.gems[d.k + d.t]) return; f.it.sock[i] = { k: d.k, t: +d.t }; addGem(d.k, +d.t, -1); UI.gemPick = false; sfx('gem'); },
-  temper() { const it = findItem(UI.sheet.id).it, c = temperCost(it); if (!opened('forge') || it.plus >= 10 || !canPay(c)) return; pay(c); it.plus++; sfx('block'); },
+  temper() { const it = findItem(UI.sheet.id).it, c = temperCost(it); if (!opened('forge') || it.plus >= 10 || !canPay(c)) return; pay(c); it.plus++; snd('u.temper'); },
   details() { UI.det = !UI.det; },
+  cmpring(d) { UI.cmpRing = d.slot === 'ring2' ? 'ring2' : 'ring1'; UI.cmpFold = 0; },   // 3.16.1 1B
+  cmpall() { UI.cmpAll = !UI.cmpAll; },
   note36() { delete P.note36; },
   unlok() { unlockDone(); return 'none'; },
   bellring() { bellAnswer(true); closeModal(); return 'none'; },
@@ -668,7 +678,7 @@ const ACT = {
   filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
   feedfire() { fireFeed(); },   // 3.13
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); meantDescend(); rcStart(); closeSheet(); $('panel').hidden = true; campBarSync(); $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } snd('w.stairs'); P.story.cv.away = 1; betDescend(); meantDescend(); rcStart(); closeSheet(); $('panel').hidden = true; campBarSync(); $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
   boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (!lootGate('gamble') || !GAMBLE.some(g => g[0] === d.k) || !canPay(c) || P.inv.length >= INV_MAX) return;
@@ -749,7 +759,7 @@ function unlockTick(dt) {
   if (!P.unq.length || !$('lore').hidden || !$('tut').hidden) return;
   UI.unlGap = (UI.unlGap || 0) - dt; if (UI.unlGap > 0) return;
   const k = P.unq[0], I = unlockInfo(k); if (!I) { P.unq.shift(); return; }
-  UI.unl = { k }; const el = $('tut'), go = unlockTab(k);
+  UI.unl = { k }; snd('u.unlock'); const el = $('tut'), go = unlockTab(k);
   el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><div class="unlrow">${go ? `<button type="button" class="unlgo" data-act="unlgo" data-t="${go[0]}">Open ${go[1]}</button>` : ''}<button type="button" data-act="unlok">Got it</button></div>`;
   el.classList.add('unl'); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx('rare');
   document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px'); bannerReflow();
@@ -849,7 +859,7 @@ function hallHTML() {
 function onAct(ev) {
   const el = ev.target.closest('[data-act]'); if (!el || el.disabled) return;
   audioInit(); if (actx && actx.state === 'suspended') actx.resume();
-  const act = el.dataset.act;
+  const act = el.dataset.act; snd('u.tap');   // 3.16.1: barely there
   UI.prevConfirm = UI.confirm; UI.confirm = null;
   const r = ACT[act](el.dataset);
   if (r === 'none') return;
@@ -907,7 +917,7 @@ function announceFloor() {
   if (!card) { banner(a, b); return; }
   zoneCard(zi, G.map.theme.name, G.omen ? a + ' · ' + b.toLowerCase() : P.kills === 0 ? b : G.floor <= 25 ? 'Floors ' + (zi * 5 + 1) + ' to ' + (zi * 5 + 5) + (G.floor > zi * 5 + 1 ? ' · floor ' + G.floor : '') : 'Floor ' + G.floor);
 }
-function showDeath(lost, hc) { const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + slainText() : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; hollowShow(); ledgerDeath(hc); deathScene(); }
+function showDeath(lost, hc) { snd('u.death'); const where = G.rift ? (G.rift.daily ? 'in the daily trial' : 'in a rank ' + G.rift.L + ' rift') : 'on floor ' + G.floor + ' of ' + G.map.theme.name; $('hud').hidden = true; hideLore(true); $('banner').classList.remove('show'); const by = G.slain ? ' by ' + slainText() : ''; $('deathTxt').textContent = hc ? `Slain${by} ${where}. This was a hardcore hero: level ${P.level}, gone for good.` : `Slain${by} ${where}. You dropped ${fmt(lost)} gold. Your gear is safe.`; $('bRise').textContent = hc ? 'Return to the title' : 'Wake at camp'; $('death').hidden = false; hollowShow(); ledgerDeath(hc); deathScene(); }
 /* ---- 3.8 Reward: where the hero fell. The painting has no figure; the hero's own last painted frame, in the gear worn, is laid onto its lit patch.
    The words and the button are there at once, as before; the scene fades in under them after the in-world death has played. ---- */
 const DEATH_SPOT = [54, 55, 46];   // centre x%, centre y% and width% of the hero on the death painting (entered by eye from shots/scene-death.jpg)
@@ -998,7 +1008,7 @@ function bindInput() {
   $('bMenu').addEventListener('click', () => openPanel(P.sp && !P.pts && opened('points') ? 'skills' : 'hero'));
   let portalT = 0;
   $('bPortal').addEventListener('click', () => { const b = $('bPortal'); if (b.dataset.arm) { delete b.dataset.arm; b.textContent = 'Camp'; clearTimeout(portalT); if (G.tut) finishTutorial(true); else enterCamp(); } else { b.dataset.arm = 1; b.textContent = 'Go to camp?'; banner('Return to camp?', G.tut ? 'Tap Camp again to leave the Threshold.' : 'You keep all you carry. This floor starts over when you come back. Tap again to go.'); portalT = setTimeout(() => { delete b.dataset.arm; b.textContent = 'Camp'; }, 2500); } });
-  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
+  $('bDescend').addEventListener('click', () => { if (onStairs()) { if (G.tut) { sfx('level'); finishTutorial(false); return; } if (G.rift) { enterCamp(); return; } if (G.run) G.run.f++; logEv('floor'); snd('w.stairs'); bountyTick('floors'); boonGate(() => { startFloor(G.floor + 1); announceFloor(); sfx('level'); hudDirty(); }); } });
   $('bReadFirst').addEventListener('click', () => { if (G.mode === 'dungeon' && !G.paused) openRead(urList(G.floor), 'stairs'); });
   $('bRise').addEventListener('click', () => { lieMissed(); if (UI.modal && UI.modal.kind === 'ledger') closeModal(); if (P && P.dead) { P = null; G.pl = null; UI.picking = false; showTitle(); } else enterCamp(); });
   window.addEventListener('keydown', e => {

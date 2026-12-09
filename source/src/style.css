@@ -187,6 +187,26 @@ h3 small { font: 16px var(--body); color: var(--dim); margin-left: 8px; }
 .row.gmb { flex-wrap: wrap; } .row.gmb .btn { flex: 1 1 22%; min-width: 0; padding-left: 4px; padding-right: 4px; }
 #card .cmp { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 16px; border-top: 1px solid #2c221b; border-bottom: 1px solid #2c221b; padding: 6px 0; }
 .upc { color: var(--good); } .dnc { color: var(--bad); } .eqc { color: var(--dim); }
+/* 3.16.1 1B: compare with what is worn */
+#card .cmpw { display: flex; flex-direction: column; gap: 1px; font-size: 15px; line-height: 1.25; border-top: 1px solid #2c221b; padding-top: 6px; }
+#card .cmph, #card .cmpr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: baseline; }
+#card .cmpr > span { color: #9db7ff; min-width: 0; overflow-wrap: anywhere; }
+#card .cmpr > span + span { color: #8d9bc4; }
+#card .cmpr.eq > span { opacity: .45; }
+#card .cmpr.nm > span { color: var(--dim); }
+#card .cmpr.nm > span.upc { color: var(--good); } #card .cmpr.nm > span.dnc { color: var(--bad); }
+#card .cmpl { color: var(--dim); font-size: 13px; letter-spacing: .6px; text-transform: uppercase; min-width: 0; }
+#card .cmpo { display: flex; align-items: center; gap: 5px; letter-spacing: 0; }
+#card .cmpo > span { letter-spacing: .6px; flex: none; }
+#card .cmpo img { width: 22px; height: 22px; object-fit: contain; flex: none; }
+#card .cmpo b { font-weight: 400; font-size: 14px; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#card .cmpd { font-style: normal; font-size: 13px; white-space: nowrap; margin-left: 5px; }
+#card .cmpd.up { color: var(--good); } #card .cmpd.dn { color: var(--bad); }
+#card .cmpno { margin: 0; color: var(--dim); font-size: 15px; }
+#card .cmpsw { display: inline-flex; gap: 0; }
+#card .cmpsw button { padding: 2px 8px; min-height: 26px; font-size: 13px; border: 1px solid var(--edge); background: transparent; color: var(--dim); }
+#card .cmpsw button.on { color: var(--bone); border-color: var(--dim); }
+#card .cmpall { align-self: flex-start; background: none; border: 0; padding: 4px 0; color: var(--dim); font-size: 14px; text-decoration: underline; }
 #card .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #card .acts .wide { grid-column: 1 / -1; }
 #card h5 { margin: 6px 0 0; font: 400 19px var(--display); color: #f3c98a; }

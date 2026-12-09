@@ -173,7 +173,9 @@ if __name__ == '__main__':
         for nm, js in [('legend', "makeItem(20,{rar:3,base:'sword'})"), ('set', "makeItem(20,{rar:4,base:'chest'})"), ('magic', "makeItem(9,{rar:1,base:'helm'})")]:
             ev("(()=>{ const L=%s; P.inv.push(L); openSheet(L.id); })()" % js); page.wait_for_timeout(250)
             r = ev("(()=>{ const i=document.querySelector('#card .cpic img'), c=$('card').getBoundingClientRect(), bs=[...document.querySelectorAll('#card .acts button, #card > .btn, #card button.btn')].map(b=>b.getBoundingClientRect().bottom); return {pic: !!i && i.naturalWidth>0, ph: i?Math.round(i.getBoundingClientRect().height):0, top: Math.round(c.top), btn: Math.round(Math.max(0,...bs)), h: innerHeight}; })()")
-            chk('%s card shows the item picture and its buttons fit at 390 x 844' % nm, r['pic'] and r['btn'] <= r['h'] and r['top'] >= 0, r)
+            # 3.16.1 1B: the card also compares with what is worn; the tallest (a set chest with its set box) may scroll to Close: its first button must be on screen
+            r['b0'] = ev("Math.round(document.querySelector('#card .acts .btn').getBoundingClientRect().bottom)")
+            chk('%s card shows the item picture and its first button (Equip) is on screen at 390 x 844 (the rest fit, or the card scrolls to them)' % nm, r['pic'] and r['b0'] <= r['h'] and r['top'] >= 0, r)
             page.screenshot(path='shots/sight-card-%s.png' % nm); ev("closeSheet()")
         ev("S.pixel=true; artReady()")
         ev("(()=>{ const L=makeItem(20,{rar:3,base:'sword'}); P.inv.push(L); openSheet(L.id); })()"); page.wait_for_timeout(200)

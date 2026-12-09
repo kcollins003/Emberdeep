@@ -28,14 +28,14 @@ function boot(hot) {
   $('flaskImg').src = iconURL('potion');
   bindInput();
   showTitle();
+  // 3.16.1: the audio context is created or resumed only inside a user gesture (iOS Safari): no call at launch, none on return from the background
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(n => window.addEventListener(n, audioKick, { capture: true, passive: true }));
-  audioKick();
   cloudInit(nd => {
     if (G.mode === 'dungeon' || G.mode === 'dead') return;
     if (applySave(nd)) { if (G.mode === 'camp') { recalc(); renderPanel(); } else showTitle(); toast('Loaded your saved hero', '#e0b23c'); }
   });
   window.addEventListener('pagehide', () => logVisible(true));
-  document.addEventListener('visibilitychange', () => { logVisible(document.hidden); if (!document.hidden) audioKick(); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
+  document.addEventListener('visibilitychange', () => { logVisible(document.hidden); if (document.hidden && P) { saveLocal(); cloudFlush(); if (G.mode === 'dungeon' && $('panel').hidden) openPanel('bag'); } });
   requestAnimationFrame(frame);
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => (P ? { save: serialize() } : {})); } catch (e) { /* not in viewer */ }
