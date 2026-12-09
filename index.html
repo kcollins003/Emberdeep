@@ -1350,7 +1350,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.12.0';
+const VERSION = '3.12.1';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -6753,11 +6753,13 @@ function compTokenAt(m, r, R, placed) {
     const rm = m.start; let ex = null;
     for (const q of path) if (roomAt(m, q[0], q[1]) !== rm) { ex = q; break; }
     if (!ex) return null;
+    // 3.12.1: neither the boots nor the dead fire on a doorway (a room tile opening onto a corridor), a corridor, the stairs or the tile the hero arrives on
+    const door = (a, b) => (a === rm.x || a === rm.x + rm.w - 1 || b === rm.y || b === rm.y + rm.h - 1) && [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => { const X = a + dx, Y = b + dy; return (X < rm.x || X >= rm.x + rm.w || Y < rm.y || Y >= rm.y + rm.h) && m.t[Y * m.w + X]; });
     let best = null, bv = -1;
     for (const [need, minD, edge] of [[1, 2, 1], [0, 2, 1], [0, 2, 0], [0, 1.5, 0]]) {   // with room for his dead fire beside him; else without it; else nearer the walls or the centre
       for (let y = rm.y + edge; y < rm.y + rm.h - edge; y++) for (let x = rm.x + edge; x < rm.x + rm.w - edge; x++) {
-        if (dist(x + 0.5, y + 0.5, rm.cx + 0.5, rm.cy + 0.5) < minD || !compClear(m, x, y) || !placed.every(q => dist(q.x, q.y, x + 0.5, y + 0.5) >= 1.6)) continue;
-        const side = [[1, 0], [-1, 0]].find(o => compClear(m, x + o[0], y, (a, b) => roomAt(m, a, b) === rm && !(a === rm.cx && b === rm.cy))) || null;
+        if (dist(x + 0.5, y + 0.5, rm.cx + 0.5, rm.cy + 0.5) < minD || door(x, y) || !compClear(m, x, y) || !placed.every(q => dist(q.x, q.y, x + 0.5, y + 0.5) >= 1.6)) continue;
+        const side = [[1, 0], [-1, 0]].find(o => compClear(m, x + o[0], y, (a, b) => roomAt(m, a, b) === rm && !(a === rm.cx && b === rm.cy) && !door(a, b))) || null;
         if (need && !side) continue;
         const v = dist(x, y, ex[0], ex[1]); if (v > bv) { bv = v; best = { x: x + 0.5, y: y + 0.5, side }; }
       }

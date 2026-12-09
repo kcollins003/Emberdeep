@@ -164,6 +164,17 @@ with sync_playwright() as p:
             out[f]=[ok,n]; }
           __unseed(); return JSON.stringify({out, bad:bad.slice(0,8)}); })()""")
         chk('30 floors each of 11, 12, 15: every token placed, on a reachable floor tile, a tile clear, where its rule puts it (floor 11: eight apart)', all(v[0] == v[1] == 30 for v in r['out'].values()), r)
+        # 3.12.1: Brant's boots and dead fire never on a doorway, a corridor, the stairs or the arrival tile (on the 3.12.0 page 7 fires and 1 pair of boots of 300 sat on a doorway here)
+        r = J(page, """(()=>{ __hero(12,'warrior'); const bad=[]; let fires=0, toks=0;
+          for (let n=0;n<300;n++) { __fresh(); __seed(n); __enter(11); __unseed(); closeModal(); const m=G.map, W=m.w, rm=m.start;
+            const why=(x,y)=>{ const o=[], r=roomAt(m,x,y); if(!m.t[y*W+x]) o.push('wall'); if(r!==rm) o.push('corridor');
+              if([[0,-1],[0,1],[-1,0],[1,0]].some(([dx,dy])=>{ const X=x+dx, Y=y+dy; return (X<rm.x||X>=rm.x+rm.w||Y<rm.y||Y>=rm.y+rm.h) && m.t[Y*W+X]; })) o.push('doorway');
+              if(x===rm.cx && y===rm.cy) o.push('arrival'); if(m.stairs && Math.floor(m.stairs.x)===x && Math.floor(m.stairs.y)===y) o.push('stairs'); return o; };
+            const t=G.props.find(p=>p.k==='token'&&p.who==='brant'); if(!t){ bad.push(n+' no token'); continue; } toks++;
+            const wt=why(Math.floor(t.x),Math.floor(t.y)); if(wt.length) bad.push(n+' boots '+wt);
+            for (const d of m.dressS.filter(d=>d.co && (d.k==='q_fire_dead'||d.k==='d_fire'))) { fires++; const wf=why(Math.floor(d.x),Math.floor(d.y)); if(wf.length) bad.push(n+' fire '+wf); } }
+          return JSON.stringify({toks, fires, bad:bad.slice(0,8)}); })()""")
+        chk('300 seeded floors 11: Brant always placed; his boots and dead fire never on a doorway, corridor, the stairs or the arrival tile', r['toks'] == 300 and not r['bad'], r)
         # walking into Brant's boots
         r = J(page, """(()=>{ __hero(12,'warrior'); __fresh(); __seed(41); startFloor(11); __unseed(); __clr(); const t=__tok('brant'); const before=!!t; __stand(t.x, t.y, 0.3);
           const tap=__lastTap(); return JSON.stringify({before, co:P.story.co.brant, hook: tap?tap.innerText:'', modal: !!UI.modal, paused: G.paused, gone: !__tok('brant'), fate: ROLL_TEXT.brant.fate, ur: 'rbrant' in P.story.ur}); })()""")

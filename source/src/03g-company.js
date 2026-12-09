@@ -253,11 +253,13 @@ function compTokenAt(m, r, R, placed) {
     const rm = m.start; let ex = null;
     for (const q of path) if (roomAt(m, q[0], q[1]) !== rm) { ex = q; break; }
     if (!ex) return null;
+    // 3.12.1: neither the boots nor the dead fire on a doorway (a room tile opening onto a corridor), a corridor, the stairs or the tile the hero arrives on
+    const door = (a, b) => (a === rm.x || a === rm.x + rm.w - 1 || b === rm.y || b === rm.y + rm.h - 1) && [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => { const X = a + dx, Y = b + dy; return (X < rm.x || X >= rm.x + rm.w || Y < rm.y || Y >= rm.y + rm.h) && m.t[Y * m.w + X]; });
     let best = null, bv = -1;
     for (const [need, minD, edge] of [[1, 2, 1], [0, 2, 1], [0, 2, 0], [0, 1.5, 0]]) {   // with room for his dead fire beside him; else without it; else nearer the walls or the centre
       for (let y = rm.y + edge; y < rm.y + rm.h - edge; y++) for (let x = rm.x + edge; x < rm.x + rm.w - edge; x++) {
-        if (dist(x + 0.5, y + 0.5, rm.cx + 0.5, rm.cy + 0.5) < minD || !compClear(m, x, y) || !placed.every(q => dist(q.x, q.y, x + 0.5, y + 0.5) >= 1.6)) continue;
-        const side = [[1, 0], [-1, 0]].find(o => compClear(m, x + o[0], y, (a, b) => roomAt(m, a, b) === rm && !(a === rm.cx && b === rm.cy))) || null;
+        if (dist(x + 0.5, y + 0.5, rm.cx + 0.5, rm.cy + 0.5) < minD || door(x, y) || !compClear(m, x, y) || !placed.every(q => dist(q.x, q.y, x + 0.5, y + 0.5) >= 1.6)) continue;
+        const side = [[1, 0], [-1, 0]].find(o => compClear(m, x + o[0], y, (a, b) => roomAt(m, a, b) === rm && !(a === rm.cx && b === rm.cy) && !door(a, b))) || null;
         if (need && !side) continue;
         const v = dist(x, y, ex[0], ex[1]); if (v > bv) { bv = v; best = { x: x + 0.5, y: y + 0.5, side }; }
       }
