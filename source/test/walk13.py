@@ -228,9 +228,9 @@ STEP = "window.__st8=function(v,n){ for(let i=0;i<n;i++){ input.mx=v[0]; input.m
 def b2checks(b):
     ctx, page = boot(b); ready(page); ev = page.evaluate; ev(STEP)
     M = ev("ANIM_SRC['hero_warrior'].acts")
-    chk('B2 manifest: walk_s, walk_n, walk_se, walk_ne after the 42 (n 58)', all(('walk_' + r) in M for r in ('s', 'n', 'se', 'ne')) and ev("ANIM_SRC['hero_warrior'].n") == 58 and M['walk_s'][0] == [42, 43, 44, 45], {k: M[k][0] for k in M if k.startswith('walk_')})
-    ok = ev("['warrior','rogue','sorcerer','conjurer'].every(c=>['','_l','_h'].every(s=>{ const m=ANIM_SRC['hero_'+c+s]; return m.n===58 && JSON.stringify(m.acts.walk_se)===JSON.stringify(ANIM_SRC['hero_'+c].acts.walk_se) && m.cell===ANIM_SRC['hero_'+c].cell; }))")
-    chk('B2 every class and tier: 58 frames, the same acts and cell', ok)
+    chk('B2 manifest: walk_s, walk_n, walk_se, walk_ne after the 42 (n 58)', all(('walk_' + r) in M for r in ('s', 'n', 'se', 'ne')) and ev("ANIM_SRC['hero_warrior'].n") >= 58 and M['walk_s'][0] == [42, 43, 44, 45], {k: M[k][0] for k in M if k.startswith('walk_')})
+    ok = ev("['warrior','rogue','sorcerer','conjurer'].every(c=>['','_l','_h'].every(s=>{ const m=ANIM_SRC['hero_'+c+s]; return m.n>=58 && m.n===ANIM_SRC['hero_'+c].n && JSON.stringify(m.acts.walk_se)===JSON.stringify(ANIM_SRC['hero_'+c].acts.walk_se) && m.cell===ANIM_SRC['hero_'+c].cell; }))")
+    chk('B2 every class and tier: 58 frames or more (3.15: 74), the same count, acts and cell', ok)
     chk('B2 rows whose fourth cell is a stride replay cell 2 (sorcerer, conjurer south-east)', ev("JSON.stringify([ANIM_SRC.hero_sorcerer.acts.walk_se[0], ANIM_SRC.hero_conjurer.acts.walk_se[0], ANIM_SRC.hero_warrior.acts.walk_se[0]])") == '[[50,51,52,51],[50,51,52,51],[50,51,52,53]]')
     chk('B2 every new frame has a grip (weapon held)', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>{ const g=ANIM_SRC['hero_'+c].grip; for(let i=42;i<58;i++) if(!g[i]) return false; return true; })"))
     chk('B2 north rows draw the weapon behind the body, south rows in front', ev("['warrior','rogue','sorcerer','conjurer'].every(c=>{ const g=ANIM_SRC['hero_'+c].grip; return [46,47,48,49].every(i=>g[i][3]===1) && [42,43,44,45,50,51,52,53].every(i=>!g[i][3]); })"))

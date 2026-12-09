@@ -596,7 +596,8 @@ function flairFx(sx, sy, drawSpr, drawSprX) {
   }
   for (const f of G.fx) {
     const k = f.t / f.dur, fx_ = f.follow && G.pl ? G.pl.x : f.x, fy_ = f.follow && G.pl ? G.pl.y : f.y;
-    if (f.k === 'arc') { // a blade's wake: a crescent of light that thins as it sweeps
+    if (f.k === 'arc' && f.bas && strikeTrail(f, k, sx(fx_), sy(fy_) - TS * 0.2, f.r * TS * 0.88)) {}   // 3.15 B: a painted hero's basic swing: the weapon's own trail (04c-anim.js)
+    else if (f.k === 'arc') { // a blade's wake: a crescent of light that thins as it sweeps
       const X = sx(fx_), Y = sy(fy_) - TS * 0.2, R = f.r * TS * 0.88, a0 = f.dir - f.arc / 2, hk = Math.min(1, k * 2.3), tk = Math.max(0, (k - 0.22) * 1.6), ah = a0 + f.arc * (hk * (2 - hk)), at = a0 + f.arc * Math.min(1, tk), mid = (ah + at) / 2, th = R * 0.26 * (1 - k * 0.6);
       if (ah - at > 0.02) {
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(f.col, 0.55 * (1 - k)); ctx.beginPath(); ctx.arc(X, Y, R, at, ah);

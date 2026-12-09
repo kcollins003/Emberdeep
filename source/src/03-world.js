@@ -1139,7 +1139,7 @@ function basicHit() {
     });
   } else {
     const arc = buffOn('round') ? 6.5 : st.arc * Math.PI / 180;
-    G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.dir, arc, r: st.range, t: 0, dur: 0.16, col: '#f1ead8' });
+    G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.dir, arc, r: st.range, t: 0, dur: 0.16, col: '#f1ead8', bas: 1 });   // 3.15 B: bas marks the basic swing's wake, drawn per weapon (drawing only)
     const seen = new Set(); let n = meleeArc(st.range, arc, e => { seen.add(e); playerHit(e, 1, { basic: 1 }); });
     if (st.reachL) { G.fx.push({ k: 'arc', x: pl.x, y: pl.y, dir: pl.dir, arc: 0.3, r: st.reachL, t: 0, dur: 0.16, col: '#f1ead8' }); n += meleeArc(st.reachL, 0.45, e => { if (!seen.has(e)) playerHit(e, 1, { basic: 1 }); }); }
     if (n && buffOn('backstab')) pl.buffs.backstab.t = 0;
