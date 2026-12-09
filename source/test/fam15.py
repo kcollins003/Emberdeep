@@ -487,7 +487,8 @@ def camp(b):
     chk('camp: a 14-letter name stays clear of the plates, keepsakes and candles', not hits and nm[0] >= g['sc'][0], {'on': hits, 'name': [round(v) for v in nm]})
     page.screenshot(path='shots/fam15-camp-longname.png', clip={'x': 150, 'y': g['bed'][1] - 60, 'width': 240, 'height': 150})
     page.evaluate("P.fam.own=[]; __fam('hound',{bond:5, acc:[__acc('collar',2,['bite'])]}); renderPanel()")
-    r = J(page, "(()=>{ document.querySelector('.restb').click(); return JSON.stringify({tab:UI.tab}); })()"); chk('camp: tapping it opens the Familiar tab', r['tab'] == 'fam', r)
+    # 3.17: the resting button opens the familiar's row of five things (test/bond17.py); its sixth button opens the Familiar tab
+    r = J(page, "(()=>{ document.querySelector('.restb').click(); const row=!!document.querySelector('.famrow5'); const b=document.querySelector('.famrow5 .fopen'); if(b) b.click(); return JSON.stringify({row, tab:UI.tab}); })()"); chk('camp: tapping it opens its row, whose last button opens the Familiar tab', r['row'] and r['tab'] == 'fam', r)
     out = []
     for end in [None, 'carry', 'keep', 'kindle']:
         for fire in ['lit', 'low', 'coals']:

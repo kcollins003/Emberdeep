@@ -105,7 +105,7 @@ function famLine(f, key) { let v = 0; for (const a of famAccs(f)) for (const L o
 function famSyn(f, s) { return famAccs(f).some(a => a.syn === s); }
 function famFab(f, i) { return famAccs(f).some(a => a.fab === i); }
 const FAB = { whistle: 0, collar: 1, banner: 2, glass: 3, satchel: 4, star: 5, bell: 6, hood: 7 };
-function famCd(f, base, a) { return base / famK(f) * (f.temper === 'wary' ? 0.85 : 1) * (1 - Math.min(50, famLine(f, 'sig')) / 100); }
+function famCd(f, base, a) { return base / famK(f) * (f.temper === 'wary' ? 0.85 : 1) * (1 - Math.min(50, famLine(f, 'sig')) / 100) * (typeof famMoodCd === 'function' ? famMoodCd(f) : 1); }   // 3.17: Happy, 5% sooner on the next descent's first floor
 function famV(f, base, a) { return base * famK(f) * (a && a.half ? 0.5 : 1); }
 // the familiar's walking body(ies): the main one, and with the Kennelmaster's Whistle a second at half strength
 function famAllies() { return G.allies.filter(a => a.fam && !a.dead); }
@@ -272,7 +272,7 @@ function famTick(dt) {
     else a.taunt = (K === 'beetle' && pl.famShell > 0) || (a.tauntT > G.time);
     if (K === 'toad' && a.sigT <= 0) { const t = famNear(a, 6); if (t) { a.sigT = famCd(f, FAM_TUNE.K.toad.cd, a); const fire = k => { const T = t.dead ? famNear(a, 6) : t; if (T) famSpit(a, T, k); }; fire(1); famSigFired(a, fire); } }
     if (K === 'owl' && a.sigT <= 0 && !(pl.famHoot && pl.famHoot.n > 0)) { a.sigT = famCd(f, FAM_TUNE.K.owl.cd, a); const v = famV(f, FAM_TUNE.K.owl.v, a); pl.famHoot = { v, n: 1, k: [1] }; if (famSyn(f, 'echo')) { pl.famHoot.n = 2; pl.famHoot.k.push(0.5); } sfx('cast'); ring(a.x, a.y, 1.2, '#e8d8b0', 0.4); famSigFired(a, null); }
-    if (K === 'beetle' && a.sigT <= 0 && !(pl.famShell > 0)) { a.sigT = famCd(f, FAM_TUNE.K.beetle.cd, a); pl.famShell = G.st.maxHp * famV(f, FAM_TUNE.K.beetle.v, a) / 100 * (famSyn(f, 'echo') ? 1.5 : 1); pl.famShellMax = pl.famShell; ring(pl.x, pl.y, 1, '#e0b23c', 0.4); sfx('block'); famSigFired(a, null); }
+    if (K === 'beetle' && a.sigT <= 0 && !(pl.famShell > 0)) { a.sigT = famCd(f, FAM_TUNE.K.beetle.cd, a); pl.famShell = G.st.maxHp * famV(f, FAM_TUNE.K.beetle.v, a) / 100 * (famSyn(f, 'echo') ? 1.5 : 1); pl.famShellMax = pl.famShell; ring(pl.x, pl.y, 1, '#e0b23c', 0.4); sfx('block'); a.defAt = G.time; famSigFired(a, null); }   // 3.17: defAt, the defend row (drawing only)
     if (K === 'drake' && a.sigT <= 0) { const t = famNear(a, FAM_TUNE.K.drake.reach || (famHasT(f, 'd_wing', a) ? 5 : 3)); if (t) { a.sigT = famCd(f, FAM_TUNE.K.drake.cd, a); const fire = k => famBreath(a, t, k); fire(1); famSigFired(a, fire); } }
     if (K === 'crow') famCrow(a, dt);
     if (K === 'rat' || famSyn(f, 'fence')) famRat(a, dt);   // the fence synergy: any kind wearing it fetches scrap
@@ -648,11 +648,15 @@ function famAccPoint(kind, acc) {
 }
 function famDrawOver(a, sx, sy) {
   if (S.pixel || !a.rec) return; const f = a.rec, A = famAccs(f)[0]; if (!A || FAM_ACC_OFF[f.kind + ':' + A.acc]) return;
-  const D = ALLY[a.kind], at = famAccPoint(f.kind, A.acc); if (!at) return;
+  const D = ALLY[a.kind], at0 = famAccPoint(f.kind, A.acc); if (!at0) return;
+  const RW = typeof famAccRow === 'function' ? famAccRow(a, A.acc) : { k: [1, 1], flip: a.face < 0 }; if (!RW) return;   // 3.17: the new rows move the point or hide it
+  // 3.17: art/fam17.py moved each frame to the centre of its cell (3.15's cut left every frame at its cell's left edge): the points set by eye on 3.15 move with the body
+  const M = ANIM_SRC['fam_' + f.kind], sh = M && M.shx && animFor(D) ? M.shx / 128 * 1.7 * 128 / 120 / 0.95 : 0;
+  const at = [at0[0] * RW.k[0], (at0[1] + sh) * RW.k[1]];
   // follow the body as the renderer draws it: the lunge, the flier's bob, the enraged and halved sizes
   const sc = D.scale * (a.enr > G.time ? 1.15 : 1) * (a.half ? 0.85 : 1), h = TS * sc * 0.95, sz = TS * sc * 0.36, fy = a.fly && animFor(D) ? -0.25 - Math.sin(G.time * 3 + a.bob) * 0.05 : 0;
   let ax = 0, ay = 0; if (a.lunge > 0) { const d = dist(a.x, a.y, a.lx, a.ly) || 1, k = Math.sin(a.lunge / 0.2 * 3.14) * 0.22; ax = (a.lx - a.x) / d * k; ay = (a.ly - a.y) / d * k; }
-  const x = sx(a.x + ax * 0.6) + (a.face < 0 ? -1 : 1) * at[1] * h, y = sy(a.y + ay * 0.6 + 0.22 * sc + fy) - at[0] * h;
+  const x = sx(a.x + ax * 0.6) + (RW.flip ? -1 : 1) * at[1] * h, y = sy(a.y + ay * 0.6 + 0.22 * sc + fy) - at[0] * h;
   atlasDraw('famacc', 'a_' + A.acc + '_' + A.tier, x - sz / 2, y - sz / 2, sz);
 }
 function famDrawHud() {

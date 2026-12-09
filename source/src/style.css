@@ -929,3 +929,30 @@ body.art #campbar { border-top: 0; box-shadow: 0 -8px 12px rgba(19, 14, 12, .9);
 .campscene.fire-coals .famsleep > .apic + .apic { animation-duration: 5.2s; }
 .campscene.fire-low .famsleep { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.8) saturate(.85); }
 @media (prefers-reduced-motion: reduce) { .famsleep > .apic + .apic { animation: none; } .famsleep.greet { animation: none; } }
+/* ---- 3.17 the familiar at camp: its walk (one element moved by transform), the action row, its line, the motes; the Familiar screen's mood ---- */
+.famwalk { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; transform-origin: 50% 95.3%; will-change: transform; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .55)) brightness(.92); }
+.famwalk.off { opacity: 0; }
+.famwalk .fwpic { display: block; width: 100%; height: 100%; background-repeat: no-repeat; }
+.famsleep.away, .restname.away { opacity: 0; transition: opacity .3s; }
+.restb.away { visibility: hidden; }
+.campscene.fire-low .famwalk { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .55)) brightness(.8) saturate(.85); }
+.campscene.fire-coals .famwalk { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .55)) brightness(.62) saturate(.7); }
+.famrow5 { position: absolute; z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 6px 4px; background: rgba(16, 11, 9, .86); border: 1px solid rgba(243, 201, 138, .35); border-radius: 30px; box-shadow: 0 4px 14px rgba(0, 0, 0, .6); }
+.famrow5 .frb, .famacts .frb { display: flex; gap: 4px; align-items: center; }
+.famb { width: 46px; height: 46px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 12px/1.05 var(--body, sans-serif); color: #f3d9a8; background: radial-gradient(circle at 50% 35%, #4a3626, #241912 75%); border: 1px solid #9a7444; box-shadow: inset 0 1px 0 rgba(255, 220, 160, .18); }
+.famb small { font: 400 10px/1 var(--body, sans-serif); color: var(--gold); margin-top: 1px; }
+.famb:active { filter: brightness(1.3); }
+.famb.fopen { width: 40px; height: 40px; font-size: 9.5px; font-weight: 400; color: #d8c8a8; background: #1c1410; }
+.famcap { font: italic 11px/1.2 var(--body, sans-serif); color: #cdb894; }
+.famsay { position: absolute; z-index: 6; margin: 0; max-width: 64%; padding: 4px 9px 5px; font: italic 13px/1.3 var(--body, sans-serif); color: #f0e2c4; text-align: center; background: rgba(16, 11, 9, .78); border-radius: 10px; pointer-events: none; text-shadow: 0 1px 2px #000; animation: famsay 4.8s ease both; }
+@keyframes famsay { 0% { opacity: 0; } 6% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+.famfx { position: absolute; z-index: 6; width: 0; height: 0; pointer-events: none; }
+.famfx b { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #ffc46a; box-shadow: 0 0 6px 2px rgba(255, 170, 60, .7); opacity: 0; animation: fmote 1.3s ease-out forwards; }
+.famfx b:nth-child(2) { --dx: -14px; animation-delay: .1s; } .famfx b:nth-child(3) { --dx: 12px; animation-delay: .2s; } .famfx b:nth-child(4) { --dx: -6px; animation-delay: .32s; } .famfx b:nth-child(5) { --dx: 17px; animation-delay: .4s; }
+@keyframes fmote { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 4px), -34px) scale(1); } }
+.famfx.puff b { width: 14px; height: 9px; left: -7px; top: -6px; background: rgba(150, 128, 104, .55); box-shadow: none; animation-name: fpuff; animation-duration: .9s; }
+@keyframes fpuff { 0% { opacity: .8; transform: translate(0, 0) scale(.5); } 100% { opacity: 0; transform: translate(calc(var(--dx, 4px) * 1.6), -8px) scale(2.2); } }
+@media (prefers-reduced-motion: reduce) { .famfx { display: none; } .famsay { animation: none; } }
+.atfire > .famline { margin: 1px 0 4px; font: italic 14px/1.3 var(--body, sans-serif); color: #d8c8a8; }
+.fammood { margin: 4px 0; font-size: 14px; } .fammood b { color: #f3c98a; margin-right: 4px; }
+.famacts { display: flex; flex-direction: column; align-items: center; gap: 4px; } .famacts .famsaid { margin: 4px 0 0; font-style: italic; text-align: center; }

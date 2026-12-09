@@ -326,7 +326,7 @@ function render() {
       let ax = 0, ay = 0; if (a.lunge > 0) { const d = dist(a.x, a.y, a.lx, a.ly) || 1, k = Math.sin(a.lunge / 0.2 * 3.14) * 0.22; ax = (a.lx - a.x) / d * k; ay = (a.ly - a.y) / d * k; }
       if (a.inv) ctx.globalAlpha = a.life < 2 ? 0.4 + Math.sin(G.time * 14) * 0.2 : 0.75;
       if (a.hid > G.time) ctx.globalAlpha = 0.45;   // 3.15: unseen (shadow)
-      { const Q = poseAlly(a), A = animFor(D), sc = D.scale * (a.enr > G.time ? 1.15 : 1) * (a.half ? 0.85 : 1), fy = a.fly && A ? -0.25 - Math.sin(G.time * 3 + a.bob) * 0.05 : 0; if (A) animDraw(a, A, false, Q, a.flash > 0.07, drawSprX, a.x + ax * 0.6, a.y + ay * 0.6 + 0.22 * sc + fy, sc, a.fam ? a.tint : D._at); else drawSprX((a.fam && S.pixel ? null : artFor(D, Q.pose, a.flash > 0)) || hd(D.spr, a.pal || D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * sc, sc, a.face < 0, 0, Q); }
+      { const Q = poseAlly(a), A = animFor(D), sc = D.scale * (a.enr > G.time ? 1.15 : 1) * (a.half ? 0.85 : 1), fy = a.fly && A ? -0.25 - Math.sin(G.time * 3 + a.bob) * 0.05 : 0; if (A) (a.fam ? famAnimDraw : animDraw)(a, A, false, Q, a.flash > 0.07, drawSprX, a.x + ax * 0.6, a.y + ay * 0.6 + 0.22 * sc + fy, sc, a.fam ? a.tint : D._at); else drawSprX((a.fam && S.pixel ? null : artFor(D, Q.pose, a.flash > 0)) || hd(D.spr, a.pal || D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * sc, sc, a.face < 0, 0, Q); }
       if (a.fam) famDrawOver(a, sx, sy);
       ctx.globalAlpha = 1;
       if (a.magma) { ctx.strokeStyle = hexA(ELCOL.fire, 0.3 + Math.sin(G.time * 8) * 0.1); ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), 1.7 * TS, 0, 6.283); ctx.stroke(); }
