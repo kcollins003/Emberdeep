@@ -54,6 +54,81 @@
    "f_gambler": 15
   }
  },
+ "famacc": {
+  "src": "scene/famacc.264a7202.webp",
+  "w": 768,
+  "h": 384,
+  "cell": 128,
+  "cols": 6,
+  "keys": {
+   "a_collar_0": 0,
+   "a_cape_0": 1,
+   "a_lenses_0": 2,
+   "a_bell_0": 3,
+   "a_bags_0": 4,
+   "a_charm_0": 5,
+   "a_collar_1": 6,
+   "a_cape_1": 7,
+   "a_lenses_1": 8,
+   "a_bell_1": 9,
+   "a_bags_1": 10,
+   "a_charm_1": 11,
+   "a_collar_2": 12,
+   "a_cape_2": 13,
+   "a_lenses_2": 14,
+   "a_bell_2": 15,
+   "a_bags_2": 16,
+   "a_charm_2": 17
+  }
+ },
+ "famface": {
+  "src": "scene/famface.bee827e8.webp",
+  "w": 800,
+  "h": 320,
+  "cell": 160,
+  "cols": 5,
+  "keys": {
+   "f_hound": 0,
+   "f_rat": 1,
+   "f_crow": 2,
+   "f_toad": 3,
+   "f_fox": 4,
+   "f_owl": 5,
+   "f_wolf": 6,
+   "f_cat": 7,
+   "f_beetle": 8,
+   "f_drake": 9
+  }
+ },
+ "famrest": {
+  "src": "scene/famrest.8c8f31e3.webp",
+  "w": 640,
+  "h": 800,
+  "cell": 160,
+  "cols": 4,
+  "keys": {
+   "r_hound": 0,
+   "r_hound_b": 1,
+   "r_rat": 2,
+   "r_rat_b": 3,
+   "r_crow": 4,
+   "r_crow_b": 5,
+   "r_toad": 6,
+   "r_toad_b": 7,
+   "r_fox": 8,
+   "r_fox_b": 9,
+   "r_owl": 10,
+   "r_owl_b": 11,
+   "r_wolf": 12,
+   "r_wolf_b": 13,
+   "r_cat": 14,
+   "r_cat_b": 15,
+   "r_beetle": 16,
+   "r_beetle_b": 17,
+   "r_drake": 18,
+   "r_drake_b": 19
+  }
+ },
  "fire": {
   "src": "scene/fire.d52e3077.webp",
   "w": 512,

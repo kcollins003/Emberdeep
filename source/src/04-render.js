@@ -293,6 +293,7 @@ function render() {
     else if (p.k === 'cursed') { const a = pic(p.used ? 'p_chest_open' : 'p_chest', '#8a4ad0'); ctx.globalAlpha = p.used ? (a ? 0.7 : 0.35) : 1; drawSprX(a || hd('chest', { y: '#b46cff', b: '#3a2a5a' }), p.x, p.y + 0.25, 0.9, false, 0, poseProp(p)); ctx.globalAlpha = 1; if (!p.used) { ctx.fillStyle = hexA('#b46cff', 0.14 + Math.sin(G.time * 5) * 0.06); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
     else if (p.k === 'shrine') { const s = SHRINES[p.kind]; { const a = pic('p_shrine'); ctx.globalAlpha = a && p.used ? 0.55 : 1; drawSprX(a || hd('shrine', { g: p.used ? '#3a3a40' : s.col }), p.x, p.y + 0.3, 1.1, false, 0, poseProp(p)); ctx.globalAlpha = 1; if (a && !p.used) { const gx = sx(p.x), gy = sy(p.y) - TS * 0.7, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.6); gg.addColorStop(0, hexA(s.col, 0.75)); gg.addColorStop(1, hexA(s.col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.6, gy - TS * 0.6, TS * 1.2, TS * 1.2); ctx.globalCompositeOperation = 'source-over'; } } if (!p.used) { ctx.fillStyle = hexA(s.col, 0.12 + Math.sin(G.time * 4) * 0.05); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), TS * 0.9, 0, 6.283); ctx.fill(); } }
     else if (STORY_PROP[p.k] && p.k !== 'plate') storyDrawProp(p, drawSpr, sx, sy);
+    else if (p.k === 'stray' && !p.used) famDrawProp(p, drawSprX, sx, sy);   // 3.15
   }
   // ground loot
   for (const g of G.items) {
@@ -302,6 +303,7 @@ function render() {
     else if (g.k === 'gem') drawSpr(pic('i_gem', GEMS[g.gem.k].col) || hd('gem', { g: GEMS[g.gem.k].col }), g.x, g.y + 0.2, 0.55, false, pop + bob);
     else if (g.k === 'oil') drawSpr(pic('q_oil') || pic('i_potion', '#e0b23c') || hd('lamp', { y: '#ffd27a', m: '#8a6a3a' }), g.x, g.y + 0.2, 0.55, false, pop + bob);   // 3.10
     else if (g.k === 'scrap') drawSpr(pic('i_scrap') || hd('gem', { g: '#8d877b' }), g.x, g.y + 0.2, 0.42, false, pop);
+    else if (g.k === 'acc') famDrawItem(g, drawSpr, sx, sy);   // 3.15
     else {
       const col = RAR[g.item.rar].col; flairLoot(g, sx, sy);
       { const ic = BASES[g.item.base].icon === 'chest' ? 'chest_i' : BASES[g.item.base].icon; drawSpr(pic(itemKey(g.item)) || hd(ic, { g: col }), g.x, g.y + 0.2, 0.6, false, pop + bob); }
@@ -319,11 +321,13 @@ function render() {
     if (a === G.pl) { drawPlayer(a, drawSpr, shadow, sx, sy, drawSprX); continue; }
     if (a.kind) {
       const D = ALLY[a.kind];
-      ctx.strokeStyle = 'rgba(159,224,208,0.55)'; ctx.lineWidth = DPR * 1.5; ctx.beginPath(); ctx.ellipse(sx(a.x), sy(a.y) + TS * 0.08, (a.r + 0.1) * TS, (a.r + 0.1) * TS * 0.5, 0, 0, 6.283); ctx.stroke();
+      if (!a.fam) { ctx.strokeStyle = 'rgba(159,224,208,0.55)'; ctx.lineWidth = DPR * 1.5; ctx.beginPath(); ctx.ellipse(sx(a.x), sy(a.y) + TS * 0.08, (a.r + 0.1) * TS, (a.r + 0.1) * TS * 0.5, 0, 0, 6.283); ctx.stroke(); }   // 3.15: a familiar is not a summon: no ring
       shadow(a.x, a.y, a.r);
       let ax = 0, ay = 0; if (a.lunge > 0) { const d = dist(a.x, a.y, a.lx, a.ly) || 1, k = Math.sin(a.lunge / 0.2 * 3.14) * 0.22; ax = (a.lx - a.x) / d * k; ay = (a.ly - a.y) / d * k; }
       if (a.inv) ctx.globalAlpha = a.life < 2 ? 0.4 + Math.sin(G.time * 14) * 0.2 : 0.75;
-      { const Q = poseAlly(a), A = animFor(D); if (A) animDraw(a, A, false, Q, a.flash > 0.07, drawSprX, a.x + ax * 0.6, a.y + ay * 0.6 + 0.22 * D.scale, D.scale, D._at); else drawSprX(artFor(D, Q.pose, a.flash > 0) || hd(D.spr, D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * D.scale, D.scale, a.face < 0, 0, Q); }
+      if (a.hid > G.time) ctx.globalAlpha = 0.45;   // 3.15: unseen (shadow)
+      { const Q = poseAlly(a), A = animFor(D), sc = D.scale * (a.enr > G.time ? 1.15 : 1) * (a.half ? 0.85 : 1), fy = a.fly && A ? -0.25 - Math.sin(G.time * 3 + a.bob) * 0.05 : 0; if (A) animDraw(a, A, false, Q, a.flash > 0.07, drawSprX, a.x + ax * 0.6, a.y + ay * 0.6 + 0.22 * sc + fy, sc, a.fam ? a.tint : D._at); else drawSprX((a.fam && S.pixel ? null : artFor(D, Q.pose, a.flash > 0)) || hd(D.spr, a.pal || D.pal, a.flash > 0, Math.floor(a.bob * 0.6) & 1), a.x + ax, a.y + ay + 0.22 * sc, sc, a.face < 0, 0, Q); }
+      if (a.fam) famDrawOver(a, sx, sy);
       ctx.globalAlpha = 1;
       if (a.magma) { ctx.strokeStyle = hexA(ELCOL.fire, 0.3 + Math.sin(G.time * 8) * 0.1); ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(sx(a.x), sy(a.y), 1.7 * TS, 0, 6.283); ctx.stroke(); }
       if (!a.inv && a.hp < a.maxHp) thinBar(sx(a.x), sy(a.y) - TS * D.scale * 0.72 - DPR * 4, TS * 0.6, clamp(a.hp / a.maxHp, 0, 1), '#5fd0b8');
@@ -527,7 +531,7 @@ function drawHud() {
   };
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && BN[k]) { const n = Math.ceil(pl.buffs[k].t); if (!ichip(k, '' + n, BN[k][1])) chip(BN[k][0] + ' ' + n, BN[k][1]); }
   if (pl.thirstT > 0) chip('Thirst x' + pl.thirstN, '#d8352f');
-  if (G.allies.length) chip('Minions ' + G.allies.length, '#a878e8');
+  { const nm = G.allies.filter(a => !a.fam).length; if (nm) chip('Minions ' + nm, '#a878e8'); }   // 3.15: the familiar is not counted as a minion
   if (pl.poisT > 0) chip('Poisoned', ELCOL.pois); if (pl.burnT > 0) chip('Burning', ELCOL.fire); if (pl.chillT > 0) chip('Chilled', ELCOL.cold);
   // 3.10.1: the boons of this descent as small medallions in what is left of the same row, never under the minimap
   { const B = sightOn() && typeof boonsOn === 'function' && boonsOn(); if (B) { const ks = Object.keys(B.st).filter(id => B.st[id] > 0).map(id => 'b_' + id).concat(Object.keys(B.pw).map(p => 'r_' + p)); for (const k of ks) { if (bx + ih > maxX) break; if (!atlasHas('icons', k)) continue; ctx.fillStyle = 'rgba(10,7,6,0.6)'; ctx.beginPath(); ctx.arc(bx + ih / 2, by + ih / 2, ih / 2, 0, 6.283); ctx.fill(); if (atlasDraw('icons', k, bx, by, ih)) { if (UI_IMG.ui_chip) { ctx.imageSmoothingEnabled = true; ctx.drawImage(UI_IMG.ui_chip, bx - 1, by - 1, ih + 2, ih + 2); ctx.imageSmoothingEnabled = false; } bx += ih + 3 * DPR; } } } }
@@ -564,7 +568,7 @@ function drawHud() {
   if (pl.hp / st.maxHp < 0.3) { const a = 0.25 + Math.sin(G.time * 6) * 0.1; const grd = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7); grd.addColorStop(0, 'rgba(168,38,29,0)'); grd.addColorStop(1, `rgba(168,38,29,${a})`); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
   // joystick
   if (joy.on) { ctx.strokeStyle = 'rgba(232,220,192,0.25)'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.arc(joy.ax * DPR, joy.ay * DPR, 44 * DPR, 0, 6.283); ctx.stroke(); ctx.fillStyle = 'rgba(232,220,192,0.3)'; ctx.beginPath(); ctx.arc((joy.ax + input.mx * 44) * DPR, (joy.ay + input.my * 44) * DPR, 20 * DPR, 0, 6.283); ctx.fill(); }
-  drawMini(top);
+  drawMini(top); famDrawHud();
 }
 function drawMini(top) {
   const m = G.map;
@@ -585,6 +589,7 @@ function drawMini(top) {
     const k = size / m.w, u = Math.max(3 * DPR, k), dot = (x, y, c, s) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * k - s / 2, y0 + y * k - s / 2, s, s); };
     if (m.stairs && m.seen[Math.floor(m.stairs.y) * m.w + Math.floor(m.stairs.x)]) dot(m.stairs.x, m.stairs.y, '#e2622b', u * 1.3);
     for (const p of G.props) if (!p.used && !p.nomark && p.k !== 'barrel' && p.k !== 'trace' && m.seen[Math.floor(p.y) * m.w + Math.floor(p.x)]) dot(p.x, p.y, MINI_COL[p.k] || '#e0b23c', u * 0.8);
+    famMini(dot, m, u);   // 3.15
     if (G.fin && m.seen[Math.floor(G.fin.y) * m.w + Math.floor(G.fin.x)]) dot(G.fin.x, G.fin.y, '#ffb060', u * 1.3);
     for (const e of G.ens) if (!e.dead && (e.elite || e.boss || e.anchor || e.key === 'hoarder') && visAt(e.x, e.y)) dot(e.x, e.y, e.boss ? '#d8352f' : e.anchor ? '#ff9a3a' : e.key === 'hoarder' ? '#ffd23a' : e.mini ? '#ff8b2b' : RAR[e.elite].col, u);
     dot(G.pl.x, G.pl.y, Math.sin(G.time * 8) > 0 ? '#ffffff' : '#8fdc4a', u);

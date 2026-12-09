@@ -13,11 +13,14 @@ with sync_playwright() as p:
     def hits(n, amt=5):
         return ev("(q)=>{ const e=__foe(); const pl=G.pl; pl.hp=G.st.maxHp; let lost=0; for(let i=0;i<q[0];i++){ pl.inv=0; const h0=pl.hp; hurtPlayer(q[1],'phys',e,{}); lost+=h0-pl.hp; pl.hp=G.st.maxHp; } e.dead=true; return Math.round(lost); }", [n, amt])
     base = None
-    for kind in ['shield','bracer','pal','ward','tome']:
-        ev("(k)=>__eq(k)", kind); page.wait_for_timeout(900)
-        ev("G.pl.palCd=0; G.pl.ooc=10"); page.wait_for_timeout(300)
-        lost = hits(60, 20); care = ev("Math.round(P.equip.offhand.care)")
-        extra = ev("JSON.stringify({pal:G.allies.filter(a=>a.kind==='pal'&&!a.dead).length, ward:G.pl.ward===undefined?null:Math.round(G.pl.ward), oh:G.st.oh&&G.st.oh.k, kept:G.st.oh&&G.st.oh.kept, block:G.st.block})")
+    for kind in ['shield','bracer','pal','ward','tome']:   # 'pal': the Hound familiar (3.15)
+        # 3.15: the companion off-hand is a familiar now: the 'pal' row walks a Hound familiar with an empty off-hand (its guard is the old companion's)
+        if kind == 'pal': ev("P.equip.offhand=null; P.fam.own=[]; const f=famMake('hound', mulberry32(1), {}); P.fam.own.push(f); P.fam.out=f.id; recalc(); G.famSyncT=0; famTick(0.01)")
+        else: ev("P.fam.own=[]; P.fam.out=null; famSync()"); ev("(k)=>__eq(k)", kind)
+        page.wait_for_timeout(900)
+        ev("for(const a of G.allies) if(a.fam) a.sigT=0; G.pl.ooc=10"); page.wait_for_timeout(300)
+        lost = hits(60, 20); care = ev("P.equip.offhand ? Math.round(P.equip.offhand.care) : 'n/a (familiar)'")
+        extra = ev("JSON.stringify({pal:G.allies.filter(a=>a.fam&&!a.dead).length, ward:G.pl.ward===undefined?null:Math.round(G.pl.ward), oh:G.st.oh&&G.st.oh.k, kept:G.st.oh&&G.st.oh.kept, block:G.st.block})")
         print(kind, '| life lost to 60 blows of 20:', lost, '| care now', care, extra)
         page.screenshot(path=f'shots/oh-{kind}.png', clip={'x':75,'y':250,'width':240,'height':240})
     ev("__eq('ward'); G.pl.ooc=10"); page.wait_for_timeout(800); page.screenshot(path='shots/oh-ward2.png', clip={'x':75,'y':250,'width':240,'height':240})

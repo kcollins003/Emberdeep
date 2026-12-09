@@ -270,7 +270,7 @@ function worldChose(id) {
 }
 // ACT.descend: a remembered descent; the line at the stair on the first floor of each of the first three
 function meantDescend() { G.wStair = 0; const s = mtS(); if (!s || !worldEnd()) return; s.wd.rd = (s.wd.rd | 0) + 1; if (s.wd.rd <= 3 && mtWorld(worldEnd(), 'stair')) G.wStair = 1; }
-function visBase() { return G.visR || (worldIs('carry') && G.mode === 'dungeon' && !G.rift && !G.tut && G.floor >= 21 ? CARRY_SIGHT : 8); }
+function visBase() { return (G.visR || (worldIs('carry') && G.mode === 'dungeon' && !G.rift && !G.tut && G.floor >= 21 ? CARRY_SIGHT : 8)) + (typeof famSight === 'function' ? famSight() : 0); }
 function visDeep() { return !G.visR && visBase() < 8; }
 // the last call of storyFloor: the still ones, the slate, the darker floor's line
 function worldFloor(f) {

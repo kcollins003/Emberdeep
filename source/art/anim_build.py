@@ -42,6 +42,11 @@ CFG = {
                  'acts': {'idle': [[0, 1, 2, 3], 300], 'walk': [[8, 9, 10, 11, 12, 13, 14, 15], 0], 'attack': [[4, 5, 6, 7, 16, 17], 0], 'hit': [[18, 19], 160],
                           'cast': [[20, 21, 22, 23, 24, 25], 150], 'death': [[26, 27, 28, 29, 30, 31], [260, 300, 220, 200, 260]]}},
 }
+# 3.15: the ten familiar kinds (sheets 159-168), cut by art/fam15.py into art/pilot/fam_<kind>.png (already in their 128 px cells, feet on the line).
+# art/fam15.py packs them itself (this script cannot rebuild the heroes here, see below); these entries keep them in a later full rebuild.
+for _k, _st in {'hound': 1.1, 'rat': 0.6, 'crow': 0.9, 'toad': 0.7, 'fox': 0.9, 'owl': 1.0, 'wolf': 0.9, 'cat': 0.85, 'beetle': 0.6, 'drake': 0.8}.items():
+    CFG['fam_' + _k] = {'sheets': [['fam_' + _k, None]], 'stride': _st, 'fly': 1 if _k in ('crow', 'owl') else 0, 'acts': M16(idle=[[0, 1, 2, 3], 420], cast=None)}
+    del CFG['fam_' + _k]['acts']['cast']
 # heroes: 42 frames over three sheets, painted three times over in the same poses: standard, unarmoured (_l) and heavy (_h).
 #   A: idle 4, run 8 (its 4 punches are no longer used)   B: (2 punches unused) hit 2, cast 6, death 6   C: roll 4, slash 4, chop 4, thrust 4
 # The three paintings must share one cell size so they lie exactly over each other; "group" does that. The hero has no weapon in the paint: his right hand is a closed fist and the game

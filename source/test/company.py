@@ -226,7 +226,7 @@ with sync_playwright() as p:
         chk('the tutorial never calls the placement (storyFloor is not run for it)', r, r)
         # the carrier: unchanged in name, life, damage and loot; the scrap drops where it fell
         r = J(page, """(()=>{ __hero(9,'warrior'); window.__shard='k04'; const run=(off,seed)=>{ window.__noCompany=off; __fresh(); __seed(seed); startFloor(8); const e=G.ens.find(e=>e.shard==='k04') || compCarrier(G.map);
-              const who=e?[e.name,Math.round(e.maxHp),Math.round(e.dmg*100),e.key].join('|'):''; G.items=[]; if(e) killEnemy(e,{}); const loot=G.items.map(g=>g.k+(g.item?':'+g.item.base+g.item.rar:'')+':'+(g.amt||'')).join(','); const sh=G.props.find(p=>p.k==='shard'&&p.id==='k04');
+              const who=e?[e.name,Math.round(e.maxHp),Math.round(e.dmg*100),e.key].join('|'):''; G.items=[]; if(e) killEnemy(e,{}); const loot=G.items.filter(g=>g.k!=='acc').map(g=>g.k+(g.item?':'+g.item.base+g.item.rar:'')+':'+(g.amt||'')).join(',');   /* 3.15: familiar accessories roll on their own stream (P.fam.rc), so they are not part of the carrier's loot */ const sh=G.props.find(p=>p.k==='shard'&&p.id==='k04');
               const out={who, loot, carried: !!(e&&!off&&sh), at: sh&&e?dist(sh.x,sh.y,e.x,e.y):-1}; __unseed(); window.__noCompany=0; return out; };
           const out=[]; for(const s of [5,6,7,8,9,10]) { const a=run(0,s), c=run(1,s); if(a.carried) out.push({same: a.who===c.who && a.loot===c.loot, at:a.at, who:a.who}); }
           window.__shard=null; G.mini=null; const fake={name:'Ysolde the Flayer', dead:false, elite:2, boss:false, x:1, y:1}; G.mini=fake; const notY=compCarrier(G.map)!==fake; G.mini=null;

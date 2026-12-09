@@ -81,6 +81,7 @@ function readHTML() {
 }
 function readClosed() {
   const R = UI.read; UI.read = null; if (!R) return;
+  famRead();   // 3.15: the reader synergy
   if (R.src === 'hook' && performance.now() - R.t0 < 1500) logEv('noteLater');
 }
 // a short line in the corner that opens the note when tapped

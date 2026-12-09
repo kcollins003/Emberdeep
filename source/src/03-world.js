@@ -220,6 +220,7 @@ function finishTutorial(skipped) {
   if (!P.tour) { P.tour = 1; openModal('tour', 0); }
 }
 function startFloor(f, rift, tut) {
+  famLeave(rift || tut ? -1 : f);   // 3.15: the floor left by the stair counts for the familiar's bond and the stray's dry count
   G.rift = rift || null; G.dread = rift || tut ? 0 : (P.dread || 0);
   G.floor = f; G.tut = null;
   const mr = Math.random; if (rift && rift.seed) Math.random = mulberry32(rift.seed);
@@ -241,6 +242,7 @@ function startFloor(f, rift, tut) {
   if (!tut) dressFloor(m); else m.dressG = m.dressS = [];
   m.px = -1; updateVis(true);
   if (!rift) { P.maxFloor = Math.max(P.maxFloor, f); if (P.story && P.story.door && f >= P.story.door) P.story.door = 0; }   // 3.14: arrived: what opens on this floor opens now
+  if (!tut) famFloor(f);   // 3.15: the stray, the rat's cache (own streams), the familiar's floor state
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else { tutHide(); unlockCheck(); }
   bagScan();
   saveLocal();
@@ -370,10 +372,11 @@ function playerHit(e, coeff, o) {
   const first = st.pw.assassin && !o.minion && !o.noProc && !o.dot && e.hp >= e.maxHp; if (first) m *= 2;
   if (G.omen && G.omen.id === 'chain') m *= 1 + 0.12 * G.omen.n;
   const bs = !!(o.basic && buffOn('backstab')); if (bs) m *= 2;
-  const crit = bs || first || chance(st.crit / 100); if (crit) m *= st.critMult;
+  m *= famHitM(e, o);   // 3.15
+  const crit = bs || first || !!o.fcrit || chance((st.crit + famCritAdd(e, o)) / 100); if (crit) m *= st.critMult;
   for (const k in d) d[k] *= m;
   o.crit = crit;
-  return damageEnemy(e, d, o);
+  const dealt = damageEnemy(e, d, o); famAfterHit(e, o); return dealt;
 }
 function damageEnemy(e, d, o) {
   o = o || {};
@@ -390,6 +393,7 @@ function damageEnemy(e, d, o) {
   if (st.pw.icebound && e.freezeT > 0 && !o.dot && !o.thorn && ((d.fire || 0) + (d.light || 0)) > 0) { tot *= 2.5; e.freezeT = 0; num(e.x, e.y - e.r - 0.4, 'Shatter', '#bfe8ff', true); ring(e.x, e.y, 1.2, ELCOL.cold, 0.3); burst('shard', e.x, e.y, 10, ['#bfe8ff', '#ffffff'], 5); sfx('ice'); }
   if (st.pw.deathmark && !o.minion && !o.thorn && !o.dot) { if (pl.markArmed) { pl.markArmed = false; e.markT = G.time + 6; num(e.x, e.y - e.r - 0.4, 'Marked', '#ff5a4a'); } }
   if (e.markT > G.time) tot *= 1.5;
+  { const fk = famTaken(e); if (fk !== 1) famSt('dealt', tot * (fk - 1)); tot *= fk; }   // 3.15: the crow's mark, the rat's cut
   tot = Math.max(1, tot);
   e.hp -= tot; e.flash = 0.12; e.aggro = true; if (e.sleep) omenWake(e, true);
   if (!o.dot && !o.tick && !(G.time - e.hitAt < 0.25)) e.hitAt = G.time;   // 3.10.1: the hit frame (drawn only; animPick)
@@ -571,10 +575,11 @@ function lootDrop(x, y, ilvl, o) {
   if (!L.rare && G.floor >= 2 && (L.n >= 1 || o.must)) rar = Math.max(rar, 2);   // one Rare or better on every floor from floor 2
   if (rar === 2 && (P.legDry || 0) >= 4 && G.floor >= 3 && !bossOwes()) { rar = 3; L.pity++; }   // four floors dry: the next Rare is a Legendary
   if (rar === 3 && !(o.rar >= 3) && lootGate('set') && chance(0.3)) rar = 4;
+  rar = famLucky(rar);   // 3.15: the Lucky trait, on the familiar's own stream
   if (rar >= 2) L.rare = 1;
   const it = makeItem(ilvl, { rar, f: G.floor, own: o.own });
   if (++L.t >= 3 && !P.lf) P.lf = 2;
-  if (lootHidden(it)) { if (it.rar === 1 && L.hid < 6) { L.hid++; L.redo++; } else L.n++; dropScrap(x, y, salvageYield(it)); return null; }
+  if (lootHidden(it) || famSatchelHides(it)) { if (it.rar === 1 && L.hid < 6) { L.hid++; L.redo++; } else L.n++; dropScrap(x, y, salvageYield(it)); return null; }   // 3.15: the Bottomless Satchel salvages what the filter would hide, filter on or off
   L.n++; L.by[it.rar]++; if (it.rar >= 3) { L.leg++; P.legDry = 0; P.lf = 1; }
   dropItem(x, y, it); return it;
 }
@@ -647,6 +652,7 @@ function killEnemy(e, o) {
   if (st.pw.grave && !o.grave && chance(0.35)) { const dmg = e.maxHp * 0.25, x = e.x, y = e.y; later(0.15, () => { ring(x, y, 1.8, '#c9c2b2'); sfx('boom'); aoe(x, y, 1.8, t => damageEnemy(t, { phys: dmg }, { grave: 1, noProc: 1 })); }); }
   if (st.pw.widow && e.poisT > 0) { const pd = e.poisD; for (const t of G.ens) if (!t.dead && dist(t.x, t.y, e.x, e.y) < 2.5) { t.poisD = Math.max(t.poisD, pd); t.poisT = 4; t.aggro = true; } ring(e.x, e.y, 2.5, ELCOL.pois); }
   if (e.mods.includes('molten')) G.zones.push({ k: 'tele', x: e.x, y: e.y, r: 2, t: 0, delay: 1, dmg: e.dmg * 1.6, el: 'fire', col: ELCOL.fire });
+  famKill(e, o);   // 3.15
   if (e.boss) {
     G.boss = null; P.bossKills++; G.shake = 0.6; sfx('legend');
     for (const t of G.ens) if (!t.dead && t.minion) { t.dead = true; parts(t.x, t.y, 6, '#8a1f1a'); }
@@ -688,6 +694,7 @@ function tryPickup(dt) {
         g.gone = true;
         if (g.k === 'gold') { P.gold += g.amt; num(pl.x, pl.y - 0.5, '+' + g.amt, '#e0b23c'); sfx('coin'); if (st.pw.avarice) heal(st.maxHp * 0.01); }
         else if (g.k === 'oil') yaOilTake(g);   // 3.10: what her light left
+        else if (g.k === 'acc') famAccTake(g);   // 3.15: an accessory goes to the familiar bag
         else if (g.k === 'scrap') { addMats(g.mat); const n = Object.keys(g.mat).reduce((a, k) => a + g.mat[k], 0); num(pl.x, pl.y - 0.5, '+' + n + (g.mat.scrap === n ? ' Scrap' : ' materials'), '#b9b3a5'); sfx('coin'); tip('scrap', 'Scrap. Plain gear falls as forge materials now, so your bag only holds pieces worth a look.'); }
         else { toast(gemName(g.gem), GEMS[g.gem.k].col); addGem(g.gem.k, g.gem.t); sfx('gem'); tip('gem', 'A gem. Socket it from any item with an open socket. Three of a kind join into a better one on their own.'); }
       }
@@ -710,12 +717,6 @@ function tryPickup(dt) {
 /* ---- damage to player ---- */
 /* ---- off-hands: each kind does its own job (OFFH in the data) and wears with use ---- */
 function offWear(mult) { const oh = G.st.oh; if (!oh) return; const it = oh.it, was = it.care >= 40; it.care = Math.max(0, it.care - OFFH[oh.k].wear * (mult || 1)); if (was && it.care < 40) { oh.kept = false; toast(OFFH[oh.k].low, '#f3c98a'); sfx('hit'); } }
-// keep exactly one hound at heel while a companion is in the off-hand
-function palSync() {
-  const want = G.st.oh && G.st.oh.k === 'pal', have = G.allies.find(a => a.kind === 'pal' && !a.dead);
-  if (want && !have && G.pl && !G.pl.dead) { const a = summonAlly('pal', G.pl.x - G.pl.face * 0.7, G.pl.y + 0.3, { inv: 1, dmgM: 0.45 }); a.pet = 1; }
-  else if (!want && have) { have.dead = true; parts(have.x, have.y, 6, '#b98a5a'); }
-}
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
   if (pl.dead || pl.inv > 0 || (src && src.truce)) return;   // 3.12: a holding boss does no harm
@@ -730,10 +731,8 @@ function hurtPlayer(amount, el, src, o) {
       return;
     }
   }
-  if (!o.dot && st.oh) {
-    // the hound throws itself in the way
-    if (st.oh.k === 'pal' && !(pl.palCd > 0) && !o.aoe) { const pal = G.allies.find(a => a.kind === 'pal' && !a.dead); if (pal) { pl.palCd = st.oh.kept ? 5 : 8; pal.x = pl.x + (src ? Math.sign(src.x - pl.x) * 0.5 : 0.4); pal.y = pl.y + (src ? Math.sign(src.y - pl.y) * 0.3 : 0); pal.flash = 0.2; num(pl.x, pl.y, 'Guarded', '#e0b070'); sfx('block'); parts(pal.x, pal.y, 6, '#e0b070', 3); offWear(); return; } }
-  }
+  if (!o.dot && famMiss(src)) { num(pl.x, pl.y, 'Miss', '#cfc8e8'); return; }   // 3.15: the crow's Eye-pecker
+  if (!o.dot && famGuard(amount, el, src, o)) return;   // 3.15: the Hound familiar takes the blow (was the companion off-hand)
   let dmg = amount;
   // vambraces turn a blow: half damage, and a strike back
   if (!o.dot && !o.aoe && st.oh && st.oh.k === 'bracer' && chance(1 / 7)) { dmg *= 0.5; num(pl.x, pl.y, 'Turned', '#c9d2dc'); sfx('block'); if (src && !src.dead && dist(pl.x, pl.y, src.x, src.y) < 2.6) { G.fx.push({ k: 'impact', x: src.x, y: src.y, r: 0.4, n: 5, col: '#fff', t: 0, dur: 0.2 }); playerHit(src, st.oh.kept ? 1.6 : 0.8, { noProc: 1 }); } offWear(); }
@@ -746,10 +745,12 @@ function hurtPlayer(amount, el, src, o) {
   const isk = buffOn('ironskin'); if (isk) { dmg *= 0.7; if (st.pw.thornhide && src && !src.dead && !o.dot && !o.aoe && !(src.thornT > G.time)) { src.thornT = G.time + 0.3; const T = src; later(0.01, () => { if (!T.dead) { G.fx.push({ k: 'impact', x: T.x, y: T.y, r: 0.4, n: 5, col: '#c9d2dc', t: 0, dur: 0.2 }); playerHit(T, 1, { noProc: 1, thorn: 1 }); } }); } }
   if (G.allies.length) { if (rank('soulbind') && G.allies.some(a => !a.dead)) dmg *= 1 - rank('soulbind') * 0.04; if (G.allies.some(a => !a.dead && a.bulwark)) dmg *= 0.8; }
   dmg = Math.max(1, dmg * boonTake()) + (o.raw || 0);
+  dmg = famBlow(dmg, src, o); if (dmg <= 0) return;   // 3.15: the familiar's share (tough, loyal, the beetle's shell, the fox's fire)
   if (st.pw.soulbond && !o.raw) { const g = G.allies.find(a => !a.dead && a.kind === 'golem'); if (g) { hurtAlly(g, dmg * 0.4 / (g.bulwark ? 0.5 : 1) * (st.pw.overseer ? 2 : 1)); dmg *= 0.6; } }
   if (st.pw.manashield && pl.mp > 1 && !o.raw) { const take = dmg * 0.4, cost = take * st.maxMp / st.maxHp * 1.5, k = Math.min(1, pl.mp / cost); pl.mp -= cost * k; dmg -= take * k; if (!o.dot) fxPush({ k: 'ring', x: pl.x, y: pl.y, r: 0.9, col: '#6f9bff', dur: 0.25 }); }
   if (st.oh && st.oh.k === 'ward' && pl.ward > 0 && !o.raw) { const take = Math.min(pl.ward, dmg); pl.ward -= take; dmg -= take; pl.wardHit = G.time; if (pl.ward <= 0.5) { pl.ward = 0; sfx('boom'); ring(pl.x, pl.y, 2.6, ELCOL.cold, 0.35); if (st.oh.kept) aoe(pl.x, pl.y, 2.6, t => { playerHit(t, 1.5, { noProc: 1, school: 'sorcery' }); t.chillT = Math.max(t.chillT || 0, 2.5); }); offWear(); } if (dmg <= 0) { num(pl.x, pl.y, 'Warded', '#9fd8ff'); return; } }
   pl.hp -= dmg; logHurt(dmg / st.maxHp, src, o); if (st.tal.retaliate && !o.dot) pl.retT = 3;
+  if (pl.hp <= 0 && !G.tut && famRescue()) { if (!o.dot) { pl.flash = 0.15; sfx('hurt'); } return; }   // 3.15: the Bone Cat, the Bell That Rang Once
   if (pl.hp <= 0 && st.tal.undying && !pl.undyingUsed && !G.tut) { pl.undyingUsed = true; pl.hp = st.maxHp * 0.3; pl.inv = 1.5; ring(pl.x, pl.y, 3, '#fff3b0', 0.7); parts(pl.x, pl.y, 30, '#fff3b0', 6); banner('Undying', 'You refuse the blow'); sfx('level'); }
   if (!o.dot) {
     pl.flash = 0.15; G.shake = Math.max(G.shake, 0.12); sfx('hurt'); flairHurt(dmg / st.maxHp, el, src);
@@ -790,7 +791,7 @@ function nearestEnemy(maxD, needVis, skipStill) {
 }
 function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (e) { pl.dir = Math.atan2(e.y - pl.y, e.x - pl.x); pl.face = e.x < pl.x ? -1 : 1; } return e; }
 function rn(id) { const r = P.runes ? P.runes[id] : null; return r !== undefined && r !== null && RUNES[id] && RUNES[id][r] && rank(id) >= 1 && opened('runes') ? RUNES[id][r][0] : null; }
-function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; const t = G.st.tal; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1) * (t.flow ? 0.6 : 1) * (t.brute ? 1.2 : 1) * (t.relentless ? 1.25 : 1) * (t.soulfire ? 1.25 : 1)); }
+function skillCost(id) { if (id === 'leap' && rn('leap') === 'bound') return 0; if (G.pl && typeof famFree === 'function' && famFree(id)) return 0; const t = G.st.tal; return Math.round(SKILLS[id].cost * (G.st.pw.crown ? 0.7 : 1) * (t.flow ? 0.6 : 1) * (t.brute ? 1.2 : 1) * (t.relentless ? 1.25 : 1) * (t.soulfire ? 1.25 : 1) * (G.pl && typeof famHalfCost === 'function' ? 1 - famHalfCost(id) : 1)); }
 function skillCd(id) { return SKILLS[id].cd * (1 - G.st.cdr / 100) * (G.st.tal.flow ? 1.15 : 1) * (id === 'leap' && rn('leap') === 'bound' ? 0.6 : 1); }
 function dropTrap(x, y, r, R, cm) { G.zones.push({ k: 'trap', x, y, r: 1.3, t: 0, delay: 0.3, r2: 2.1, coeff: (0.5 + r * 0.12) * (cm || 1), lure: R === 'lure', conv: R === 'frost' ? 'cold' : 'pois', freeze: R === 'frost' ? 2 : 0, col: R === 'frost' ? ELCOL.cold : ELCOL.pois }); }
 function pzone(x, y, r, dur, coeff, school, conv, col) { G.zones.push({ k: 'cloud', x, y, r, t: 0, dur, tick: 0.25, coeff, school, conv, col }); }
@@ -969,6 +970,7 @@ function castSkill(id, free) {
     default: ok = false;
   }
   if (!ok) return false;
+  if (!free) famHootUse();
   castAfter(id, R, cm);
   if (!free) {
     pl.lastSk = id;
@@ -976,7 +978,7 @@ function castSkill(id, free) {
     if (pl.souls > 0) { setBuff('souls', 5, pl.souls * 0.12); num(pl.x, pl.y - 0.7, pl.souls + ' souls', '#a878e8', true); ring(pl.x, pl.y, 1.6, '#a878e8', 0.4); pl.souls = 0; }
     pl.castN = (pl.castN || 0) + 1;
     if (st.pw.starfall && pl.castN % 5 === 0) { const t = nearestEnemy(8, true); if (t) { G.zones.push({ k: 'meteor', x: t.x, y: t.y, r: 2.5, t: 0, delay: 1, coeff: 4.5 + Math.max(1, rank('meteor')) * 0.8, conv: 'fire', col: ELCOL.fire }); num(pl.x, pl.y - 0.7, 'Starfall', '#ff7a2f', true); } else pl.castN--; }
-    pl.cds[id] = skillCd(id);
+    pl.cds[id] = skillCd(id); famCast(id, R);   // 3.15: the owl's hoot spent, conduit, might
     if (id === 'cleave' && pl.reap) { pl.cds.cleave = 0.15; if (lifeCost) pl.hp = Math.min(st.maxHp, pl.hp + lifeCost); else pl.mp = Math.min(st.maxMp, pl.mp + skillCost(id)); num(pl.x, pl.y - 0.6, 'Reap', '#ffd9a0'); }
     if (st.pw.echo && chance(0.25)) later(0.4, () => { if (!G.pl.dead) { num(G.pl.x, G.pl.y - 0.3, 'Echo', '#b46cff'); castSkill(id, true); } });
   }
@@ -1002,7 +1004,7 @@ function evade() {
   if (G.tut) G.tut.rolled = true;
   logEv('rolls'); pl.roll = { dx, dy, t: 0, dur: 0.22 }; pl.rollCd = 1.1 * (G.st.tal.quickstep ? 0.5 : 1) * (G.st.tal.juggernaut ? 1.5 : 1); if (G.st.pw.wind) { if (!(pl.wind2 > G.time)) { pl.wind2 = G.time + 1.5; pl.rollCd = 0.3; } else pl.wind2 = 0; }
   if (G.st.pw.deathmark) pl.markArmed = true;
-  rollAfter();
+  rollAfter(); famRoll();
   if (G.st.pw.caltrops && !(pl.calCd > G.time)) { pl.calCd = G.time + 3; dropTrap(pl.x, pl.y, Math.max(1, rank('trap')), rn('trap')); } if (G.st.tal.momentum) pl.momT = 2; pl.inv = Math.max(pl.inv, 0.3); pl.swing = null; if (Math.abs(dx) > 0.2) pl.face = dx < 0 ? -1 : 1;
   sfx('dash'); hudDirty();
 }
@@ -1022,7 +1024,7 @@ function useFlask() {
   const pl = G.pl, st = G.st;
   if (pl.dead || pl.flask <= 0 || pl.flaskCd > 0 || (pl.hp >= st.maxHp && !st.pw.cinderflask)) return;
   if (G.tut) G.tut.drank = true;
-  logEv('flasks'); if (st.pw.cinderflask) { flaskBomb(); return; } pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 0.75 : 1) * (st.tal.avatar ? 0.7 : 1) / 1.2;
+  logEv('flasks'); if (st.pw.cinderflask) { flaskBomb(); return; } pl.flask--; pl.flaskCd = 1; pl.healT = 1.2; pl.healR = st.maxHp * (0.45 + 0.05 * P.flask.pot) * (st.tal.secondwind ? 0.75 : 1) * (st.tal.avatar ? 0.7 : 1) * famFlaskK() / 1.2; famFlaskDrunk();
   pl.poisT = 0; pl.burnT = 0; parts(pl.x, pl.y, 12, '#e2463c', 3); sfx('drink'); hudDirty();
 }
 
@@ -1049,9 +1051,8 @@ function updatePlayer(dt) {
   // timers
   for (const k in pl.cds) if (pl.cds[k] > 0) pl.cds[k] -= dt;
   pl.ooc = (pl.ooc || 0) + dt;      // seconds since the hero last struck or was struck
-  if (pl.palCd > 0) pl.palCd -= dt;
   if (st.oh && st.oh.k === 'ward') { const mx = st.maxHp * 0.2; if (pl.ward === undefined) pl.ward = mx; if (pl.ooc > 4 && pl.ward < mx) pl.ward = Math.min(mx, pl.ward + mx * dt * 0.5); if (pl.ward > mx) pl.ward = mx; } else pl.ward = undefined;
-  pl.palT = (pl.palT || 0) - dt; if (pl.palT <= 0) { pl.palT = 0.6; palSync(); }
+  famTick(dt);   // 3.15: the familiar (was the companion off-hand's palSync)
   for (const k in pl.buffs) if (pl.buffs[k].t > 0 && !(SHRINES[k] && pl.ooc > 4)) pl.buffs[k].t -= dt;      // a shrine's blessing only burns down while there is fighting
   if (pl.inv > 0) pl.inv -= dt; if (pl.flash > 0) pl.flash -= dt; if (pl.flaskCd > 0) pl.flaskCd -= dt; if (pl.frostCd > 0) pl.frostCd -= dt; if (pl.secondCd > 0) pl.secondCd -= dt;
   if (pl.thirstT > 0) { pl.thirstT -= dt; if (pl.thirstT <= 0) pl.thirstN = 0; }
@@ -1199,7 +1200,7 @@ function chaseT(e, dt, sp, T) {
 }
 function pickTarget(e) {
   const pl = G.pl; let best = pl, bd = dist(e.x, e.y, pl.x, pl.y);
-  for (const a of G.allies) { if (a.dead) continue; const d = dist(e.x, e.y, a.x, a.y); if (d > 7) continue; const w = d * (a.taunt ? 0.5 : 1); if (w < bd) { bd = w; best = a; } }
+  for (const a of G.allies) { if (a.dead || a.hid > G.time) continue; const d = dist(e.x, e.y, a.x, a.y); if (d > 7) continue; const w = d * (a.taunt ? (a.tauntT > G.time ? 0.15 : 0.5) : a.fam ? 1.5 : 1); if (w < bd) { bd = w; best = a; } }
   return best;
 }
 /* ---- minions ---- */
@@ -1213,6 +1214,7 @@ function summonAlly(kind, x, y, o) {
 }
 function hurtAlly(a, dmg, src) {
   if (a.dead || a.inv) return;
+  if (a.fam) { dmg = famAllyHurt(a, dmg, src); if (!(dmg > 0)) return; }
   dmg *= (a.bulwark ? 0.5 : 1) * (G.st.pw.overseer ? 0.5 : 1); a.hp -= dmg; a.flash = 0.12;
   if (a.hp <= 0) killAlly(a);
 }
@@ -1223,11 +1225,12 @@ function allyGone(a) {
   if (a.kind === 'golem' && st.pw.lastbreath) { novaAt(a.x, a.y, Math.max(1, rank('nova')), 1); setBuff('ironskin', 6); ring(pl.x, pl.y, 1, '#c9d2dc', 0.4); }
 }
 function killAlly(a) {
-  if (a.dead) return; a.dead = true; allyGone(a); parts(a.x, a.y, 10, '#9fe0d0', 4); burst('mote', a.x, a.y, 10, ['#9fe0d0', '#ffffff'], 2.5); burst('smoke', a.x, a.y, 3, '#2a3a38', 1.5); sfx('kill');
+  if (a.dead) return; a.dead = true; allyGone(a); if (a.fam) famAllyDown(a); parts(a.x, a.y, 10, '#9fe0d0', 4); burst('mote', a.x, a.y, 10, ['#9fe0d0', '#ffffff'], 2.5); burst('smoke', a.x, a.y, 3, '#2a3a38', 1.5); sfx('kill');
   if (a.burst) { const x = a.x, y = a.y; later(0.05, () => { ring(x, y, 2, '#9fe0d0'); sfx('boom'); aoe(x, y, 2, e => playerHit(e, 1.5 * allyM(), { school: 'conjure', noProc: 1, minion: 1 })); }); }
 }
 function allyAttack(a, T) {
-  const ch = a.charge > G.time, o = { school: 'conjure', noProc: 1, minion: 1, by: a, conv: ch ? 'light' : a.conv || (G.st.pw.set2_archon && G.pl.lastEl) || undefined }, c = a.coeff * allyM() * (ch ? 1.5 : 1);
+  if (a.fam) return famAttack(a, T);   // 3.15
+  const ch = a.charge > G.time, o = { school: 'conjure', noProc: 1, minion: 1, by: a, conv: ch ? 'light' : a.conv || (G.st.pw.set2_archon && G.pl.lastEl) || undefined }, c = a.coeff * allyM() * famPack() * (ch ? 1.5 : 1);
   if (a.ranged) { const d = dist(a.x, a.y, T.x, T.y) || 1; G.projs.push({ x: a.x, y: a.y, vx: (T.x - a.x) / d * 11, vy: (T.y - a.y) / d * 11, r: 0.14, life: 0.7, own: 'p', col: '#9fe0d0', hit: e => playerHit(e, c, o) }); }
   else if (a.slam) { ring(a.x, a.y, 1.7, '#cfc8b0'); G.shake = Math.max(G.shake, 0.08); sfx('hit'); aoe(a.x, a.y, 1.7, e => playerHit(e, c, o)); }
   else { playerHit(T, c, o); sfx('hit'); if (a.maul) { ring(T.x, T.y, 1.2, '#8fd8f0', 0.2); aoe(T.x, T.y, 1.2, e => { if (e !== T) playerHit(e, c * 0.6, o); }); } }
@@ -1242,6 +1245,7 @@ function updateAllies(dt) {
     if (a.flash > 0) a.flash -= dt; if (a.lunge > 0) a.lunge -= dt; if (a.cd > 0) a.cd -= dt; a.bob += dt * 7;
     if (a.life !== undefined) { a.life -= dt; if (a.life <= 0) { a.dead = true; parts(a.x, a.y, 6, '#8fd8f0'); allyGone(a); continue; } }
     if (lg && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + a.maxHp * lg * 0.01 * dt);
+    if (a.fam) { famMove(a, dt); continue; }   // 3.15: a familiar moves by its kind and temperament
     const dp = dist(a.x, a.y, pl.x, pl.y);
     if (dp > 10 || a.stuck > 2) { const q = freeSpotNear(pl.x, pl.y, 0.8, 1.6); a.x = q[0]; a.y = q[1]; a.stuck = 0; a.tgt = null; parts(a.x, a.y, 5, '#a878e8'); continue; }
     a.tt -= dt;
@@ -1254,7 +1258,7 @@ function updateAllies(dt) {
     if (T) {
       const d = dist(a.x, a.y, T.x, T.y) || 1, reach = a.ranged ? 5.5 : a.r + T.r + 0.4; a.face = T.x < a.x ? -1 : 1;
       if (d > reach) { if (!moveEnt(a, (T.x - a.x) / d * sp * dt, (T.y - a.y) / d * sp * dt)) a.stuck += dt; else a.stuck = 0; }
-      else { a.stuck = 0; if (a.cd <= 0) { a.cd = 1 / (a.aps * (pact ? 1.4 : 1) * (1 + Math.min(100, G.st.aspd) / 100) * (G.st.pw.set_night && buffOn('flurry') ? 1 + buffOn('flurry').v : 1)); a.lunge = 0.2; a.lx = T.x; a.ly = T.y; allyAttack(a, T); } }
+      else { a.stuck = 0; if (a.cd <= 0) { a.cd = 1 / (a.aps * (pact ? 1.4 : 1) * (1 + Math.min(100, G.st.aspd) / 100) * (G.st.pw.set_night && buffOn('flurry') ? 1 + buffOn('flurry').v : 1) * (G.famRally > G.time ? 1.25 : 1)); a.lunge = 0.2; a.lx = T.x; a.ly = T.y; allyAttack(a, T); } }
     } else if (dp > 2.3) { if (!moveEnt(a, (pl.x - a.x) / dp * sp * dt, (pl.y - a.y) / dp * sp * dt)) a.stuck += dt; else a.stuck = 0; a.face = pl.x < a.x ? -1 : 1; }
     if (a.magma) { a.mt = (a.mt || 0) - dt; if (a.mt <= 0) { a.mt = 0.5; aoe(a.x, a.y, 1.7, e => playerHit(e, 0.4 * allyM(), { school: 'conjure', conv: 'fire', noProc: 1, minion: 1 })); } }
   }
@@ -1306,7 +1310,7 @@ function updateEnemies(dt) {
     if (e.shieldT > 0) e.shieldT -= dt;
     if (e.freezeT > 0) { e.freezeT -= dt; e.aimT = 0; continue; }
     if (e.stunT > 0) { e.stunT -= dt; e.aimT = 0; continue; }
-    if (!e.aggro) { if (e.stillK) continue; if (e.sleep) { if (d < 0.95) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
+    if (!e.aggro) { if (e.stillK) continue; if (e.sleep) { if (d < 0.95 && !famHush()) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
     if (pl.dead) continue;
     if (e.cd > 0) e.cd -= dt; if (e.mcd > 0) e.mcd -= dt;
     const sp = e.spd * (e.chillT > 0 ? 0.6 : 1) * (e.enrage ? 1.2 : 1);
@@ -1457,6 +1461,7 @@ function updateProps() {
       for (let i = 0; i < 2; i++) if ((i === 0 || chance(0.5)) && lootDrop(p.x, p.y, G.floor + rint(0, 1), { bonus: p.vault ? 2 : 1 })) got++;
       if (!got || p.vault) dropScrap(p.x, p.y, { scrap: rint(2, 3), dust: p.vault ? 3 : 1 });
       dropGold(p.x, p.y, (10 + 6 * G.floor) * rnd(0.8, 1.6) * (p.vault ? 3 : 1)); if (p.vault || chance(0.35)) dropGem(p.x, p.y, G.floor + (p.vault ? 4 : 0));
+      famAccChest(p);   // 3.15: on its own stream, after the chest's loot
     } else if (p.k === 'shrine' && d < 0.8) {
       p.used = true; logChoice('shrine'); const s = SHRINES[p.kind]; setBuff(p.kind, 60); ring(p.x, p.y, 2.5, s.col, 0.6); sfx('level'); banner(s.name, s.desc + ' for 60s of fighting');
     } else if (p.k === 'cursed' && d < 0.8 && !G.ev) {

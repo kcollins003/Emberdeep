@@ -35,7 +35,7 @@ const BASES = {
   amulet: { slot: 'amulet', g: 'J', kind: 'Amulet', names: ['Amulet', 'Pendant', 'Talisman', 'Periapt', 'Torc', 'Phylactery'], icon: 'amulet', maxSock: 0 },
   ring: { slot: 'ring', g: 'J', kind: 'Ring', names: ['Ring', 'Band', 'Signet', 'Loop', 'Seal', 'Coil'], icon: 'ring', maxSock: 0 },
 };
-const BASE_WEIGHTS = { sword: 9, axe: 8, mace: 8, dagger: 8, spear: 7, staff: 8, shield: 5, tome: 5, bracer: 4, pal: 4, ward: 4, helm: 10, chest: 10, gloves: 10, boots: 10, amulet: 5, ring: 9 };
+const BASE_WEIGHTS = { sword: 9, axe: 8, mace: 8, dagger: 8, spear: 7, staff: 8, shield: 5, tome: 5, bracer: 4, ward: 4, helm: 10, chest: 10, gloves: 10, boots: 10, amulet: 5, ring: 9 };
 
 // stat formatting
 const STAT_FMT = {
@@ -259,7 +259,7 @@ const ELITE_MODS = {
 const OFFH = {
   shield: { does: 'Blocks blows outright.', kept: 'Polished: a blocked blow dazzles the attacker for a moment.', verb: 'Polish', state: ['Dull', 'Polished'], done: 'You work the rag until the boss shines.', low: 'Your shield has gone dull. Polish it at camp.', wear: 4 },
   bracer: { does: 'Turns aside 1 blow in 7, halving it, and you strike back.', kept: 'Oiled: the strike back hits twice as hard.', verb: 'Oil', state: ['Stiff', 'Oiled'], done: 'Oil worked into every strap and hinge.', low: 'Your vambraces are stiff. Oil them at camp.', wear: 5 },
-  pal: { does: 'A hound fights beside you and takes a blow meant for you every 8 seconds.', kept: 'Fed: it guards you every 5 seconds and bites harder.', verb: 'Feed', state: ['Hungry', 'Fed'], done: 'Gone in three bites. The tail has not stopped.', low: 'Your companion is hungry. Feed it at camp.', wear: 6 },
+  // 3.15: pal (the companion) is a familiar now (03k-familiar.js); OFFH.pal is gone
   ward: { does: 'A barrier soaks damage up to a fifth of your life and returns when the fighting stops.', kept: 'Attuned: when the barrier breaks it bursts, hurting and chilling everything near.', verb: 'Attune', state: ['Faint', 'Attuned'], done: 'You breathe with it until the hum matches your pulse.', low: 'Your ward has drifted out of tune. Attune it at camp.', wear: 12 },
   tome: { does: 'Strengthens skills and deepens mana.', kept: 'Studied: every skill you cast gives back a sixth of its mana.', verb: 'Study', state: ['Unread', 'Studied'], done: 'An hour by the fire with the hard chapters.', low: 'Your tome wants study. Read it at camp.', wear: 0.6 },
 };
@@ -365,7 +365,7 @@ ORIGINS.conjurer = { name: 'Gravecaller', blurb: 'Lets the dead do the dying. Ev
 const ALLY = {
   skel: { spr: 'skel', pal: { w: '#9fe0d0' }, r: 0.3, spd: 4.3, aps: 1, scale: 1 },
   wolf: { spr: 'hound', pal: { h: '#8fd8f0' }, r: 0.28, spd: 5.6, aps: 1.7, scale: 0.95 },
-  pal: { spr: 'hound', pal: { h: '#b98a5a' }, r: 0.24, spd: 5.9, aps: 1.3, scale: 0.72, _an: 'wolf', pet: 1 },      // the companion off-hand: a real hound at heel
+  // 3.15: ALLY.pal (the hound at heel) became the familiars: ALLY.fam_<kind>, made in 03k-familiar.js
   golem: { spr: 'ogre', art: 'golem', pal: { o: '#cfc8b0', l: '#6a5a8a' }, r: 0.45, spd: 3, aps: 0.6, scale: 1.6 },
 };
 ALLY.brute = Object.assign({}, ALLY.skel, { r: 0.4, spd: 4, aps: 0.85, scale: 1.4 });     // the Bone Brute rune: one big skeleton
@@ -455,7 +455,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.15.0';
+const VERSION = '3.16.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],

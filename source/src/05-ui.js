@@ -190,7 +190,7 @@ function upCost(it) { return it.rar === 0 ? { gold: 20 + it.ilvl * 5, dust: 2 } 
 const GAMBLE = [['weapon', 'Weapon'], ['offhand', 'Off-hand'], ['helm', 'Helm'], ['chest', 'Chest'], ['gloves', 'Gloves'], ['boots', 'Boots'], ['amulet', 'Amulet'], ['ring', 'Ring']];
 function gambleCost(kind) { return { dust: Math.round((4 + Math.floor(P.maxFloor / 6)) * (kind === 'amulet' || kind === 'ring' ? 1.5 : 1)) }; }
 function gambleRoll(kind) {
-  const wa = heroBias().wa, base = kind === 'weapon' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'weapon' && BASES[k].attr === wa)) : kind === 'offhand' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'offhand')) : kind;
+  const wa = heroBias().wa, base = kind === 'weapon' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'weapon' && BASES[k].attr === wa)) : kind === 'offhand' ? pick(Object.keys(BASES).filter(k => BASES[k].slot === 'offhand' && k !== 'pal')) : kind;
   const r = Math.random(), rar = r < 0.01 && LEGENDS.some(l => l.base === base && !l.old) ? 3 : r < 0.3 ? 2 : 1;
   return makeItem(lootCap(), { base, rar, smart: true });
 }
@@ -269,7 +269,7 @@ const TABS = {
       ${worldDescendHTML()}${codexSlab()}
     </div>`;   // 3.13: Descend is the bar pinned above the currency bar (03i-camp.js); the deepest-floor line is gone
     const fire = atFireHTML() + keepRowHTML(), nu = urList().length, wl = worldCampHTML();   // 3.12: the world's line under the heading; keepsakes without a picture as a row of names
-    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}${worldCampClass()}${fireClass()}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${keepsakesHTML()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="wwash"></i><i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>${fireHTML()}</div>` + wl + fire + slab + endgameHTML() + msgs + descentHTML() + why : head + wl + fire + msgs + why + descentHTML() + slab + endgameHTML()) + `
+    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}${worldCampClass()}${fireClass()}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${keepsakesHTML()}${famRestHTML()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="wwash"></i><i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>${fireHTML()}</div>` + wl + fire + slab + endgameHTML() + msgs + descentHTML() + why : head + wl + fire + msgs + why + descentHTML() + slab + endgameHTML()) + `
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     ${P.pts || (P.sp && opened('points')) ? `<p class="hint">${P.pts ? `<b style="color:var(--gold)">${P.pts} attribute points</b> to spend in Hero. ` : ''}${P.sp && opened('points') ? `<b style="color:var(--gold)">${P.sp} skill points</b> to spend in Skills.` : ''}</p>` : ''}`;   // 3.13: the power numbers, the kills row and the Forge/Trade hint are gone (the Hero tab has them)
   },
@@ -805,6 +805,7 @@ function renderModal() {
   } else if (M.kind === 'fin') { h = finModalHTML(M);
   } else if (M.kind === 'charge') { h = chargeModalHTML(M);
   } else if (M.kind === 'bell') { h = bellModalHTML();
+  } else if (M.kind === 'famfull' || M.kind === 'famacc') { h = famModalHTML(M);
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
@@ -887,6 +888,7 @@ function enterCamp() {
   G.mode = 'camp'; G.pl = null; G.paused = false; G.lvlOpen = null; UI.lvlHead = ''; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
+  famCamp(); if (came || !P.fam.shop) famShopStock();   // 3.15: the cat wakes again; the trader's accessory
   $('hud').hidden = true; $('death').hidden = true; deathSceneOff(); $('title').hidden = true;
   rewardDropCamp(); rewardPreload(false);
   UI.floor = P.maxFloor; unlockCheck(); recalc(); checkFeats(); try { if (P.story && P.tut !== 0) campArrive(came); } catch (e) { /* the fire is quiet rather than broken */ } saveLocal(); cloudFlush();

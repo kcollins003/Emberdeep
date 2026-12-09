@@ -16,6 +16,7 @@ function storyDefaults() {
   companyDefaults();   // 3.11
   meantDefaults();   // 3.12
   campDefaults();   // 3.13
+  famDefaults();   // 3.15: P.fam, and the companion off-hands become familiars
   urClean();   // 3.13.2: marks that cannot be opened (an old save's stuck "1 unread") are dropped
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }

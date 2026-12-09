@@ -70,6 +70,7 @@ const UNLOCKS = [
   ['skill2', 2, 'A second skill', 'You learned a second skill. It is on your bar, ready to use.'],
   ['card', 2, 'Item cards', 'Item cards now show how a piece changes your Damage and Toughness, and its stat lines.'],
   ['points', 3, 'Skill points', 'Skill points are open: spend them in Skills to rank up a skill or learn a new one.'],
+  ['fam', 4, FAM_TXT.unlock[0], FAM_TXT.unlock[1]],   // 3.15
   ['asMagic', ASMAGIC_FLOOR, 'Auto-salvage', 'A new switch in the Bag can turn magic pieces that are not an Upgrade into materials as you pick them up.'],
   ['runes', 6, 'Runes', 'Runes are open: every skill you know can take one of three runes that change its shape. Pick them in Skills.'],
   ['forge', 8, 'The Forge', 'The Forge is open at camp: temper a piece to make it stronger, or reroll one of its stat lines.'],
@@ -185,7 +186,7 @@ function gemName(g) { return g.L ? LGEMS[g.L].name : GEM_TIERS[g.t] + ' ' + GEMS
 function lgUpCost(r) { return Math.ceil((r + 1) / 2); }
 function endgameDefaults() { P.codex = P.codex || {}; if (!Array.isArray(P.relics) || P.relics.length !== 3) P.relics = [null, null, null]; P.pg = Object.assign({ lvl: 0, xp: 0, pts: 0, might: 0, vigor: 0, guard: 0, fortune: 0 }, P.pg); P.keys = P.keys || 0; P.shards = P.shards || 0; P.lgems = P.lgems || {}; P.dread = P.dread || 0; P.dreadMax = P.dreadMax || 0; P.riftMax = P.riftMax || 0; P.daily = Object.assign({ day: 0, done: false, best: 0, streak: 0, last: 0 }, P.daily); P.tips = P.tips || {}; P.talents = P.talents || {}; P.feats = P.feats || {}; P.cnt = Object.assign({ hoard: 0, vault: 0, curse: 0, mini: 0 }, P.cnt); P.time = P.time || 0; storyDefaults(); }
 function talentsOpen() { let n = 0; if (P && opened('talents')) TALENTS.forEach((t, i) => { if (P.level >= t.lvl && !P.talents[i]) n++; }); return n; }
-function flaskMax() { const t = G.st && G.st.tal; return Math.max(1, P.flask.max + (t && t.secondwind ? 2 : 0) - (t && t.undying ? 1 : 0) + boonFlask()); }
+function flaskMax() { const t = G.st && G.st.tal; return Math.max(1, P.flask.max + (t && t.secondwind ? 2 : 0) - (t && t.undying ? 1 : 0) + boonFlask() + (typeof famFlask === 'function' ? famFlask() : 0)); }
 function checkFeats() { if (!P || P.dead) return; for (const f of FEATS) { if (P.feats[f[0]]) continue; let ok = false; try { ok = f[3](); } catch (e) { ok = false; } if (ok) { P.feats[f[0]] = 1; toast('Feat earned: ' + f[1], '#e0b23c', 6500); sfx('rare'); } } }
 // 3.8 trophies: worked out live from the records (an old save with a missing field gives "not earned", never an error)
 function trophyLvl(T) { try { return T.f.filter(id => P.feats[id]).length; } catch (e) { return 0; } }
@@ -262,6 +263,7 @@ function computeStats(swap) {
   }
   if (P.relics) P.relics.forEach((k, i) => { if (k && P.codex && P.codex[k] && LEGEND_BY_POWER[k] && cxOpen(i)) pw[k] = 1; });
   boonStats(s, pw);
+  if (typeof famStats === 'function') famStats(s);   // 3.15: a familiar's gold, finds and experience
   // Critical is one stat: chance, and four times as much critical damage. Recovery is life regen, life per hit and mana regen in one.
   s.crit += s.critical; s.critDmg += s.critical * 4; s.hpRegen += s.recov * 0.25; s.loh += s.recov * 0.5; s.mpRegen += s.recov * 0.08;
   s.sets = {};

@@ -162,7 +162,8 @@ with sync_playwright() as p:
     g = ev("(GUIDE.find(g=>g[0]==='What opens when')||[])[1]")
     ctx.close()
     ctxo = b.new_context(); po = ctxo.new_page(); po.goto(OLDURL); po.wait_for_timeout(800); ov = po.evaluate("VERSION"); og = po.evaluate("(GUIDE.find(g=>g[0]==='What opens when')||[])[1]"); ctxo.close()
-    chk('guide "What opens when" unchanged since %s' % ov, g and g == og)
+    # 3.15: the table gains one row, Familiars on floor 4; otherwise unchanged
+    chk('guide "What opens when" unchanged since %s (but for the Familiars row)' % ov, g and (g == og or g.replace('<b>Floor 4</b>: Familiars<br>', '') == og), (len(g or ''), len(og or '')))
     # ---- 8. death
     if DEATH:
         for w, h, tag in [(390, 844, ''), (844, 390, '-wide'), (768, 1024, '-pad')]:

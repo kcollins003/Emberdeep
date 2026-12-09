@@ -34,7 +34,7 @@ with sync_playwright() as p:
       for(let i=0;i<12;i++) P.stash.push(makeItem(8+i,{rar:1+i%4}));
       restock(); P.gems={topaz0:2,ruby0:1,diamond2:4,amethyst4:3,emerald1:1,sapphire3:2}; S.salv=1; S.keepUp=true; S.autoEq=false; saveSettings(); recalc(); saveLocal();
       const all=SLOTS.map(s=>P.equip[s]).filter(Boolean).concat(P.inv,P.stash,P.shop);
-      return JSON.stringify({save:localStorage.getItem('emberdeep.save.v1'), set:localStorage.getItem('emberdeep.settings'), ver:VERSION, n:all.length, lines:all.reduce((a,i)=>a+i.aff.length,0), names:all.filter(i=>i.rar===3).map(i=>i.lname), plus:P.equip.weapon.plus}); })()"""))
+      return JSON.stringify({save:localStorage.getItem('emberdeep.save.v1'), set:localStorage.getItem('emberdeep.settings'), ver:VERSION, n:all.length, pal:all.filter(i=>i.base==='pal').length, palOwn:SLOTS.map(s=>P.equip[s]).filter(Boolean).concat(P.inv,P.stash).filter(i=>i.base==='pal').length, lines:all.reduce((a,i)=>a+i.aff.length,0), names:all.filter(i=>i.rar===3).map(i=>i.lname), plus:P.equip.weapon.plus}); })()"""))
     page.close()
     print('old save made with', old['ver'], '·', old['n'], 'items,', old['lines'], 'stat lines')
     check('old save is from 3.5.0', old['ver'] == '3.5.0')
@@ -50,9 +50,10 @@ with sync_playwright() as p:
         for(const g of it.sock) if(g&&!g.L&&!GEMS[g.k]) bad.push('old gem '+g.k);
         if(it.rar===3&&!LEGEND_BY_POWER[it.power]) bad.push('power '+it.id); if(it.rar===4&&!SETS[it.set]) bad.push('set '+it.id); if(!itemName(it)) bad.push('name '+it.id);
         lines[it.rar]=Math.max(lines[it.rar],it.aff.length); }
-      return JSON.stringify({n:all.length, bad, lines, gems:P.gems, wsock:P.equip.weapon.sock, gsock:P.equip.gloves.sock, plus:P.equip.weapon.plus, lk:P.equip.chest.lk, care:P.equip.offhand.care, names:all.filter(i=>i.rar===3).map(i=>i.lname), snames:all.filter(i=>i.rar===4).map(i=>i.lname===SETS[i.set].pieces[i.base]), S, note:P.note36, legDry:P.legDry, nlines:all.reduce((a,i)=>a+i.aff.length,0)}); })()""" % json.dumps(REMOVED)))
+      return JSON.stringify({n:all.length, fam:P.fam?P.fam.own.length:0, bad, lines, gems:P.gems, wsock:P.equip.weapon.sock, gsock:P.equip.gloves.sock, plus:P.equip.weapon.plus, lk:P.equip.chest.lk, care:P.equip.offhand.care, names:all.filter(i=>i.rar===3).map(i=>i.lname), snames:all.filter(i=>i.rar===4).map(i=>i.lname===SETS[i.set].pieces[i.base]), S, note:P.note36, legDry:P.legDry, nlines:all.reduce((a,i)=>a+i.aff.length,0)}); })()""" % json.dumps(REMOVED)))
     print('  after:', m['n'], 'items,', m['nlines'], 'stat lines; most lines by grade C/M/R/L/S', m['lines'], '; gems', m['gems'])
-    check('migration: every item kept', m['n'] == old['n'])
+    # 3.15: companion off-hands became Hound familiars (the shop's simply went): every other item kept
+    check('migration: every item kept (companions became familiars)', m['n'] == old['n'] - old['pal'] and m['fam'] == min(12, old['palOwn']), (m['n'], old['n'], old['pal'], old['palOwn'], m['fam']))
     check('migration: every item valid (lines in caps, no removed stats, one line per family)', not m['bad'], m['bad'][:4])
     check('migration: line counts within caps', m['lines'][0] == 0 and m['lines'][1] <= 1 and m['lines'][2] <= 3 and m['lines'][3] <= 2 and m['lines'][4] <= 2)
     check('migration: loose gems converted and merged', m['gems'] == {'ruby1': 1, 'sapphire2': 1, 'sapphire4': 1, 'emerald4': 3, 'emerald1': 1}, m['gems'])
@@ -256,11 +257,11 @@ with sync_playwright() as p:
     # ---------- 5. Part C: what opens when ----------
     page = ctx_page(INIT); page.goto(NEW); page.wait_for_timeout(500); page.tap('[data-k="sorcerer"]'); page.wait_for_timeout(200); ev = page.evaluate
     ev("readAuto = function(){ return false; }")   # 3.9: an omen's card opens by itself on a first visit; this loot test plays on as a player who closes it at once
-    KEYS = ['skill2','card','points','asMagic','runes','forge','trade','codex','schools','sock','shop','talents','sets','cx2','ember','gamble','rifts','boons','daily','cx3']
+    KEYS = ['skill2','card','points','fam','asMagic','runes','forge','trade','codex','schools','sock','shop','talents','sets','cx2','ember','gamble','rifts','boons','daily','cx3']
     r = json.loads(ev("""(()=>{ Math.random=mulberry32(7); const out={}; const tabs=()=>{ const m=G.mode; G.mode='camp'; const t=tabsFor().map(x=>x[0]); G.mode=m; return t; };
       for(const f of [1,2,3,5,6,8,10,11,15,25]){ startFloor(f); const o=UNLOCKS.filter(u=>!u[4]&&opened(u[0])).map(u=>u[0]); out[f]={open:o, tabs:tabs(), q:P.unq.slice(), cx:CODEX_SLOTS.filter((c,i)=>cxOpen(i)).length}; P.unq=[]; }
       return JSON.stringify(out); })()"""))
-    exp = {1: [], 2: ['skill2','card'], 3: ['points'], 5: ['asMagic'], 6: ['runes'], 8: ['forge','trade'], 10: ['codex','schools'], 11: ['sock'], 15: ['shop','talents','sets','cx2'], 25: ['ember','gamble','rifts','boons','daily','cx3']}
+    exp = {1: [], 2: ['skill2','card'], 3: ['points'], 5: ['fam', 'asMagic'], 6: ['runes'], 8: ['forge','trade'], 10: ['codex','schools'], 11: ['sock'], 15: ['shop','talents','sets','cx2'], 25: ['ember','gamble','rifts','boons','daily','cx3']}
     have = []
     for f in [1, 2, 3, 5, 6, 8, 10, 11, 15, 25]:
         have += exp[f]; row = r[str(f)]
@@ -352,7 +353,7 @@ with sync_playwright() as p:
     page.screenshot(path='shots/c36-oldsave-camp.png')
     r = json.loads(ev("""(()=>{ const a={unq:P.unq.slice(), notes:document.querySelectorAll('#pbody .pnote').length, open:UNLOCKS.filter(u=>!u[4]&&opened(u[0])).length, seen:Object.keys(P.unl).length, tabs:tabsFor().map(t=>t[0]), skills:P.skills};
       ACT.descend({}); for(let i=0;i<200;i++) update(1/30); a.card=!$('tut').hidden; a.unq2=P.unq.slice(); return JSON.stringify(a); })()"""))
-    check('old save at floor 20: everything up to floor 20 open, no cards waiting, none shown', r['unq'] == [] and r['notes'] == 0 and r['open'] == 19 and r['seen'] == 19 and not r['card'] and r['unq2'] == [] and 'forge' in r['tabs'] and 'gems' in r['tabs'], r)
+    check('old save at floor 20: everything up to floor 20 open, no cards waiting, none shown', r['unq'] == [] and r['notes'] == 0 and r['open'] == 20 and r['seen'] == 20 and not r['card'] and r['unq2'] == [] and 'forge' in r['tabs'] and 'gems' in r['tabs'], r)
     check('old save at floor 20: no free skill added, skills as they were', r['skills'].get('knives') == 3 and len(r['skills']) == 2, r['skills'])
     page.close()
     print('ERRORS', errs)

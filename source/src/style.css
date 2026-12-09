@@ -867,3 +867,45 @@ body.art #campbar { border-top: 0; box-shadow: 0 -8px 12px rgba(19, 14, 12, .9);
 #mcard .bellask .btn { text-align: left; }
 /* 3.14: the pause panel opened after a fight that brought a level */
 #pbody .lvlhead { margin: 0 0 8px; font: 400 22px/1.1 var(--display); color: var(--gold); }
+/* 3.15 Familiars */
+.famcard { background: var(--slab); border: 1px solid #33281f; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.famcard.out { border-color: #6a5236; }
+.famtop { display: flex; gap: 10px; align-items: center; }
+.famtop h4 { margin: 0; font: 400 24px/1.1 var(--display); color: #f3c98a; }
+.famface { flex: none; border-radius: 50%; background-color: #1a1410; box-shadow: 0 0 0 1px #4a3c2e; }
+.famkind { margin: 2px 0 4px; color: var(--dim); font-size: 14px; }
+.fambond { font-size: 14px; } .fambond i { display: block; height: 5px; background: #2a211a; margin-top: 3px; } .fambond i b { display: block; height: 100%; background: #e0b23c; }
+.famsig, .famtemp { margin: 0; font-size: 15px; } .famsig b, .famtemp b { color: #f3c98a; margin-right: 4px; }
+.famtraits { margin: 0; padding-left: 18px; font-size: 14px; } .famtraits li { margin: 2px 0; } .famtraits span { color: var(--dim); }
+.famtrick { color: #8fdc4a; } .famlock { color: var(--dim); }
+.accslots { display: flex; gap: 6px; }
+.accslot { flex: 1 1 50%; min-width: 0; display: flex; gap: 6px; align-items: center; min-height: 52px; padding: 4px; border: 1px solid var(--rc, #3a2e24); background: #171210; color: var(--bone); text-align: left; }
+.accslot.lock, .accslot.empty { justify-content: center; color: var(--dim); border-style: dashed; }
+.accslot span { min-width: 0; font-size: 14px; } .accslot small.fits, b.fits { display: block; color: #8fdc4a; font-weight: 400; font-size: 12px; }
+.famhist { margin: 0; font-size: 13px; color: var(--dim); } .famhist small { color: #f3c98a; }
+.famact { flex-wrap: wrap; gap: 6px; } .famact input { flex: 1 1 40%; min-width: 0; background: #120e0b; color: var(--bone); border: 1px solid var(--edge); font-size: 16px; padding: 6px; }
+.famlist .famrow, .slab .famrow { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 48px; background: none; border: 0; border-top: 1px solid #2a211a; color: var(--bone); text-align: left; padding: 4px 0; }
+.famrow span { flex: 1; min-width: 0; } .famrow small { display: block; color: var(--dim); font-size: 13px; } .famrow em { font-style: normal; color: #f3c98a; font-size: 14px; }
+.accgrid { display: flex; flex-wrap: wrap; gap: 6px; }
+.accb { position: relative; width: 56px; height: 56px; padding: 3px; background: #171210; border: 1px solid var(--rc, #3a2e24); }
+.accb .fitdot { position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: #8fdc4a; }
+.acccard { border-left: 3px solid var(--rc); padding-left: 10px; margin-bottom: 8px; }
+.acctop { display: flex; gap: 10px; align-items: center; } .acctop h4 { margin: 0; }
+.acclines { margin: 6px 0; padding-left: 18px; }
+.accsyn, .accfab { border: 1px solid #5a4a30; background: #1c160f; padding: 6px 8px; }
+.accfab { border-color: #7a4a20; color: #ffcf9a; }
+.famsleep { position: absolute; z-index: 2; aspect-ratio: 1; transform: translateX(-50%); pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.9); }
+.famsleep > .apic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.famsleep > .apic + .apic { animation: folkbreath 3.8s steps(1, end) infinite; opacity: 0; }
+.famsleep .restacc { position: absolute; width: 26%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.famsleep .restacc .apic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.famsleep.greet { animation: famgreet 1.1s ease-out 0.4s 1; transform-origin: 50% 90%; }
+@keyframes famgreet { 0% { transform: translateX(-50%); } 35% { transform: translateX(-50%) translateY(-4%) scaleY(1.04); } 100% { transform: translateX(-50%); } }
+.restb { position: absolute; z-index: 1; width: 48px; height: 60px; transform: translate(-50%, -50%); background: none; border: 0; padding: 0; border-radius: 50%; }   /* under the plates and keepsakes: where they meet, theirs wins */
+.restb:active { background: radial-gradient(circle, rgba(243, 201, 138, .25), rgba(243, 201, 138, 0) 70%); }
+.restname { position: absolute; z-index: 2; transform: translateY(-100%); direction: rtl; text-align: center; pointer-events: none; font: 400 13px/1 var(--display); color: #f3c98a; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+.restname span { direction: ltr; unicode-bidi: isolate; }
+.campscene.fire-coals .famsleep { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.62) saturate(.7); }
+.campscene.fire-coals .famsleep > .apic + .apic { animation-duration: 5.2s; }
+.campscene.fire-low .famsleep { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.8) saturate(.85); }
+@media (prefers-reduced-motion: reduce) { .famsleep > .apic + .apic { animation: none; } .famsleep.greet { animation: none; } }
