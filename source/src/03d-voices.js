@@ -15,7 +15,31 @@ function vKeys(L) { return L && L.if && typeof L.if === 'object' ? Object.keys(L
 // keys: e5 (echo of floor 5), b5 (the answer held by the boss of floor 5), o9 (omen of floor 9), ctam / cwren / codo (the Company laid to rest on floor 7)
 function urFloor(k) { return 'nmw'.includes(k[0]) ? meantFloor(k) : 'rkp'.includes(k[0]) ? compFloor(k) : k[0] === 'c' ? 7 : k[0] === 'y' ? (P && P.story && P.story.ys && P.story.ys[k]) | 0 : +k.slice(1) || 0; }
 function urMark(k) { const s = P.story; if (!s.ur) s.ur = {}; if (!s.ur[k]) s.ur[k] = Date.now() * 100 + (Object.keys(s.ur).length % 100); }
-function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => readDoc(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
+function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => urOk(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
+// 3.13.2: a mark is only ever counted or drawn when the reader can open it (urList), and an old save's marks that cannot be opened are dropped on load
+// nw (the Chronicle's dots): the flags sparks/end/roll/best stand for a section; any other key is a document, live while the Chronicle or the reader can still clear it
+function nwLive(k) {
+  const s = P && P.story; if (!s || !s.nw || !s.nw[k]) return false;
+  if (k === 'sparks') return true;
+  if (k === 'end') return !!(s.end && ENDINGS[s.end]);
+  if (k === 'roll') return !!(typeof coS === 'function' && coS() && coRoll().length && (s.e[6] || rollCount() > 0 || Object.keys((s.lg && s.lg.kn) || {}).length));
+  if (k === 'best') return !!(typeof mtS === 'function' && mtS() && bestKinds().some(x => s.bk[x] > 0));
+  if (!urOk(k)) return false;
+  const t = k[0], f = +k.slice(1);
+  if (t === 'e' || t === 'o' || t === 'b') return !!(s.ur && s.ur[k]) || !!(t === 'e' ? s.e[f] : t === 'o' ? s.o[f] : s.b[f]);   // the chapter draws it only once found
+  if (t === 'y' || t === 'k') { const yf = urFloor(k); return !!(s.ur && s.ur[k]) || (yf >= 1 && yf <= LAST_FLOOR); }
+  return !!(s.ur && s.ur[k]);
+}
+// a mark the reader can open (and so clear)
+function urOk(k) {
+  if (!P || !P.story || typeof k !== 'string' || !k) return false;
+  try { return !!readDoc(k); } catch (e) { return false; }
+}
+function urClean() {
+  const s = P && P.story; if (!s) return;
+  if (s.ur && typeof s.ur === 'object') for (const k of Object.keys(s.ur)) if (!urOk(k)) delete s.ur[k];
+  if (s.nw && typeof s.nw === 'object') for (const k of Object.keys(s.nw)) if (!nwLive(k)) delete s.nw[k];
+}
 function readDoc(k) {
   if (!k || !P || !P.story) return null;
   const t = k[0], id = k.slice(1), f = +id, s = P.story;
@@ -47,6 +71,8 @@ function readHTML() {
   const k = R.list[R.i], d = readDoc(k); if (!d) return '<button type="button" class="btn" data-act="mclose">Close</button>';
   if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); if (k[0] === 'y' || k[0] === 'k') logEv('shardRead'); }
   delete s.nw[k];
+  if (k[0] === 'm') delete s.nw.best;   // 3.13.2: the bestiary's line read here clears the bestiary's dot
+  if ('rpw'.includes(k[0])) delete s.nw.roll;   // the roll's entry, Pell's page: the Company's dot
   const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface') || (d.pic ? `<img class="face rface rpic" src="${d.pic}" alt="" style="width:64px;height:64px">` : '') || (d.bpic ? `<i class="bpic rface" data-k="${esc(d.bpic)}"></i>` : '');
   if (d.bpic) setTimeout(() => bestPicFill($('mcard')), 0);
   return `<div class="readhead${fp ? ' hasface' : ''}">${fp}<small class="kick">${esc(d.kick)}</small><h4>${esc(d.title)}</h4></div><p class="notip readtxt${d.tcls ? ' ' + d.tcls : ''}">${esc(d.text)}</p>${d.foot || ''}`

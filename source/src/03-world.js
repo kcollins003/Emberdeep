@@ -230,6 +230,7 @@ function startFloor(f, rift, tut) {
     dir: 0, face: 1, swing: null, cds: {}, buffs: old && !old.dead ? old.buffs : {}, burnT: 0, burnD: 0, poisT: 0, poisD: 0, chillT: 0,
     inv: 0, whirl: 0, whirlT: 0, flask: flaskMax(), flaskK: 0, flaskCd: 0, healT: 0, healR: 0, hits: 0, thirstN: 0, thirstT: 0, secondCd: old ? old.secondCd || 0 : 0, frostCd: 0, leap: null, flash: 0, dead: false, step: 0,
   };
+  m.tntSafe = tntSafe(G.pl.x, G.pl.y);   // 3.13.2: no exploding barrel at the hero's feet on arrival
   G.mode = 'dungeon'; G.paused = false; G.stop = 0; if (!tut) rewardPreload(true);
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
   G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
@@ -424,6 +425,10 @@ function explodeTnt(x, y) {
   if (pl && !pl.dead && dist(x, y, pl.x, pl.y) < 2) hurtPlayer(mobBase(f).dmg * 1.2, 'fire', null, { aoe: 1, by: 'an exploding barrel' });
   breakProps(x, y, 2.2);
 }
+// 3.13.2: an exploding barrel within TNT_SAFE of where the hero arrives becomes a plain one. No random call: a fixed-seed floor is otherwise the same.
+// Past 4 tiles none can reach the spot (a blast hurts within 2 and sets off another barrel within 2.5, and every barrel left is itself past 4).
+const TNT_SAFE = 4;
+function tntSafe(x, y) { let n = 0; for (const p of G.props) if (p.k === 'tnt' && dist(x, y, p.x, p.y) <= TNT_SAFE) { p.k = 'barrel'; n++; } return n; }
 function breakProps(x, y, r) {
   for (const c of cracksOf(G.map)) if (!c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) crackOpen(c);   // the vault's crack and the niche's
   for (const p of G.props) {

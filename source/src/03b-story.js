@@ -16,9 +16,10 @@ function storyDefaults() {
   companyDefaults();   // 3.11
   meantDefaults();   // 3.12
   campDefaults();   // 3.13
+  urClean();   // 3.13.2: marks that cannot be opened (an old save's stuck "1 unread") are dropped
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
-function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
+function storyNew() { return !!(P && P.story && P.story.nw && Object.keys(P.story.nw).some(nwLive)); }   // 3.13.2: only a dot the Chronicle can clear
 // permanent bonuses from sparks and from the ending chosen
 function storyMult() {
   const s = P && P.story; if (!s) return { d: 1, l: 1, r: 0 };

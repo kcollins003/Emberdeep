@@ -199,9 +199,10 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
+  const body = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
   $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && (storyNew() || ledgerDot())) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
-  $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
+  $('pbody').innerHTML = body;
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
   $('pfoot').innerHTML = `<span style="color:var(--gold)">${curName('c_gold', 'Gold')} <b>${fmt(P.gold)}</b></span>` + Object.keys(MATS).map(k => `<span style="color:${MATS[k].col}">${curName(CUR_PIC[k], MATS[k].name)} <b>${P.mats[k] || 0}</b></span>`).join('');
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -623,7 +624,7 @@ const ACT = {
   chap(d) { const i = +d.i; UI.chOpen = UI.chOpen === i ? -1 : i; },
   // 3.9 Voices
   readnext() { const R = UI.read, s = P.story; if (!R) return 'none'; let j = R.i + 1; while (j < R.list.length - 1 && !(s.ur && s.ur[R.list[j]])) j++; if (j >= R.list.length) return 'none'; R.i = j; renderModal(); $('mcard').scrollTop = 0; saveLocal(); return 'none'; },
-  readall() { openRead(urList(), 'camp'); return 'none'; },
+  readall() { return openRead(urList(), 'camp') ? 'none' : undefined; },   // 3.13.2: nothing left to read: redraw, so a stale row goes
   campmore() { if (!campMore()) return 'none'; },
   lucky() { campLucky(); renderPanel(); setTimeout(toFire, 30); return 'none'; },
   tofire() { toFire(); return 'none'; },
@@ -746,7 +747,7 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp') renderPanel(); } }
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +

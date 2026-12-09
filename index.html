@@ -1404,7 +1404,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.13.1';
+const VERSION = '3.13.2';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -3713,6 +3713,7 @@ function startFloor(f, rift, tut) {
     dir: 0, face: 1, swing: null, cds: {}, buffs: old && !old.dead ? old.buffs : {}, burnT: 0, burnD: 0, poisT: 0, poisD: 0, chillT: 0,
     inv: 0, whirl: 0, whirlT: 0, flask: flaskMax(), flaskK: 0, flaskCd: 0, healT: 0, healR: 0, hits: 0, thirstN: 0, thirstT: 0, secondCd: old ? old.secondCd || 0 : 0, frostCd: 0, leap: null, flash: 0, dead: false, step: 0,
   };
+  m.tntSafe = tntSafe(G.pl.x, G.pl.y);   // 3.13.2: no exploding barrel at the hero's feet on arrival
   G.mode = 'dungeon'; G.paused = false; G.stop = 0; if (!tut) rewardPreload(true);
   if (rift && rift.mut === 'drought') G.pl.flask = 0;
   G.allies = old && !old.dead ? G.allies.filter(a => !a.dead && a.life === undefined && !a.omen) : [];
@@ -3907,6 +3908,10 @@ function explodeTnt(x, y) {
   if (pl && !pl.dead && dist(x, y, pl.x, pl.y) < 2) hurtPlayer(mobBase(f).dmg * 1.2, 'fire', null, { aoe: 1, by: 'an exploding barrel' });
   breakProps(x, y, 2.2);
 }
+// 3.13.2: an exploding barrel within TNT_SAFE of where the hero arrives becomes a plain one. No random call: a fixed-seed floor is otherwise the same.
+// Past 4 tiles none can reach the spot (a blast hurts within 2 and sets off another barrel within 2.5, and every barrel left is itself past 4).
+const TNT_SAFE = 4;
+function tntSafe(x, y) { let n = 0; for (const p of G.props) if (p.k === 'tnt' && dist(x, y, p.x, p.y) <= TNT_SAFE) { p.k = 'barrel'; n++; } return n; }
 function breakProps(x, y, r) {
   for (const c of cracksOf(G.map)) if (!c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) crackOpen(c);   // the vault's crack and the niche's
   for (const p of G.props) {
@@ -4989,9 +4994,10 @@ function storyDefaults() {
   companyDefaults();   // 3.11
   meantDefaults();   // 3.12
   campDefaults();   // 3.13
+  urClean();   // 3.13.2: marks that cannot be opened (an old save's stuck "1 unread") are dropped
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
-function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
+function storyNew() { return !!(P && P.story && P.story.nw && Object.keys(P.story.nw).some(nwLive)); }   // 3.13.2: only a dot the Chronicle can clear
 // permanent bonuses from sparks and from the ending chosen
 function storyMult() {
   const s = P && P.story; if (!s) return { d: 1, l: 1, r: 0 };
@@ -5747,7 +5753,31 @@ function vKeys(L) { return L && L.if && typeof L.if === 'object' ? Object.keys(L
 // keys: e5 (echo of floor 5), b5 (the answer held by the boss of floor 5), o9 (omen of floor 9), ctam / cwren / codo (the Company laid to rest on floor 7)
 function urFloor(k) { return 'nmw'.includes(k[0]) ? meantFloor(k) : 'rkp'.includes(k[0]) ? compFloor(k) : k[0] === 'c' ? 7 : k[0] === 'y' ? (P && P.story && P.story.ys && P.story.ys[k]) | 0 : +k.slice(1) || 0; }
 function urMark(k) { const s = P.story; if (!s.ur) s.ur = {}; if (!s.ur[k]) s.ur[k] = Date.now() * 100 + (Object.keys(s.ur).length % 100); }
-function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => readDoc(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
+function urList(f) { const u = (P && P.story && P.story.ur) || {}; return Object.keys(u).filter(k => urOk(k) && (f === undefined || urFloor(k) === f)).sort((a, b) => u[a] - u[b]); }
+// 3.13.2: a mark is only ever counted or drawn when the reader can open it (urList), and an old save's marks that cannot be opened are dropped on load
+// nw (the Chronicle's dots): the flags sparks/end/roll/best stand for a section; any other key is a document, live while the Chronicle or the reader can still clear it
+function nwLive(k) {
+  const s = P && P.story; if (!s || !s.nw || !s.nw[k]) return false;
+  if (k === 'sparks') return true;
+  if (k === 'end') return !!(s.end && ENDINGS[s.end]);
+  if (k === 'roll') return !!(typeof coS === 'function' && coS() && coRoll().length && (s.e[6] || rollCount() > 0 || Object.keys((s.lg && s.lg.kn) || {}).length));
+  if (k === 'best') return !!(typeof mtS === 'function' && mtS() && bestKinds().some(x => s.bk[x] > 0));
+  if (!urOk(k)) return false;
+  const t = k[0], f = +k.slice(1);
+  if (t === 'e' || t === 'o' || t === 'b') return !!(s.ur && s.ur[k]) || !!(t === 'e' ? s.e[f] : t === 'o' ? s.o[f] : s.b[f]);   // the chapter draws it only once found
+  if (t === 'y' || t === 'k') { const yf = urFloor(k); return !!(s.ur && s.ur[k]) || (yf >= 1 && yf <= LAST_FLOOR); }
+  return !!(s.ur && s.ur[k]);
+}
+// a mark the reader can open (and so clear)
+function urOk(k) {
+  if (!P || !P.story || typeof k !== 'string' || !k) return false;
+  try { return !!readDoc(k); } catch (e) { return false; }
+}
+function urClean() {
+  const s = P && P.story; if (!s) return;
+  if (s.ur && typeof s.ur === 'object') for (const k of Object.keys(s.ur)) if (!urOk(k)) delete s.ur[k];
+  if (s.nw && typeof s.nw === 'object') for (const k of Object.keys(s.nw)) if (!nwLive(k)) delete s.nw[k];
+}
 function readDoc(k) {
   if (!k || !P || !P.story) return null;
   const t = k[0], id = k.slice(1), f = +id, s = P.story;
@@ -5779,6 +5809,8 @@ function readHTML() {
   const k = R.list[R.i], d = readDoc(k); if (!d) return '<button type="button" class="btn" data-act="mclose">Close</button>';
   if (s.ur && s.ur[k]) { delete s.ur[k]; logEv('noteRead'); if (k[0] === 'y' || k[0] === 'k') logEv('shardRead'); }
   delete s.nw[k];
+  if (k[0] === 'm') delete s.nw.best;   // 3.13.2: the bestiary's line read here clears the bestiary's dot
+  if ('rpw'.includes(k[0])) delete s.nw.roll;   // the roll's entry, Pell's page: the Company's dot
   const rest = R.list.slice(R.i + 1).filter(x => s.ur && s.ur[x]).length, fp = facePic(d.face, 64, 'rface') || (d.pic ? `<img class="face rface rpic" src="${d.pic}" alt="" style="width:64px;height:64px">` : '') || (d.bpic ? `<i class="bpic rface" data-k="${esc(d.bpic)}"></i>` : '');
   if (d.bpic) setTimeout(() => bestPicFill($('mcard')), 0);
   return `<div class="readhead${fp ? ' hasface' : ''}">${fp}<small class="kick">${esc(d.kick)}</small><h4>${esc(d.title)}</h4></div><p class="notip readtxt${d.tcls ? ' ' + d.tcls : ''}">${esc(d.text)}</p>${d.foot || ''}`
@@ -7715,7 +7747,7 @@ function meantDrawProp(p, drawSpr, sx, sy) {
 }
 function deepChron() {
   const s = mtS(); if (!s) return ''; const A = mtDeepAt(), all = Object.keys(A).filter(id => mtNote(id)), got = all.filter(id => id in s.dn).sort((a, b) => A[a] - A[b]); if (!got.length) return '';
-  const open = UI.mOpen === 'deep', fresh = got.some(id => s.nw[id] || (s.ur && s.ur[id]));
+  const open = UI.mOpen === 'deep', fresh = got.some(id => s.nw[id] || (s.ur && s.ur[id] && urOk(id)));
   let h = `<div class="slab chap deepslab"><button type="button" class="chead" data-act="mchap" data-i="deep"><b>Below the Flame${fresh && !open ? '<span class="ndot"></span>' : ''}</b><small>${got.length} of ${all.length}</small></button>`;
   if (open) {
     h += '<div class="notip">';
@@ -10091,9 +10123,10 @@ function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden =
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
+  const body = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
   $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && (storyNew() || ledgerDot())) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
-  $('pbody').innerHTML = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();
+  $('pbody').innerHTML = body;
   $('pbody').dataset.tab = UI.tab; $('pbody').scrollTop = same ? keep : 0;
   $('pfoot').innerHTML = `<span style="color:var(--gold)">${curName('c_gold', 'Gold')} <b>${fmt(P.gold)}</b></span>` + Object.keys(MATS).map(k => `<span style="color:${MATS[k].col}">${curName(CUR_PIC[k], MATS[k].name)} <b>${P.mats[k] || 0}</b></span>`).join('');
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -10515,7 +10548,7 @@ const ACT = {
   chap(d) { const i = +d.i; UI.chOpen = UI.chOpen === i ? -1 : i; },
   // 3.9 Voices
   readnext() { const R = UI.read, s = P.story; if (!R) return 'none'; let j = R.i + 1; while (j < R.list.length - 1 && !(s.ur && s.ur[R.list[j]])) j++; if (j >= R.list.length) return 'none'; R.i = j; renderModal(); $('mcard').scrollTop = 0; saveLocal(); return 'none'; },
-  readall() { openRead(urList(), 'camp'); return 'none'; },
+  readall() { return openRead(urList(), 'camp') ? 'none' : undefined; },   // 3.13.2: nothing left to read: redraw, so a stale row goes
   campmore() { if (!campMore()) return 'none'; },
   lucky() { campLucky(); renderPanel(); setTimeout(toFire, 30); return 'none'; },
   tofire() { toFire(); return 'none'; },
@@ -10638,7 +10671,7 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp') renderPanel(); } }
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
   return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +

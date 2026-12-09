@@ -416,7 +416,7 @@ function meantDrawProp(p, drawSpr, sx, sy) {
 }
 function deepChron() {
   const s = mtS(); if (!s) return ''; const A = mtDeepAt(), all = Object.keys(A).filter(id => mtNote(id)), got = all.filter(id => id in s.dn).sort((a, b) => A[a] - A[b]); if (!got.length) return '';
-  const open = UI.mOpen === 'deep', fresh = got.some(id => s.nw[id] || (s.ur && s.ur[id]));
+  const open = UI.mOpen === 'deep', fresh = got.some(id => s.nw[id] || (s.ur && s.ur[id] && urOk(id)));
   let h = `<div class="slab chap deepslab"><button type="button" class="chead" data-act="mchap" data-i="deep"><b>Below the Flame${fresh && !open ? '<span class="ndot"></span>' : ''}</b><small>${got.length} of ${all.length}</small></button>`;
   if (open) {
     h += '<div class="notip">';
