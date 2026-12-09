@@ -16,7 +16,26 @@ function toast(txt, col, ms, pic, onTap) {
 let bannerT = 0;
 // 3.10.1: never over a boss entrance (a banner asked for during one waits for it to end); on the painted plaque when the art is on
 let bannerQ = null;
-function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.toggle('plq', sightOn() && !!document.documentElement.style.getPropertyValue('--ui-banner')); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
+// 3.14: every banner is a slim strip in the top band under the HUD (at most 52 px tall), never over the middle of the screen or the hero; same words.
+// It sits where the guide card sits, below a lore or unlock card when one is up, and below the boss's bar in a boss fight; toasts under it step down while it shows.
+const BAN_H = 52;
+function bannerTop() {
+  let y = 74; const lo = $('lore'), tu = $('tut');
+  if (lo && !lo.hidden) y = Math.max(y, Math.round(lo.getBoundingClientRect().bottom) + 4);
+  if (tu && !tu.hidden) y = Math.max(y, Math.round(tu.getBoundingClientRect().bottom) + 4);
+  const bb = G.mode === 'dungeon' && (G.boss && G.boss.aggro && !G.boss.dead || G.mini && !G.mini.dead && G.mini.aggro);
+  if (bb) y = Math.max(y, Math.max(92, (UI.loreB || 0) + 26) + 18);   // the boss bar (drawn at 92 px, or under the lore card) and its name above it
+  return Math.min(y, Math.round(innerHeight * 0.3));
+}
+function bannerReflow() { const el = $('banner'); if (el && el.classList.contains('show')) el.style.setProperty('--bant', bannerTop() + 'px'); }   // a card that comes up under a showing strip pushes it down
+function bannerFit(el) {   // shrink the type until the words fit the strip: the words are never cut
+  const b = el.children[0], i = el.children[1]; b.style.fontSize = i.style.fontSize = '';
+  for (let n = 0; n < 6 && el.scrollHeight > BAN_H + 0.5; n++) { b.style.fontSize = (20 - n) + 'px'; i.style.fontSize = (12.5 - n * 0.5) + 'px'; }
+}
+function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.remove('plq'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.toggle('one', !b);
+  const y = bannerTop(); el.style.setProperty('--bant', y + 'px'); el.classList.remove('show'); bannerFit(el); void el.offsetWidth; el.classList.add('show');
+  const tt = parseFloat(getComputedStyle($('toasts')).top) || 132; document.body.style.setProperty('--bano', Math.max(0, y + BAN_H + 4 - tt) + 'px'); document.body.classList.add('banon');
+  clearTimeout(bannerT); bannerT = setTimeout(() => { el.classList.remove('show'); document.body.classList.remove('banon'); }, 2600); }
 
 /* ---- audio ---- */
 let actx = null, nbuf = null; const lastSfx = {};
@@ -108,6 +127,7 @@ function sfx(n) {
       case 'legend': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, 0, i * 0.09)); break;
       case 'level': [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'square', 0.05, 0, i * 0.08)); break;
       case 'boom': noise(0.32, 0.22, 420); tone(90, 0.25, 'sine', 0.12, 40); break;
+      case 'crack': noise(0.16, 0.14, 900); noise(0.06, 0.08, 2600); tone(120, 0.08, 'square', 0.04, 60); break;   // 3.14: a standing piece breaks
       case 'cast': tone(380, 0.14, 'sine', 0.06, 900); break;
       case 'zap': tone(1400, 0.1, 'sawtooth', 0.04, 200); noise(0.08, 0.06, 5000); break;
       case 'ice': tone(1800, 0.22, 'sine', 0.06, 500); noise(0.15, 0.05, 6000); break;
@@ -194,12 +214,12 @@ function openPanel(tab) { UI.undo = []; UI.undoSk = [];
   $('panel').hidden = false; $('closeP').hidden = G.mode === 'camp';
   UI.confirm = null; renderPanel();
 }
-function closePanel() { if (G.mode === 'camp') return; for (const it of P.inv) delete it.nw; $('panel').hidden = true; closeSheet(); G.paused = !!UI.modal; recalc(); bagScan(); for (const g of G.items) if (g.k === 'item') g.v = undefined; hudDirty(); saveLocal(); if (G.tut) tutShow(); }
+function closePanel() { UI.lvlHead = ''; if (G.mode === 'camp') return; for (const it of P.inv) delete it.nw; $('panel').hidden = true; closeSheet(); G.paused = !!UI.modal; recalc(); bagScan(); for (const g of G.items) if (g.k === 'item') g.v = undefined; hudDirty(); saveLocal(); if (G.tut) tutShow(); }
 function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden = true; }
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  const body = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
+  const body = (G.tut ? tutPanelHint() : '') + (UI.lvlHead && (UI.tab === 'skills' || UI.tab === 'hero') ? `<p class="lvlhead">${esc(UI.lvlHead)}</p>` : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
   $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && (storyNew() || ledgerDot())) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = body;
@@ -530,6 +550,9 @@ const ACT = {
   details() { UI.det = !UI.det; },
   note36() { delete P.note36; },
   unlok() { unlockDone(); return 'none'; },
+  bellring() { bellAnswer(true); closeModal(); return 'none'; },
+  bellleave() { bellAnswer(false); closeModal(); return 'none'; },
+  unlgo(d) { unlockDone(); if (G.mode === 'dungeon' || G.mode === 'camp') openPanel(d.t); return 'none'; },
   unlokall() { P.unq = []; },
   // Reroll one stat line: another family than the piece already carries, drawn the way a drop for this hero is.
   ench(d) {
@@ -722,15 +745,18 @@ function tutHide() { UI.unl = null; $('tut').classList.remove('unl'); $('tut').h
 /* ---- a system opens: its one sentence on the tutorial's parchment, at the top of the dungeon or on the Camp tab ---- */
 function unlockTick(dt) {
   if (G.tut || !P || !P.unq) return;
-  if (UI.unl) { UI.unl.t -= dt; if (UI.unl.t <= 0) unlockDone(); return; }
+  if (UI.unl) return;   // 3.14: held until tapped
   if (!P.unq.length || !$('lore').hidden || !$('tut').hidden) return;
   UI.unlGap = (UI.unlGap || 0) - dt; if (UI.unlGap > 0) return;
   const k = P.unq[0], I = unlockInfo(k); if (!I) { P.unq.shift(); return; }
-  UI.unl = { k, t: 11 }; const el = $('tut');
-  el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><button type="button" data-act="unlok">Got it</button>`;
+  UI.unl = { k }; const el = $('tut'), go = unlockTab(k);
+  el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><div class="unlrow">${go ? `<button type="button" class="unlgo" data-act="unlgo" data-t="${go[0]}">Open ${go[1]}</button>` : ''}<button type="button" data-act="unlok">Got it</button></div>`;
   el.classList.add('unl'); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx('rare');
-  document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px');
+  document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px'); bannerReflow();
 }
+// 3.14: the tab where a newly opened thing lives, when that tab can be opened from where the hero is (camp-only tabs from the dungeon: no button)
+const UNLOCK_TAB = { skill2: 'skills', card: 'bag', points: 'skills', asMagic: 'bag', runes: 'skills', schools: 'skills', sock: 'gems', talents: 'skills', sets: 'bag', ember: 'bag', paragon: 'hero', forge: 'forge', trade: 'trade', shop: 'trade', gamble: 'trade', codex: 'camp', cx2: 'camp', cx3: 'camp', rifts: 'camp', daily: 'camp' };
+function unlockTab(k) { const t = UNLOCK_TAB[k]; if (!t || !P) return null; const T = tabsFor().find(x => x[0] === t); return T || null; }
 function unlockDone() { const U = UI.unl; if (U && P && P.unq) { const i = P.unq.indexOf(U.k); if (i >= 0) P.unq.splice(i, 1); } tutHide(); document.body.classList.remove('unlon'); UI.unlGap = 1.2; }
 function unlockNotes() {
   if (!P.unq || !P.unq.length) return '';
@@ -747,10 +773,10 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } if (UI.modal.kind === 'bell' && G.omen && G.omen.ask === 2) G.omen.ask = 0;   /* 3.14: closed without a choice: left as it is */ UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
-  return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
+  return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') + tg('ptsOpen', 'Open Skills after a fight when you have points', '') +
     (all ? lootOptRows() : '') + (all ? tg('pixel', 'Classic pixel sprites', 'Show the original pixel heroes, monsters and plain panels in place of the painted ones.') + tg('still', 'Four-pose monsters', 'Turn off the painted animation frames and use the older four poses moved by code.') + tg('far', 'Wider view', 'Pull the view back to where it sat before 2.9. You see more of the room; everything is smaller.') : '');
 }
 function optLog() { return `<div class="tog"><div>Record the play log<small>Turn off to stop recording. What is already recorded stays until you erase it.</small></div><button type="button" class="mini" data-act="toggle" data-k="log">${logOn() ? 'On' : 'Off'}</button></div>`; }
@@ -778,6 +804,7 @@ function renderModal() {
   } else if (M.kind === 'read') { h = readHTML();
   } else if (M.kind === 'fin') { h = finModalHTML(M);
   } else if (M.kind === 'charge') { h = chargeModalHTML(M);
+  } else if (M.kind === 'bell') { h = bellModalHTML();
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
@@ -857,7 +884,7 @@ function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { UI.runMsg = ''; G.run = null; }   // 3.13: the receipt at the fire says what the run brought up (03i-camp.js)
   const came = G.mode === 'dungeon' || G.mode === 'dead'; try { if (P.story && !G.tut) rcArrive(came, G.mode === 'dead'); } catch (e) { /* the receipt is optional */ } UI.fireHint = 0; fireSnd.arrive = 1; if (G.run) G.run.boons = null; UI.boon = null;
   if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }
-  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
+  G.mode = 'camp'; G.pl = null; G.paused = false; G.lvlOpen = null; UI.lvlHead = ''; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; deathSceneOff(); $('title').hidden = true;
@@ -910,7 +937,7 @@ function deathDraw(cv) {
   if (D && D[0] && D[0].length) body = heroFrame(A, D[0][D[0].length - 1]);
   if (body) x.drawImage(body, 0, -Z * 0.15, Z, Z);   // the last death frame lies in the bottom third of its cell: lift it onto the shadow
   else { const b = heroArt(0); if (b) { x.save(); x.translate(Z / 2, Z * 0.56); x.rotate(1.43); x.drawImage(b, -Z * 0.39, -Z * 0.39, Z * 0.78, Z * 0.78); x.restore(); } }
-  const w = icon(E.weapon); if (w) lay(w, Z * 0.7, Z * 0.79, Z * 0.36, 0.5, 0.75, glow(E.weapon));
+  const w = icon(E.weapon); if (w) lay(w, Z * 0.7, Z * 0.79, Z * 0.36 * wpnLen(E.weapon), 0.5, 0.75, glow(E.weapon));
 }
 function refreshHud() {
   _hudDirty = false;

@@ -235,8 +235,9 @@ if __name__ == '__main__':
     # ---- A2.10 boss bar face, plaque banner, no banner over the entrance
     def bossbar():
         ev("__hero(5,'warrior'); P.story.b[5]=0; __enter(5); hideLore&&hideLore()"); settle(page); ev("sceneLoad('faces'); sceneLoad('trophies')"); settle(page, 0.6); ev("__bossAt(5)")
-        r = ev("(()=>{ update(1/30); const on=!!FL.intro; banner('The Crypt','Floor 5'); const shown=$('banner').classList.contains('show'); let n=0; while(FL.intro && n<400){ update(1/30); n++; } return {on, shown, after: $('banner').classList.contains('show'), plq: $('banner').classList.contains('plq')}; })()")
-        chk('a banner asked for during the entrance waits, then shows on the plaque', r['on'] and not r['shown'] and r['after'] and r['plq'], r)
+        r = ev("(()=>{ update(1/30); const on=!!FL.intro; banner('The Crypt','Floor 5'); const shown=$('banner').classList.contains('show'); let n=0; while(FL.intro && n<400){ update(1/30); n++; } return {on, shown, after: $('banner').classList.contains('show'), plq: $('banner').classList.contains('plq'), h: $('banner').getBoundingClientRect().height}; })()")
+        # 3.14: every banner is the slim strip under the HUD now; the painted plaque (127 px tall at 390) is no longer used for banners
+        chk('a banner asked for during the entrance waits, then shows (as the 3.14 strip, not the plaque)', r['on'] and not r['shown'] and r['after'] and not r['plq'] and r['h'] <= 52, r)
         page.wait_for_timeout(500); page.screenshot(path='shots/sight-banner.png'); settle(page, 0.6)
         r = ev("(()=>{ const o=__spy(()=>drawHud()); return o.di.includes(SCENES.faces&&SCENES.faces.im) && o.di.includes(UI_RING); })()")
         chk("the boss bar carries the Bone King's face in the bronze ring", r, r); shot('bossbar')

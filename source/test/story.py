@@ -7,6 +7,9 @@ window.__errs = [];
 // 3.7: zone cards hold the world for 2.4 s of game time; the harness lays floors out for tests and the bot, so it uses the plain banner (test/place.py puts the card back)
 window.__zoneCard = window.__zoneCard || zoneCard; zoneCard = function(zi, a, b){ banner(a, b); };
 // a hero strong enough to test a floor's rule rather than its balance
+// 3.14: after a fight that brought a level with points, the game opens the pause panel by itself; the harness plays on as a player who has turned that off (test/fix14.py puts it back)
+window.__lvlAfter = window.__lvlAfter || (typeof lvlAfterFight === 'function' ? lvlAfterFight : null); if (window.__lvlAfter) lvlAfterFight = function(){ G.lvlOpen = null; };
+window.__bellAsk = window.__bellAsk || (typeof bellAsk === 'function' ? bellAsk : null); if (window.__bellAsk) bellAsk = function(){ if (G.omen && G.omen.id === 'bell') G.omen.ask = 0; return false; };   // 3.14: as in test/run.py
 window.__hero = function(f, origin){
   if(!P || P.origin!==(origin||'warrior')) newCharacter(origin||'warrior');
   P.story.intro=1; P.tut=1; P.level=Math.min(40,f+10); P.attr.str=40+f*10; P.attr.vit=40+f*10; P.attr.dex=20+f*3; P.maxFloor=Math.max(P.maxFloor,f); P.pts=0;

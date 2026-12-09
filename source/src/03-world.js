@@ -126,7 +126,7 @@ function dressFloor(m) {
   scenePlace(m, busy);   // 3.10: one room where something is plainly wrong (its own random stream)
   const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
   const R2 = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x0B0D1E5) >>> 0);   // 3.10.1: old remains' own stream
-  let prev = -1;
+  let prev = -1; const s0 = S.length;   // 3.14: the room pieces start here (a scene's are before)
   for (const r of m.rooms) {
     if (m.scene && r === m.scene.room) { m.kinds.push('scene'); continue; }
     if (r.boss) { // the lair: four tall pieces two tiles in from the corners, and the zone's mark under the boss
@@ -163,7 +163,9 @@ function dressFloor(m) {
     }
     oldRemains(m, r, kd.k, R2, clear, busy, mineG);
   }
+  const s1 = S.length;
   companyDress(m);   // 3.11: a token's few pieces
+  breakSetup(m, s0, s1, busy);   // 3.14: which pieces stand in the way (03j-break.js)   // 3.11: a token's few pieces
 }
 // 3.10.1: old remains, rare room dressing: one long-dead body of the zone's own monsters (its last death frame, darkened) in an ossuary, a den, a prison or a tomb.
 // Its own random stream (R2), so the rest of the dressing is exactly as before; painted only, and only with animated monsters on.
@@ -238,7 +240,7 @@ function startFloor(f, rift, tut) {
   storyLeave(); if (!rift && !tut) storyFloor(f);
   if (!tut) dressFloor(m); else m.dressG = m.dressS = [];
   m.px = -1; updateVis(true);
-  if (!rift) P.maxFloor = Math.max(P.maxFloor, f);
+  if (!rift) { P.maxFloor = Math.max(P.maxFloor, f); if (P.story && P.story.door && f >= P.story.door) P.story.door = 0; }   // 3.14: arrived: what opens on this floor opens now
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else { tutHide(); unlockCheck(); }
   bagScan();
   saveLocal();
@@ -266,10 +268,18 @@ function spawnEnemy(key, x, y, f, elite, bossDef) {
   G.ens.push(e);
   return e;
 }
+// 3.14: a floor boss met by a hero above the usual level for its floor has more life and hits harder: +12.5% life and +5% damage a level over, up to x3 and x1.6.
+// The usual level is the level bot runs arrive with (3.14 build log: 7, 12, 18, 23, 28 on floors 5 to 25); deeper bosses go by f * 1.1 + 1.5, up to the cap. No random calls.
+// The steps are gentle because the measured time to kill hardly falls with level (gear decides it); the plan's suggested x3 / x1.6 at +6 doubled and tripled fights that
+// already ran 60-200 s (BUILD314.md, item 4). The lead can tune the four numbers here.
+const BOSS_USUAL = { 5: 7, 10: 12, 15: 18, 20: 23, 25: 28 }, BOSS_HP_STEP = 0.125, BOSS_DMG_STEP = 0.05, BOSS_HP_CAP = 3, BOSS_DMG_CAP = 1.6;
+function bossUsual(f) { return BOSS_USUAL[f] || Math.min(LVL_CAP, Math.floor(f * 1.1 + 1.5)); }
+function bossScale(f) { const over = Math.max(0, (P ? P.level : 0) - bossUsual(f)); return { hp: Math.min(BOSS_HP_CAP, 1 + over * BOSS_HP_STEP), dmg: Math.min(BOSS_DMG_CAP, 1 + over * BOSS_DMG_STEP) }; }
 function spawnBoss(f, x, y) {
   const fin = f === LAST_FLOOR, idx = (f / 5 - 1) % BOSSES.length, d = fin ? FINAL_BOSS : BOSSES[idx], tier = fin ? 0 : Math.floor((f / 5 - 1) / BOSSES.length);
   const e = spawnEnemy('boss', x, y, f, 0, d);
   e.boss = true; e.moveI = 0; e.cd = 3; if (fin) e.fin = true;
+  { const k = bossScale(f); e.hpMul = k.hp; e.dmgMul = k.dmg; e.maxHp *= k.hp; e.hp = e.maxHp; e.dmg *= k.dmg; }   // 3.14: set once, here; a level gained mid-fight changes nothing
   if (tier > 0) { e.name = 'Abyssal ' + d.name.replace('The ', ''); e.mods = [pick(['swift', 'mighty', 'regen', 'frost'])]; if (e.mods[0] === 'swift') e.spd *= 1.3; if (e.mods[0] === 'mighty') e.dmg *= 1.3; }
   G.boss = e;
 }
@@ -277,7 +287,8 @@ function spawnBoss(f, x, y) {
 /* ---- map queries ---- */
 function solid(x, y) { const m = G.map; x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= m.w || y >= m.h || m.t[y * m.w + x] === 0; }
 function freeAt(x, y, r) { return !solid(x - r, y - r) && !solid(x + r, y - r) && !solid(x - r, y + r) && !solid(x + r, y + r); }
-function moveEnt(e, dx, dy) { const r = e.r * 0.8; let moved = false; if (dx && freeAt(e.x + dx, e.y, r)) { e.x += dx; moved = true; } if (dy && freeAt(e.x, e.y + dy, r)) { e.y += dy; moved = true; } return moved; }
+function moveEnt(e, dx, dy) { const bk = G.map && G.map.blkN && breakOn(), x0 = e.x, y0 = e.y; if (bk) { const k = rubbleSlow(e); dx *= k; dy *= k; }   // 3.14: rubble slows, standing pieces are walked round
+  const r = e.r * 0.8; let moved = false; if (dx && freeAt(e.x + dx, e.y, r)) { e.x += dx; moved = true; } if (dy && freeAt(e.x, e.y + dy, r)) { e.y += dy; moved = true; } if (moved && bk) brkPush(e, x0, y0, dx, dy); return moved; }
 function los(x0, y0, x1, y1) {
   // exact grid walk: true when no wall tile lies strictly between the two points' tiles
   const m = G.map; let x = Math.floor(x0), y = Math.floor(y0); const ex = Math.floor(x1), ey = Math.floor(y1);
@@ -429,7 +440,8 @@ function explodeTnt(x, y) {
 // Past 4 tiles none can reach the spot (a blast hurts within 2 and sets off another barrel within 2.5, and every barrel left is itself past 4).
 const TNT_SAFE = 4;
 function tntSafe(x, y) { let n = 0; for (const p of G.props) if (p.k === 'tnt' && dist(x, y, p.x, p.y) <= TNT_SAFE) { p.k = 'barrel'; n++; } return n; }
-function breakProps(x, y, r) {
+function breakProps(x, y, r, hit) {   // 3.14 hit: an ordinary blow (a standing piece takes two); otherwise a blast (one)
+  pieceHit(x, y, r, hit ? 1 : 99);
   for (const c of cracksOf(G.map)) if (!c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) crackOpen(c);   // the vault's crack and the niche's
   for (const p of G.props) {
     if ((p.k !== 'barrel' && p.k !== 'tnt') || p.gone || dist(x, y, p.x, p.y) >= r + 0.3) continue;
@@ -442,6 +454,20 @@ function breakProps(x, y, r) {
   }
   G.props = G.props.filter(p => !p.gone);
 }
+// 3.14: a level that brings points to spend does not stop the fight. When the fight is over (no boss or champion fighting, nothing awake within 8 tiles for 1.5 s,
+// nothing else open, not the tutorial) the pause panel opens once on the tab with the points. One opening per batch of levels; spent or not, the same points never open it twice.
+function lvlPts() { return { sk: (P.sp > 0 && opened('points')) || talentsOpen() > 0, hero: P.pts > 0 }; }
+function lvlPend() { const p = lvlPts(); if (G.tut || G.mode !== 'dungeon' || !(p.sk || p.hero)) return; G.lvlOpen = G.lvlOpen || { q: 0 }; }
+function lvlAfterFight(dt) {
+  const w = G.lvlOpen; if (!w) return;
+  const p = lvlPts(); if (S.ptsOpen === false || G.tut || !(p.sk || p.hero)) { G.lvlOpen = null; return; }
+  const pl = G.pl; if (!pl || pl.dead) return;
+  const fight = (G.boss && !G.boss.dead && G.boss.aggro) || (G.mini && !G.mini.dead && G.mini.aggro) || G.ens.some(e => !e.dead && e.aggro && !e.sleep && dist(e.x, e.y, pl.x, pl.y) < 8);
+  const busy = UI.modal || UI.sheet || !$('panel').hidden || FL.card || FL.intro;
+  if (fight || busy) { w.q = 0; return; }
+  w.q += dt; if (w.q < 1.5) return;
+  G.lvlOpen = null; UI.lvlHead = 'Level ' + P.level + '. Points to spend.'; $('banner').classList.remove('show'); openPanel(p.sk ? 'skills' : 'hero');
+}
 function gainXp(v) {
   v *= (1 + G.st.xp / 100) * (buffOn('wisdom') ? 1.5 : 1) * (1 + 0.25 * (G.dread || 0));
   let up = false;
@@ -450,7 +476,7 @@ function gainXp(v) {
     while (P.level < LVL_CAP && P.xp >= xpNeed(P.level)) { P.xp -= xpNeed(P.level); P.level++; P.pts += 5; P.sp += 1; up = true; }
     if (P.level >= LVL_CAP) { v = P.xp; P.xp = 0; }
   }
-  if (up) { if (P.autoAttr) autoAttr(); unlockCheck(); recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); banner('Level ' + P.level, TALENTS.some(t => t.lvl === P.level) && opened('talents') ? 'A talent to choose, in Skills' : P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : !opened('points') ? (P.autoAttr ? 'You grow stronger' : 'Attribute points to spend') : P.autoAttr ? 'A skill point to spend' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
+  if (up) { if (P.autoAttr) autoAttr(); unlockCheck(); recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); lvlPend(); banner('Level ' + P.level, TALENTS.some(t => t.lvl === P.level) && opened('talents') ? 'A talent to choose, in Skills' : P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : !opened('points') ? (P.autoAttr ? 'You grow stronger' : 'Attribute points to spend') : P.autoAttr ? 'A skill point to spend' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
   if (P.level >= LVL_CAP && v > 0) {
     const pg = P.pg; pg.xp += v; let pu = false;
     while (pg.xp >= pgNeed(pg.lvl)) { pg.xp -= pgNeed(pg.lvl); pg.lvl++; pg.pts++; pu = true; }
@@ -627,7 +653,7 @@ function killEnemy(e, o) {
     if (G.rift) riftComplete(e);
     else {
       const hold = e.fin && !P.story.end;   // the first time, the stair below stays shut until a choice is made at the Flame
-      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1); }
+      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; if (f + 1 > P.maxFloor) P.story.door = f + 1; P.maxFloor = Math.max(P.maxFloor, f + 1); }   // 3.14: the floor below is open, not yet reached
       if (f >= 10) gainKey(1);
       if (f >= 20 && (P.dread || 0) >= P.dreadMax && P.dreadMax < 10) { P.dreadMax++; toast('Dread ' + ROMAN[P.dreadMax] + ' unlocked at camp', '#ff7a5a'); }
       banner(e.fin ? 'The Last Lantern kneels' : bossName(e) + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
@@ -965,7 +991,7 @@ function meleeArc(range, arc, fn) {
     let da = Math.atan2(e.y - pl.y, e.x - pl.x) - pl.dir; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (d < 0.5 || Math.abs(da) < arc / 2) { fn(e); n++; }
   }
-  breakProps(pl.x + Math.cos(pl.dir) * range * 0.6, pl.y + Math.sin(pl.dir) * range * 0.6, range * 0.6);
+  breakProps(pl.x + Math.cos(pl.dir) * range * 0.6, pl.y + Math.sin(pl.dir) * range * 0.6, range * 0.6, true);
   return n;
 }
 function evade() {
@@ -1088,7 +1114,8 @@ function updatePlayer(dt) {
     if (tgt && st.proj && !los(pl.x, pl.y, tgt.x, tgt.y)) tgt = null;
     // nothing to fight: aim at a barrel instead. Plain ones are struck on their own; the explosive kind only when the attack button is held, and from as far as the weapon reaches.
     let barrel = null;
-    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } }
+    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } if (!barrel) barrel = pieceAim(pl, br, st.proj, input.attack); }   // 3.14: a standing piece, as a plain barrel
+    pl.aimPiece = barrel && barrel.solid ? barrel : null;
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
@@ -1104,7 +1131,7 @@ function basicHit() {
   if (st.proj) {
     sfx('cast');
     G.projs.push({
-      x: pl.x + Math.cos(pl.dir) * 0.4, y: pl.y + Math.sin(pl.dir) * 0.4, vx: Math.cos(pl.dir) * 12, vy: Math.sin(pl.dir) * 12, r: 0.18, life: 0.75, own: 'p', col: '#9fe8e0', side: 0,
+      x: pl.x + Math.cos(pl.dir) * 0.4, y: pl.y + Math.sin(pl.dir) * 0.4, vx: Math.cos(pl.dir) * 12, vy: Math.sin(pl.dir) * 12, r: 0.18, life: 0.75, own: 'p', col: '#9fe8e0', side: 0, piece: pl.aimPiece || null,
       hit: e => {
         playerHit(e, 1, { basic: 1 }); if (buffOn('backstab')) G.pl.buffs.backstab.t = 0;
         if (st.pw.storm) { const hit = new Set([e]), pts = [[e.x, e.y]]; let c = e; for (let i = 0; i < 2; i++) { let nb = null, bd = 4; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(c.x, c.y, t.x, t.y); if (d < bd) { bd = d; nb = t; } } if (!nb) break; hit.add(nb); pts.push([nb.x, nb.y]); playerHit(nb, 0.7, { conv: 'light', noProc: 1 }); c = nb; } if (pts.length > 1) G.fx.push({ k: 'bolt', pts, t: 0, dur: 0.2, col: ELCOL.light }); }
@@ -1390,6 +1417,7 @@ function updateProjs(dt) {
         if (p.pierce) { if (!p.seen) p.seen = new Set(); if (p.seen.has(e)) continue; p.seen.add(e); p.hit(e); }
         else { p.dead = true; p.hit(e); break; }
       }
+      if (!p.dead && p.piece && p.piece.solid && dist(p.x, p.y, p.piece.x, p.piece.y) < 0.45) { p.dead = true; pieceHit(p.piece.x, p.piece.y, 0.05, 1); }   // 3.14: only a shot aimed at a piece strikes it; others fly past
       if (!p.dead) for (const b of G.props) if ((b.k === 'barrel' || b.k === 'tnt') && dist(p.x, p.y, b.x, b.y) < 0.45) { if (!p.pierce) p.dead = true; if (p.wall) p.wall(p.x, p.y); else breakProps(b.x, b.y, 0.3); break; }
     } else if (!pl.dead && dist(p.x, p.y, pl.x, pl.y) < pl.r + p.r) { p.dead = true; hurtPlayer(p.dmg, p.el, p.src, { ranged: 1 }); }
     else if (G.allies.length) { for (const a of G.allies) if (!a.dead && !a.inv && dist(p.x, p.y, a.x, a.y) < a.r + p.r) { p.dead = true; hurtAlly(a, p.dmg, p.src); break; } }
@@ -1477,7 +1505,9 @@ function update(dt) {
   G.time += dt;
   if (G.mode !== 'dungeon' || G.paused) return;
   if (zoneHold(dt)) return;     // a zone card is up: the world waits
+  if (bellAsk()) return;     // 3.14: the bell floor's choice is up (or about to be): the world waits
   unlockTick(dt);
+  lvlAfterFight(dt);   // 3.14
   if (G.stop > 0) { G.stop -= dt; return; }
   if (flairIntro(dt)) return;     // a boss is making its entrance: the world waits
   dt *= flairSlow(dt);

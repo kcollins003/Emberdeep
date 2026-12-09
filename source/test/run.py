@@ -5,6 +5,10 @@ BOT = r'''
 window.__zoneCard = window.__zoneCard || zoneCard; zoneCard = function(zi, a, b){ banner(a, b); };
 // 3.9: the game opens an omen's rule (first visit) and the first echo ever by itself, paused; the harness plays on as a player who closes it at once (test/voices.py puts it back)
 window.__readAuto = window.__readAuto || (typeof readAuto === 'function' ? readAuto : null); if (window.__readAuto) readAuto = function(){ return false; };
+// 3.14: the bell floor asks first (a card, the world held); the harness answers "Leave it" at once, so the floor plays as in 3.13 (test/fix14.py puts it back)
+// 3.14: after a fight that brought a level with points, the game opens the pause panel by itself; the harness plays on as a player who has turned that off (test/fix14.py puts it back)
+window.__lvlAfter = window.__lvlAfter || (typeof lvlAfterFight === 'function' ? lvlAfterFight : null); if (window.__lvlAfter) lvlAfterFight = function(){ G.lvlOpen = null; };
+window.__bellAsk = window.__bellAsk || (typeof bellAsk === 'function' ? bellAsk : null); if (window.__bellAsk) bellAsk = function(){ if (G.omen && G.omen.id === 'bell') G.omen.ask = 0; return false; };
 window.__bfsStep = function(tx, ty){
   const m=G.map, pl=G.pl, W=m.w, sx=Math.floor(pl.x), sy=Math.floor(pl.y), gx=Math.floor(tx), gy=Math.floor(ty);
   if(sx===gx&&sy===gy) return [tx-pl.x, ty-pl.y];

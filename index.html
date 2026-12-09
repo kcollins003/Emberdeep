@@ -78,15 +78,18 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #toasts { position: fixed; left: 10px; top: 132px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; max-width: 62%; }
 #toasts div { background: rgba(10, 7, 6, .78); padding: 2px 7px; font-size: 16px; border-left: 3px solid currentColor; animation: toast 2.8s forwards; }
 @keyframes toast { 0% { opacity: 0; transform: translateX(-8px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
-#banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; opacity: 0; padding: 0 16px; }
-#banner b { display: block; font: 400 40px/1.05 var(--display); color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 24px rgba(226, 98, 43, .7); text-wrap: balance; }
-#banner i { display: block; font-style: normal; color: var(--bone); font-size: 17px; text-shadow: 0 1px 0 #000, 0 0 6px #000; margin-top: 4px; }
+/* 3.14: a slim strip in the top band under the HUD, never over the fight (top set by banner(): under the guide/lore card or the boss bar when they are up) */
+#banner { position: fixed; left: 10px; right: 104px; max-width: 340px; top: calc(env(safe-area-inset-top, 0px) + var(--bant, 74px)); max-height: 52px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1px; text-align: left; pointer-events: none; opacity: 0; padding: 4px 10px 5px; background: linear-gradient(90deg, rgba(16, 11, 9, .94), rgba(16, 11, 9, .84)); border: 1px solid #6b4a23; border-left: 3px solid var(--gold); border-radius: 3px; box-shadow: 0 3px 10px rgba(0, 0, 0, .55); }
+#banner b { display: block; font: 400 21px/1 var(--display); color: var(--gold); text-shadow: 0 1px 0 #000; }
+#banner i { display: block; font-style: normal; color: var(--bone); font-size: 13px; line-height: 1.12; text-shadow: 0 1px 0 #000; margin-top: 1px; }
+#banner.one i { display: none; }
 #banner.show { opacity: 1; animation: banner 2.6s ease-out forwards; }
+body.banon #toasts { transform: translateY(var(--bano, 0px)); }
 /* 3.10.1: the banner on the painted plaque (the boss entrance's), sized to frame the words */
 body.art #banner.plq { right: 0; left: 0; margin: 0 auto; width: min(390px, 96vw); aspect-ratio: 760 / 228; padding: 5.5% 15% 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; background: var(--ui-banner) center / 100% 100% no-repeat; }
 body.art #banner.plq b { font-size: 27px; line-height: 1; text-shadow: 0 2px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.art #banner.plq i { font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@keyframes banner { 0% { opacity: 0; transform: scale(1.25); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes banner { 0% { opacity: 0; transform: translateY(-6px); } 10% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---- title / death ---- */
 #title, #death { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; }
@@ -240,7 +243,6 @@ body.pad button:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
 #tut.pop { animation: tutpop .35s ease-out; }
 @keyframes tutpop { from { transform: translateY(-6px); opacity: 0; border-left-color: #fff; } }
 body.tuton #toasts { top: var(--tutb, 260px); }
-body.tuton #banner { top: 47%; }
 body.lefty #tut { left: 10px; }
 .hl { animation: hl 1s ease-in-out infinite; outline: 2px solid var(--gold); outline-offset: 2px; }
 @keyframes hl { 50% { outline-color: #fff3b0; outline-offset: 6px; box-shadow: 0 0 18px rgba(224, 178, 60, .8); } }
@@ -329,7 +331,6 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #lore i { font-style: normal; font-size: 14px; color: var(--dim); }
 #lore.pop { animation: tutpop .35s ease-out; }
 body.loreon #toasts { top: var(--loreb, 260px); }
-body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 64px)); }      /* below a line or two of toasts, not on them */
 .dbar { height: 8px; background: #120d0b; border: 1px solid #33281f; }
 .dbar i { display: block; height: 100%; background: linear-gradient(90deg, #a8261d, #e2622b, #ffd27a); }
 .chap { padding: 0; gap: 0; }
@@ -469,7 +470,6 @@ body.art #tip { border: 1px solid transparent; border-image: var(--ui-parch) 26 
 body.art #tip b { color: #3a1a0a; } body.art #tip p { color: #2a1c10; } body.art #tip small { color: #5a4630; }
 body.art #tip .upc { color: #2f6a10; } body.art #tip .dnc { color: #9a1c12; }
 body.art #toasts div { border-radius: 3px; }
-#banner i { font-size: 16px; }
 /* the portrait breathes */
 @keyframes dollBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.022); } }
 .doll img { animation: dollBreathe 3.4s ease-in-out infinite; transform-origin: 50% 93%; }
@@ -880,6 +880,15 @@ body.art #campbar { border-top: 0; box-shadow: 0 -8px 12px rgba(19, 14, 12, .9);
 .fflare b:nth-child(5) { --bx: -52px; --by: -40px; } .fflare b:nth-child(6) { --bx: 8px; --by: -60px; } .fflare b:nth-child(7) { --bx: 30px; --by: -104px; } .fflare b:nth-child(8) { --bx: -26px; --by: -110px; }
 @keyframes fburst { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--bx), var(--by)); } }
 @media (prefers-reduced-motion: reduce) { .fflare, .fsmoke, .campscene.fire-pulse .fcover, .campscene.fire-pulse .cfire { animation: none; } .campscene.fire-flare .fdim { display: none; } }
+
+/* 3.14: an opened system's card holds until tapped, with a way to the tab where the new thing lives */
+#tut .unlrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+#tut button.unlgo { text-decoration: none; padding: 6px 12px; margin-top: 3px; border: 1px solid #c9a04a; border-radius: 4px; color: #2a1a0c; background: rgba(224, 178, 60, .35); font-weight: 700; }
+/* 3.14: the bell floor's choice */
+#mcard .bellask { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+#mcard .bellask .btn { text-align: left; }
+/* 3.14: the pause panel opened after a fight that brought a level */
+#pbody .lvlhead { margin: 0 0 8px; font: 400 22px/1.1 var(--display); color: var(--gold); }
 
 </style>
 </head>
@@ -1404,7 +1413,7 @@ const CAP_LIP = [0.2, 0.2, 0.26, 0.19, 0.26];
 const CAMP_SPOTS = [['forge', 'Forge', 18, 27, 26, 30, 'forge'], ['trade', 'Trader', 80, 32, 33, 34, 'trade'], ['bag', 'Pack', 35, 46, 20, 14], ['stash', 'Stash', 13, 64, 25, 21], ['chron', 'Chronicle', 81, 60, 24, 27], ['hall', 'Trophies', 51, 24, 18, 16, '', 'feats']];   // 3.8: the eighth item names a modal (the trophy hall); shown only when the hall exists and holds a trophy
 
 /* ---- refinement: tutorial, guide, feats ---- */
-const VERSION = '3.13.2';
+const VERSION = '3.14.0';
 const GUIDE = [
   ['Controls', `<p><b>Touch.</b> Drag anywhere to move. Strike swings, the four runes are skills, Roll dodges, the flask heals. Tap the small map to enlarge it.</p><p><b>Keys.</b> WASD or arrows move, Space strikes, Shift rolls, 1 to 4 are skills, Q drinks, E takes stairs, B bag, C hero, K skills, Esc pauses.</p><p><b>Gamepad.</b> Left stick moves, A strikes, RT rolls, X Y B and RB are skills, LB drinks, D-pad up takes stairs, Start pauses. In menus the D-pad moves, A selects, B backs out and the bumpers change tab.</p>`],
   ['Fighting', `<p>Your hero strikes on their own when an enemy is in reach. Skills cost mana and have cooldowns. All damage, skills and minions included, comes from your weapon.</p><p><b>Roll</b> makes you untouchable for a moment and is ready again in about a second. A <b>red arc</b> warns that a monster is about to swing, a <b>red line</b> that it will charge, and a <b>circle on the ground</b> that a blast is coming.</p><p>The <b>flask</b> heals about half your life and cures poison and burning. It regains a charge every 14 kills and refills on each new floor.</p><p><b>Melee weapons</b> take 15% less damage and each swing that lands restores 2 mana.</p>`],
@@ -2904,7 +2913,7 @@ const xpNeed = l => 60 * l + 17 * l * l;
 const INV_MAX = 40, STASH_MAX = 60;
 
 let P = null;                    // persistent character
-let S = { auto: true, sfx: true, nums: true, music: true, juice: true, aflask: false, lefty: false, sort: 'best', autoEq: true, filt: 0, asMagic: false };  // settings
+let S = { auto: true, sfx: true, nums: true, music: true, juice: true, aflask: false, lefty: false, sort: 'best', autoEq: true, filt: 0, asMagic: false, ptsOpen: true };  // settings (3.14 ptsOpen: the pause panel opens after a fight when a level brought points)
 let _uid = 1;
 const uid = () => (Date.now() % 1e9) * 1000 + (_uid++ % 1000);
 
@@ -2953,7 +2962,7 @@ function isEmber(it) { return !!it && it.aff.some(a => a.e); }
 // Hooks for the pacing table (Part C): what the hero has opened. k: 'set' (set drops), 'sock' (sockets on drops), 'gamble', 'ember' (Ember-touched), 'asMagic' (the auto-salvage switch).
 const EMBER_FLOOR = 16, SET_FLOOR = 15, FILTER_FLOOR = 6, ASMAGIC_FLOOR = 5, SCRAP_FLOOR = 3;
 // 'card' = the item card shows its numbers, stat lines and Details (Part C: verdict only on floor 1).
-function lootGate(k) { if (k === 'ember') return true;   // Ember-touched goes by the floor a piece drops on (EMBER_FLOOR); its card opens at the same floor
+function lootGate(k) {   // 3.14: Ember-touched also waits for its floor to be reached (a camp piece of item level 16 no longer burns before the card says so)
   return opened({ set: 'sets', asMagic: 'asMagic', card: 'card', sock: 'sock', gamble: 'gamble', ember: 'ember' }[k] || k); }
 /* ---- 3.6 pacing: each system opens at a deepest floor reached (Paragon at a level). [key, floor, title, the one sentence shown when it opens, level] ---- */
 const UNLOCKS = [
@@ -2985,7 +2994,10 @@ GUIDE.push(['What opens when', '<p>New heroes start simple. Each system opens th
 // notes that are not a system opening but use the same card
 const UNLOCK_NOTE = { filter: ['Loot filter', 'The loot filter is on: plain magic drops that are not an Upgrade now fall as scrap. Change it in the Bag.'] };
 function unlockFloor(k) { const u = UNLOCK_BY[k]; return u ? u[1] : 0; }
-function opened(k) { const u = UNLOCK_BY[k]; if (!u || !P) return true; return u[4] ? P.level >= u[4] : P.maxFloor >= u[1]; }
+// 3.14: the deepest floor the hero has stood on. A boss's fall opens the stair (maxFloor = f + 1) before the hero arrives there; P.story.door marks that floor until they do,
+// so a system whose floor is beyond the boss neither shows nor works, nor is announced, until the hero arrives on its floor (the runes seen on floor 5 in 3.13)
+function reachedFloor() { const d = P && P.story && P.story.door; return P ? P.maxFloor - (d && d >= P.maxFloor ? 1 : 0) : 0; }
+function opened(k) { const u = UNLOCK_BY[k]; if (!u || !P) return true; return u[4] ? P.level >= u[4] : reachedFloor() >= u[1]; }
 function lockText(k) { return 'Opens on floor ' + unlockFloor(k); }
 // the second skill each origin is given on floor 2
 const SKILL2 = { warrior: 'leap', rogue: 'knives', sorcerer: 'nova', conjurer: 'wolf' };
@@ -2996,7 +3008,7 @@ function unlockCheck(quiet) {
   for (const u of UNLOCKS) {
     if (P.unl[u[0]] || !opened(u[0])) continue; P.unl[u[0]] = 1;
     if (u[0] === 'skill2' && grantSkill2() && typeof hudDirty === 'function') hudDirty();
-    if (!quiet && (u[4] || u[1] >= P.maxFloor - 1) && !P.unq.includes(u[0])) P.unq.push(u[0]);
+    if (!quiet && (u[4] || u[1] >= reachedFloor() - 1) && !P.unq.includes(u[0])) P.unq.push(u[0]);
   }
 }
 function unlockQueue(k) { if (!P) return; P.unq = P.unq || []; if (!P.unq.includes(k)) P.unq.push(k); }
@@ -3114,7 +3126,7 @@ function codexLearn(it) {
   return true;
 }
 // a Codex slot opens at a max floor; a slot that already held a power when 3.6 arrived stays open (P.cxKeep)
-function cxOpen(i) { return !!P && (P.maxFloor >= CODEX_SLOTS[i][3] || !!(P.cxKeep && P.cxKeep[i])); }
+function cxOpen(i) { return !!P && (reachedFloor() >= CODEX_SLOTS[i][3] || !!(P.cxKeep && P.cxKeep[i])); }
 function codexCount() { return P.codex ? Object.keys(P.codex).filter(k => LEGEND_BY_POWER[k]).length : 0; }
 // +ranks to a school's skills from gear (at most 2), for the build as worn. They lift only skills the hero has learned, and may pass the usual top rank.
 let RK = {};
@@ -3609,7 +3621,7 @@ function dressFloor(m) {
   scenePlace(m, busy);   // 3.10: one room where something is plainly wrong (its own random stream)
   const clear = (x, y, r) => busy.every(b => dist(x, y, b[0], b[1]) >= b[2] + (r || 0)), S = m.dressS, Gd = m.dressG;
   const R2 = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x0B0D1E5) >>> 0);   // 3.10.1: old remains' own stream
-  let prev = -1;
+  let prev = -1; const s0 = S.length;   // 3.14: the room pieces start here (a scene's are before)
   for (const r of m.rooms) {
     if (m.scene && r === m.scene.room) { m.kinds.push('scene'); continue; }
     if (r.boss) { // the lair: four tall pieces two tiles in from the corners, and the zone's mark under the boss
@@ -3646,7 +3658,9 @@ function dressFloor(m) {
     }
     oldRemains(m, r, kd.k, R2, clear, busy, mineG);
   }
+  const s1 = S.length;
   companyDress(m);   // 3.11: a token's few pieces
+  breakSetup(m, s0, s1, busy);   // 3.14: which pieces stand in the way (03j-break.js)   // 3.11: a token's few pieces
 }
 // 3.10.1: old remains, rare room dressing: one long-dead body of the zone's own monsters (its last death frame, darkened) in an ossuary, a den, a prison or a tomb.
 // Its own random stream (R2), so the rest of the dressing is exactly as before; painted only, and only with animated monsters on.
@@ -3721,7 +3735,7 @@ function startFloor(f, rift, tut) {
   storyLeave(); if (!rift && !tut) storyFloor(f);
   if (!tut) dressFloor(m); else m.dressG = m.dressS = [];
   m.px = -1; updateVis(true);
-  if (!rift) P.maxFloor = Math.max(P.maxFloor, f);
+  if (!rift) { P.maxFloor = Math.max(P.maxFloor, f); if (P.story && P.story.door && f >= P.story.door) P.story.door = 0; }   // 3.14: arrived: what opens on this floor opens now
   if (tut) { G.allies = []; G.tut = { step: -1, at: null, e: [] }; tutNext(); } else { tutHide(); unlockCheck(); }
   bagScan();
   saveLocal();
@@ -3749,10 +3763,18 @@ function spawnEnemy(key, x, y, f, elite, bossDef) {
   G.ens.push(e);
   return e;
 }
+// 3.14: a floor boss met by a hero above the usual level for its floor has more life and hits harder: +12.5% life and +5% damage a level over, up to x3 and x1.6.
+// The usual level is the level bot runs arrive with (3.14 build log: 7, 12, 18, 23, 28 on floors 5 to 25); deeper bosses go by f * 1.1 + 1.5, up to the cap. No random calls.
+// The steps are gentle because the measured time to kill hardly falls with level (gear decides it); the plan's suggested x3 / x1.6 at +6 doubled and tripled fights that
+// already ran 60-200 s (BUILD314.md, item 4). The lead can tune the four numbers here.
+const BOSS_USUAL = { 5: 7, 10: 12, 15: 18, 20: 23, 25: 28 }, BOSS_HP_STEP = 0.125, BOSS_DMG_STEP = 0.05, BOSS_HP_CAP = 3, BOSS_DMG_CAP = 1.6;
+function bossUsual(f) { return BOSS_USUAL[f] || Math.min(LVL_CAP, Math.floor(f * 1.1 + 1.5)); }
+function bossScale(f) { const over = Math.max(0, (P ? P.level : 0) - bossUsual(f)); return { hp: Math.min(BOSS_HP_CAP, 1 + over * BOSS_HP_STEP), dmg: Math.min(BOSS_DMG_CAP, 1 + over * BOSS_DMG_STEP) }; }
 function spawnBoss(f, x, y) {
   const fin = f === LAST_FLOOR, idx = (f / 5 - 1) % BOSSES.length, d = fin ? FINAL_BOSS : BOSSES[idx], tier = fin ? 0 : Math.floor((f / 5 - 1) / BOSSES.length);
   const e = spawnEnemy('boss', x, y, f, 0, d);
   e.boss = true; e.moveI = 0; e.cd = 3; if (fin) e.fin = true;
+  { const k = bossScale(f); e.hpMul = k.hp; e.dmgMul = k.dmg; e.maxHp *= k.hp; e.hp = e.maxHp; e.dmg *= k.dmg; }   // 3.14: set once, here; a level gained mid-fight changes nothing
   if (tier > 0) { e.name = 'Abyssal ' + d.name.replace('The ', ''); e.mods = [pick(['swift', 'mighty', 'regen', 'frost'])]; if (e.mods[0] === 'swift') e.spd *= 1.3; if (e.mods[0] === 'mighty') e.dmg *= 1.3; }
   G.boss = e;
 }
@@ -3760,7 +3782,8 @@ function spawnBoss(f, x, y) {
 /* ---- map queries ---- */
 function solid(x, y) { const m = G.map; x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= m.w || y >= m.h || m.t[y * m.w + x] === 0; }
 function freeAt(x, y, r) { return !solid(x - r, y - r) && !solid(x + r, y - r) && !solid(x - r, y + r) && !solid(x + r, y + r); }
-function moveEnt(e, dx, dy) { const r = e.r * 0.8; let moved = false; if (dx && freeAt(e.x + dx, e.y, r)) { e.x += dx; moved = true; } if (dy && freeAt(e.x, e.y + dy, r)) { e.y += dy; moved = true; } return moved; }
+function moveEnt(e, dx, dy) { const bk = G.map && G.map.blkN && breakOn(), x0 = e.x, y0 = e.y; if (bk) { const k = rubbleSlow(e); dx *= k; dy *= k; }   // 3.14: rubble slows, standing pieces are walked round
+  const r = e.r * 0.8; let moved = false; if (dx && freeAt(e.x + dx, e.y, r)) { e.x += dx; moved = true; } if (dy && freeAt(e.x, e.y + dy, r)) { e.y += dy; moved = true; } if (moved && bk) brkPush(e, x0, y0, dx, dy); return moved; }
 function los(x0, y0, x1, y1) {
   // exact grid walk: true when no wall tile lies strictly between the two points' tiles
   const m = G.map; let x = Math.floor(x0), y = Math.floor(y0); const ex = Math.floor(x1), ey = Math.floor(y1);
@@ -3912,7 +3935,8 @@ function explodeTnt(x, y) {
 // Past 4 tiles none can reach the spot (a blast hurts within 2 and sets off another barrel within 2.5, and every barrel left is itself past 4).
 const TNT_SAFE = 4;
 function tntSafe(x, y) { let n = 0; for (const p of G.props) if (p.k === 'tnt' && dist(x, y, p.x, p.y) <= TNT_SAFE) { p.k = 'barrel'; n++; } return n; }
-function breakProps(x, y, r) {
+function breakProps(x, y, r, hit) {   // 3.14 hit: an ordinary blow (a standing piece takes two); otherwise a blast (one)
+  pieceHit(x, y, r, hit ? 1 : 99);
   for (const c of cracksOf(G.map)) if (!c.open && dist(x, y, c.x + 0.5, c.y + 0.5) < r + 0.7) crackOpen(c);   // the vault's crack and the niche's
   for (const p of G.props) {
     if ((p.k !== 'barrel' && p.k !== 'tnt') || p.gone || dist(x, y, p.x, p.y) >= r + 0.3) continue;
@@ -3925,6 +3949,20 @@ function breakProps(x, y, r) {
   }
   G.props = G.props.filter(p => !p.gone);
 }
+// 3.14: a level that brings points to spend does not stop the fight. When the fight is over (no boss or champion fighting, nothing awake within 8 tiles for 1.5 s,
+// nothing else open, not the tutorial) the pause panel opens once on the tab with the points. One opening per batch of levels; spent or not, the same points never open it twice.
+function lvlPts() { return { sk: (P.sp > 0 && opened('points')) || talentsOpen() > 0, hero: P.pts > 0 }; }
+function lvlPend() { const p = lvlPts(); if (G.tut || G.mode !== 'dungeon' || !(p.sk || p.hero)) return; G.lvlOpen = G.lvlOpen || { q: 0 }; }
+function lvlAfterFight(dt) {
+  const w = G.lvlOpen; if (!w) return;
+  const p = lvlPts(); if (S.ptsOpen === false || G.tut || !(p.sk || p.hero)) { G.lvlOpen = null; return; }
+  const pl = G.pl; if (!pl || pl.dead) return;
+  const fight = (G.boss && !G.boss.dead && G.boss.aggro) || (G.mini && !G.mini.dead && G.mini.aggro) || G.ens.some(e => !e.dead && e.aggro && !e.sleep && dist(e.x, e.y, pl.x, pl.y) < 8);
+  const busy = UI.modal || UI.sheet || !$('panel').hidden || FL.card || FL.intro;
+  if (fight || busy) { w.q = 0; return; }
+  w.q += dt; if (w.q < 1.5) return;
+  G.lvlOpen = null; UI.lvlHead = 'Level ' + P.level + '. Points to spend.'; $('banner').classList.remove('show'); openPanel(p.sk ? 'skills' : 'hero');
+}
 function gainXp(v) {
   v *= (1 + G.st.xp / 100) * (buffOn('wisdom') ? 1.5 : 1) * (1 + 0.25 * (G.dread || 0));
   let up = false;
@@ -3933,7 +3971,7 @@ function gainXp(v) {
     while (P.level < LVL_CAP && P.xp >= xpNeed(P.level)) { P.xp -= xpNeed(P.level); P.level++; P.pts += 5; P.sp += 1; up = true; }
     if (P.level >= LVL_CAP) { v = P.xp; P.xp = 0; }
   }
-  if (up) { if (P.autoAttr) autoAttr(); unlockCheck(); recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); banner('Level ' + P.level, TALENTS.some(t => t.lvl === P.level) && opened('talents') ? 'A talent to choose, in Skills' : P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : !opened('points') ? (P.autoAttr ? 'You grow stronger' : 'Attribute points to spend') : P.autoAttr ? 'A skill point to spend' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
+  if (up) { if (P.autoAttr) autoAttr(); unlockCheck(); recalc(); G.pl.hp = G.st.maxHp; G.pl.mp = G.st.maxMp; ring(G.pl.x, G.pl.y, 3, '#f4d24a', 0.7); parts(G.pl.x, G.pl.y, 30, '#f4d24a', 6); sfx('level'); lvlPend(); banner('Level ' + P.level, TALENTS.some(t => t.lvl === P.level) && opened('talents') ? 'A talent to choose, in Skills' : P.level >= LVL_CAP ? 'The cap. Experience now earns paragon points' : !opened('points') ? (P.autoAttr ? 'You grow stronger' : 'Attribute points to spend') : P.autoAttr ? 'A skill point to spend' : 'Attribute and skill points to spend'); hudDirty(); saveLocal(); }
   if (P.level >= LVL_CAP && v > 0) {
     const pg = P.pg; pg.xp += v; let pu = false;
     while (pg.xp >= pgNeed(pg.lvl)) { pg.xp -= pgNeed(pg.lvl); pg.lvl++; pg.pts++; pu = true; }
@@ -4110,7 +4148,7 @@ function killEnemy(e, o) {
     if (G.rift) riftComplete(e);
     else {
       const hold = e.fin && !P.story.end;   // the first time, the stair below stays shut until a choice is made at the Flame
-      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; P.maxFloor = Math.max(P.maxFloor, f + 1); }
+      if (!hold) { G.map.stairs = { x: e.x, y: e.y }; if (f + 1 > P.maxFloor) P.story.door = f + 1; P.maxFloor = Math.max(P.maxFloor, f + 1); }   // 3.14: the floor below is open, not yet reached
       if (f >= 10) gainKey(1);
       if (f >= 20 && (P.dread || 0) >= P.dreadMax && P.dreadMax < 10) { P.dreadMax++; toast('Dread ' + ROMAN[P.dreadMax] + ' unlocked at camp', '#ff7a5a'); }
       banner(e.fin ? 'The Last Lantern kneels' : bossName(e) + ' falls', hold ? 'The First Flame is yours to answer for' : 'The way down is open');
@@ -4448,7 +4486,7 @@ function meleeArc(range, arc, fn) {
     let da = Math.atan2(e.y - pl.y, e.x - pl.x) - pl.dir; da = Math.atan2(Math.sin(da), Math.cos(da));
     if (d < 0.5 || Math.abs(da) < arc / 2) { fn(e); n++; }
   }
-  breakProps(pl.x + Math.cos(pl.dir) * range * 0.6, pl.y + Math.sin(pl.dir) * range * 0.6, range * 0.6);
+  breakProps(pl.x + Math.cos(pl.dir) * range * 0.6, pl.y + Math.sin(pl.dir) * range * 0.6, range * 0.6, true);
   return n;
 }
 function evade() {
@@ -4571,7 +4609,8 @@ function updatePlayer(dt) {
     if (tgt && st.proj && !los(pl.x, pl.y, tgt.x, tgt.y)) tgt = null;
     // nothing to fight: aim at a barrel instead. Plain ones are struck on their own; the explosive kind only when the attack button is held, and from as far as the weapon reaches.
     let barrel = null;
-    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } }
+    if (!tgt) { let bd = 1e9; const br = st.proj ? Math.min(st.range, 5.5) : st.range + 0.2; for (const p of G.props) { if (p.gone || (p.k !== 'barrel' && !(p.k === 'tnt' && input.attack))) continue; const d = dist(pl.x, pl.y, p.x, p.y); if (d < br && d < bd && (!st.proj || los(pl.x, pl.y, p.x, p.y)) && (st.proj ? (input.attack || d < 3.2) : true)) { bd = d; barrel = p; } } if (!barrel) barrel = pieceAim(pl, br, st.proj, input.attack); }   // 3.14: a standing piece, as a plain barrel
+    pl.aimPiece = barrel && barrel.solid ? barrel : null;
     if (tgt || barrel || input.attack) {
       const t = tgt || barrel;
       if (t) { pl.dir = Math.atan2(t.y - pl.y, t.x - pl.x); pl.face = t.x < pl.x ? -1 : 1; }
@@ -4587,7 +4626,7 @@ function basicHit() {
   if (st.proj) {
     sfx('cast');
     G.projs.push({
-      x: pl.x + Math.cos(pl.dir) * 0.4, y: pl.y + Math.sin(pl.dir) * 0.4, vx: Math.cos(pl.dir) * 12, vy: Math.sin(pl.dir) * 12, r: 0.18, life: 0.75, own: 'p', col: '#9fe8e0', side: 0,
+      x: pl.x + Math.cos(pl.dir) * 0.4, y: pl.y + Math.sin(pl.dir) * 0.4, vx: Math.cos(pl.dir) * 12, vy: Math.sin(pl.dir) * 12, r: 0.18, life: 0.75, own: 'p', col: '#9fe8e0', side: 0, piece: pl.aimPiece || null,
       hit: e => {
         playerHit(e, 1, { basic: 1 }); if (buffOn('backstab')) G.pl.buffs.backstab.t = 0;
         if (st.pw.storm) { const hit = new Set([e]), pts = [[e.x, e.y]]; let c = e; for (let i = 0; i < 2; i++) { let nb = null, bd = 4; for (const t of G.ens) { if (t.dead || hit.has(t)) continue; const d = dist(c.x, c.y, t.x, t.y); if (d < bd) { bd = d; nb = t; } } if (!nb) break; hit.add(nb); pts.push([nb.x, nb.y]); playerHit(nb, 0.7, { conv: 'light', noProc: 1 }); c = nb; } if (pts.length > 1) G.fx.push({ k: 'bolt', pts, t: 0, dur: 0.2, col: ELCOL.light }); }
@@ -4873,6 +4912,7 @@ function updateProjs(dt) {
         if (p.pierce) { if (!p.seen) p.seen = new Set(); if (p.seen.has(e)) continue; p.seen.add(e); p.hit(e); }
         else { p.dead = true; p.hit(e); break; }
       }
+      if (!p.dead && p.piece && p.piece.solid && dist(p.x, p.y, p.piece.x, p.piece.y) < 0.45) { p.dead = true; pieceHit(p.piece.x, p.piece.y, 0.05, 1); }   // 3.14: only a shot aimed at a piece strikes it; others fly past
       if (!p.dead) for (const b of G.props) if ((b.k === 'barrel' || b.k === 'tnt') && dist(p.x, p.y, b.x, b.y) < 0.45) { if (!p.pierce) p.dead = true; if (p.wall) p.wall(p.x, p.y); else breakProps(b.x, b.y, 0.3); break; }
     } else if (!pl.dead && dist(p.x, p.y, pl.x, pl.y) < pl.r + p.r) { p.dead = true; hurtPlayer(p.dmg, p.el, p.src, { ranged: 1 }); }
     else if (G.allies.length) { for (const a of G.allies) if (!a.dead && !a.inv && dist(p.x, p.y, a.x, a.y) < a.r + p.r) { p.dead = true; hurtAlly(a, p.dmg, p.src); break; } }
@@ -4960,7 +5000,9 @@ function update(dt) {
   G.time += dt;
   if (G.mode !== 'dungeon' || G.paused) return;
   if (zoneHold(dt)) return;     // a zone card is up: the world waits
+  if (bellAsk()) return;     // 3.14: the bell floor's choice is up (or about to be): the world waits
   unlockTick(dt);
+  lvlAfterFight(dt);   // 3.14
   if (G.stop > 0) { G.stop -= dt; return; }
   if (flairIntro(dt)) return;     // a boss is making its entrance: the world waits
   dt *= flairSlow(dt);
@@ -5023,7 +5065,7 @@ function showLore(kick, title, text, ms, next, face) {
   el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   const b = Math.round(el.getBoundingClientRect().bottom); UI.loreB = b;
   document.body.classList.add('loreon'); document.body.style.setProperty('--loreb', (b + (G.boss || G.mini ? 76 : 36)) + 'px');
-  loreNext = next || null; clearTimeout(loreT); loreT = setTimeout(() => hideLore(), ms || 11000);
+  if (typeof bannerReflow === 'function') bannerReflow(); loreNext = next || null; clearTimeout(loreT); loreT = setTimeout(() => hideLore(), ms || 11000);
 }
 // drop = true also forgets any card queued behind this one (leaving the floor, dying)
 function hideLore(drop) {
@@ -5154,6 +5196,28 @@ function omenBreath(o) {
   if (o.n >= o.need && !o.done && !pl.dead) omenDone(o, pl.x, pl.y);
 }
 
+/* ---- 3.14: the bell floor asks first. Ringing by hand and ringing from the card are the same act ---- */
+function bellRing(o) {
+  const b = o.bell; if (o.rung) return;
+  o.rung = true; b.used = true; b.hold = 0; b.rungAt = G.time; G.flowCap = 999; o.mf = 100; let n = 0;
+  for (const e of G.ens) { if (e.dead) continue; e.sleep = false; e.aggro = true; e.hunt = true; e.woke = true; e.spd *= 1.1; n++; }
+  o.left = n; updateVis(true); sfx('bell'); G.shake = 0.5; ring(b.x, b.y, 7, '#e0b23c', 0.9);
+  banner('The bell tolls', 'Every sleeper on this floor is coming');
+}
+// On arrival, after the zone card (and the omen's own rule, the first time), the choice card; the world is held from arrival until it is answered.
+function bellAsk() {
+  const o = G.omen; if (!o || o.id !== 'bell' || !o.ask) return false;
+  if (o.ask === 1 && !UI.modal && $('panel').hidden && !FL.card && !G.zcPend) { o.ask = 2; openModal('bell'); }
+  return true;
+}
+function bellModalHTML() {
+  const o = G.omen, spark = o && !o.again && !(P.story.s && P.story.s['o' + o.f]);
+  return `<h4>The Waking Bell</h4><p class="notip">Everything on this floor sleeps. The bell rope hangs within reach.</p><div class="bellask">`
+    + `<button type="button" class="btn go" data-act="bellring">Ring the bell<small>Wake them all. They come to you. Loot is richer while it tolls, and when the last of them falls there is a chest${spark ? ' and the spark of this floor' : ''}.</small></button>`
+    + `<button type="button" class="btn" data-act="bellleave">Leave it<small>Go quietly. It can still be rung.</small></button></div>`;
+}
+function bellAnswer(ring) { const o = G.omen; if (o && o.id === 'bell' && o.ask) { o.ask = 0; if (ring) bellRing(o); } }
+
 /* ---- the ten omens ---- */
 const OM = {
   // floor 2: the floor is dark until its braziers are lit
@@ -5179,15 +5243,13 @@ const OM = {
       for (const e of G.ens) e.sleep = true;
       const mid = others.filter(r => r !== m.end), cx = m.w / 2, cy = m.h / 2, r = (mid.length ? mid : others).slice().sort((a, b) => dist(a.cx, a.cy, cx, cy) - dist(b.cx, b.cy, cx, cy))[0] || m.end;
       const q = storySpot(r, 1.8); o.bell = { k: 'bell', x: q.x, y: q.y }; G.props.push(o.bell); o.left = 0;
+      o.ask = 1;   // 3.14: the choice card on arrival (bellAsk), once per visit
     },
     update(o, dt) {
       const b = o.bell;
       if (!o.rung) {
         if (!holdNear(b, dt, 1.1, 1.2)) return;
-        o.rung = true; b.used = true; b.hold = 0; b.rungAt = G.time; G.flowCap = 999; o.mf = 100; let n = 0;
-        for (const e of G.ens) { if (e.dead) continue; e.sleep = false; e.aggro = true; e.hunt = true; e.woke = true; e.spd *= 1.1; n++; }
-        o.left = n; updateVis(true); sfx('bell'); G.shake = 0.5; ring(b.x, b.y, 7, '#e0b23c', 0.9);
-        banner('The bell tolls', 'Every sleeper on this floor is coming');
+        bellRing(o);
       } else if (!o.done) {
         o.left = 0; for (const e of G.ens) if (e.woke && !e.dead) o.left++;
         if (!o.left) { G.flowCap = 22; o.mf = 0; omenDone(o, b.x, b.y); }
@@ -8119,6 +8181,108 @@ function fireDuck() { return fireSnd.on ? 0.7 : 1; }
 try { Object.defineProperty(window, '__fireSnd', { get: () => ({ on: fireSnd.on, level: fireSnd.level, live: fireSnd.live, made: fireSnd.made, state: fireSnd.state, voices: fireSnd.src ? 1 : 0 }), configurable: true }); } catch (e) { /* tests only */ }
 document.addEventListener('visibilitychange', () => { try { fireSndSync(); } catch (e) { /* optional */ } });
 
+/* ============ 3.14 Part 2: the standing dressing blocks the way and breaks into rubble ============
+   Ships off with BREAK_ON = false (or window.__noBreak in a test). Off in pixel mode, where the pieces are not drawn.
+   Which: the standing pieces dressFloor puts in rooms (along the walls, a room's centre piece, a lair's four tall pieces). Not ground decals, not old remains,
+   not a scene's pieces, not the Company's, not anything a story prop needs. A piece that could cut anything off, or that stands by a doorway or in a corridor,
+   stays walk-through and unbreakable as in 3.13. No call on the world's random stream: the loot has its own, seeded per floor, and so do the chips. */
+const BREAK_ON = true;
+const BRK_R = 0.3, RUBBLE_R = 0.42, RUBBLE_SLOW = 0.7, BRK_HITS = 2, BRK_LOOT = 0.05, BRK_ITEM = 0.1, BRK_SCRAP = 0.3;
+function breakOn() { return BREAK_ON && !window.__noBreak && !S.pixel; }
+
+// After the room loop of dressFloor: S[s0..s1) are the room pieces. busy: the points dressFloor kept clear (props, stairs, start, the vault crack, her light, the Company).
+function breakSetup(m, s0, s1, busy) {
+  m.blkN = 0; m.blkKept = 0; m.blkI = null; if (!BREAK_ON || !m.rooms || !m.rooms.length) return;
+  const W = m.w, H = m.h, t = m.t, N = W * H, inRoom = new Uint8Array(N), door = new Uint8Array(N);
+  for (const r of m.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) inRoom[y * W + x] = 1;
+  // doorways: a room tile with an open tile outside the room beside it (as dressFloor reads them), and the corridor tile itself
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!t[i]) continue; for (const d of [1, -1, W, -W]) if (t[i + d] && inRoom[i] !== inRoom[i + d]) { door[i] = 1; door[i + d] = 1; } }
+  const nearDoor = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && door[yy * W + xx]) return true; } return false; };
+  const B = new Uint8Array(N), seen = new Uint8Array(N), q = new Int32Array(N);
+  const flood = () => { seen.fill(0); const s = m.start.cy * W + m.start.cx; if (!t[s] || B[s]) return; let a = 0, b = 0; q[b++] = s; seen[s] = 1; while (a < b) { const c = q[a++]; for (const d of [1, -1, W, -W]) { const n = c + d; if (t[n] && !B[n] && !seen[n]) { seen[n] = 1; q[b++] = n; } } } };
+  // what must stay reachable: every room, every doorway, the stairs, the boss's spot, every prop and every busy point (only those reachable with no piece at all)
+  const tl = (x, y) => Math.floor(y) * W + Math.floor(x), T = [];
+  for (let i = 0; i < N; i++) if (door[i]) T.push(i);
+  if (m.stairs) T.push(tl(m.stairs.x, m.stairs.y)); for (const r of m.rooms) if (r.boss) T.push(r.cy * W + r.cx);
+  for (const p of G.props) T.push(tl(p.x, p.y)); for (const b of busy) T.push(tl(b[0], b[1])); if (G.boss) T.push(tl(G.boss.x, G.boss.y));
+  const own = new Set(); for (let k = s0; k < s1; k++) { const d = m.dressS[k]; if (d) own.add(tl(d.x, d.y)); }   // dressFloor's busy list holds the pieces themselves
+  flood(); const need = T.filter(i => seen[i] && !own.has(i)), roomOk = m.rooms.map(r => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen[y * W + x]) return true; return false; });
+  const ok = () => { flood(); if (need.some(i => !seen[i])) return false; return m.rooms.every((r, k) => { if (!roomOk[k]) return true; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (seen[y * W + x]) return true; return false; }); };
+  const I = m.blkI = new Int32Array(N).fill(-1), L = m.blkL = [];
+  for (let k = s0; k < s1; k++) {
+    const d = m.dressS[k]; if (!d || d.old || d.body || d.stand) continue;
+    const x = Math.floor(d.x), y = Math.floor(d.y), i = y * W + x;
+    if (!t[i] || !inRoom[i] || nearDoor(x, y) || I[i] >= 0 || B[i]) { m.blkKept++; (m.blkWhy = m.blkWhy || {})[!t[i] ? 'wall' : !inRoom[i] ? 'corr' : nearDoor(x, y) ? 'door' : 'dup'] = ((m.blkWhy || {})[!t[i] ? 'wall' : !inRoom[i] ? 'corr' : nearDoor(x, y) ? 'door' : 'dup'] | 0) + 1; continue; }
+    B[i] = 1; if (!ok()) { B[i] = 0; m.blkKept++; (m.blkWhy = m.blkWhy || {}).cut = (m.blkWhy.cut | 0) + 1; continue; }
+    d.solid = 1; d.hp = BRK_HITS; I[i] = L.length; L.push(d);
+  }
+  m.blkN = L.length;
+  m.brkR = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x0B4EA4) >>> 0);   // the loot and the chips' own stream
+}
+// the standing (solid) or broken pieces whose tile is within one tile of (x, y)
+function brkNear(x, y, fn) {
+  const m = G.map; if (!m || !m.blkI) return; const W = m.w, cx = Math.floor(x), cy = Math.floor(y);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = cx + dx, yy = cy + dy; if (xx < 0 || yy < 0 || xx >= W || yy >= m.h) continue; const k = m.blkI[yy * W + xx]; if (k >= 0 && fn(m.blkL[k]) === true) return; }
+}
+function brkFlyer(e) { const g = e && e.d && typeof GAIT !== 'undefined' ? GAIT[e.d.spr] : null; return g === 'fly' || g === 'float'; }
+function brkSolidAt(x, y, r, not) { let hit = false; brkNear(x, y, d => { if (d !== not && d.solid && !d.broke && dist(x, y, d.x, d.y) < BRK_R + r) { hit = true; return true; } }); return hit; }
+// on rubble the hero and walkers move at 70%; flyers and floaters do not care
+function rubbleSlow(e) { if (!breakOn() || brkFlyer(e)) return 1; let k = 1; brkNear(e.x, e.y, d => { if (d.broke && dist(e.x, e.y, d.x, d.y) < RUBBLE_R) { k = RUBBLE_SLOW; return true; } }); return k; }
+// after a step: out of any standing piece, sliding round it (so a thumb, or a monster heading for the hero, goes round rather than stopping)
+function brkPush(e, x0, y0, dx, dy) {
+  if (!breakOn()) return; const r = e.r * 0.8;
+  brkNear(e.x, e.y, d => {
+    if (!d.solid || d.broke) return; const mn = BRK_R + r; let ex = e.x - d.x, ey = e.y - d.y, dd = Math.hypot(ex, ey); if (dd >= mn) return;
+    if (dd < 1e-4) { ex = -dx; ey = -dy; dd = Math.hypot(ex, ey) || 1; if (dd < 1e-4) { ex = 1; ey = 0; dd = 1; } }
+    if (window.__brkN !== undefined) window.__brkN++;   // tests count the steps a piece turned aside
+    const nx = ex / dd, ny = ey / dd, v = Math.hypot(dx, dy), vn = dx * nx + dy * ny; let tx = dx - vn * nx, ty = dy - vn * ny;
+    if (Math.hypot(tx, ty) < v * 0.35) {   // head-on: turn along the edge, to the side that is open (a wall or the next piece on one side: the other), else the side already leant to
+      let s = (nx * dy - ny * dx) >= 0 ? 1 : -1; const open = k => freeAt(d.x + nx * mn - ny * k * 0.6, d.y + ny * mn + nx * k * 0.6, r) && !brkSolidAt(d.x + nx * mn - ny * k * 0.6, d.y + ny * mn + nx * k * 0.6, r, d);
+      if (e._bs && e._bs.d === d && G.time - e._bs.t < 0.5) s = e._bs.s; else if (!open(s) && open(-s)) s = -s;   // once round one way, keep going that way (no dithering at the piece)
+      e._bs = { d, s, t: G.time }; tx = -ny * s * v * 0.7; ty = nx * s * v * 0.7; }
+    let px = d.x + nx * mn + tx * 0.6, py = d.y + ny * mn + ty * 0.6;
+    if (!freeAt(px, py, r)) { px = d.x + nx * mn; py = d.y + ny * mn; }
+    if (freeAt(px, py, r)) { e.x = px; e.y = py; } else { e.x = x0; e.y = y0; }
+  });
+}
+// a hit (n = 1) or a blast (n = 99) at (x, y) reaching r
+function pieceHit(x, y, r, n) {
+  if (!breakOn()) return 0; let k = 0;
+  const one = d => { if (!d.solid || d.broke || dist(x, y, d.x, d.y) >= r + BRK_R) return; d.hp -= n; k++; if (d.hp <= 0) pieceBreak(d); };
+  if (r + BRK_R <= 1) brkNear(x, y, one); else for (const d of G.map.blkL || []) one(d);   // a wide blast reaches past the next tile
+  return k;
+}
+const BRK_COL = { d_crate: ['#8a6a44', '#5e452b'], d_crates: ['#8a6a44', '#5e452b'], d_shelf: ['#7a5a3a', '#4e3824'], d_rack: ['#7a5a3a', '#9a9a9a'], d_table: ['#7a5a3a', '#4e3824'], d_tent: ['#8a7a5a', '#5a4a34'],
+  d_ice: ['#bfe6ff', '#7fb4d8'], d_icepillar: ['#bfe6ff', '#7fb4d8'], d_drift: ['#e8f2ff', '#a8c4dc'], d_crystal: ['#a88cff', '#5a3cb0'], d_obelisk: ['#5a4a7a', '#8a6cff'], d_spire: ['#6a5a8a', '#3a2c50'],
+  d_furnace: ['#5a4a44', '#ff7a2f'], d_anvil: ['#4a4a50', '#2a2a2e'], d_chains: ['#5a5a60', '#3a3a3e'], d_cage: ['#5a5a60', '#3a3a3e'], d_shroom: ['#8fdc4a', '#5a7a3a'], d_candles: ['#e8d8b0', '#7a6a50'] };
+function brkCols(d) { return BRK_COL[d.k] || ['#8a7e6e', '#554b40']; }
+function pieceBreak(d) {
+  const m = G.map, mr = Math.random; d.broke = 1; d.solid = 0; d.brokeAt = G.time; Math.random = m.brkR || mr;
+  try {
+    const c = brkCols(d); parts(d.x, d.y - 0.2, 7, c[0], 3.2); parts(d.x, d.y - 0.2, 5, c[1], 2.4); sfx('crack');
+    if (window.__brkRoll) window.__brkRoll();   // tests count breaks
+    if (Math.random() < BRK_LOOT) {   // a toast-free drop on the ground, as a barrel's: mostly the floor's gold, sometimes scrap, one in ten an item from the floor's table
+      const r = Math.random(); G.brkLoot = (G.brkLoot | 0) + 1;
+      if (r < BRK_ITEM) { if (!lootDrop(d.x, d.y, G.floor)) lootJunk(d.x, d.y, G.floor); }
+      else if (r < BRK_ITEM + BRK_SCRAP && G.floor >= SCRAP_FLOOR) dropScrap(d.x, d.y, { scrap: 1 + Math.floor(G.floor / 12) });
+      else dropGold(d.x, d.y, (2 + G.floor) * (0.5 + Math.random()));
+    }
+  } finally { Math.random = mr; }
+}
+// auto-strike: a standing piece in reach when there is nothing to fight, as a plain barrel (projectile classes: close, or with Strike held)
+function pieceAim(pl, br, proj, held) {
+  if (!breakOn() || !held) return null; let best = null, bd = 1e9;   // lead: only while Strike is held, as with explosive barrels; walking through a room must not smash it
+  for (const d of G.map.blkL || []) { if (!d.solid || d.broke) continue; const dd = dist(pl.x, pl.y, d.x, d.y); if (dd < br + BRK_R && dd < bd && (!proj || (los(pl.x, pl.y, d.x, d.y) && (held || dd < 3.2)))) { bd = dd; best = d; } }
+  return best;
+}
+// rubble: the painted rubble piece, low and dark, or a heap drawn in the piece's own colours
+function rubbleDraw(d, drawSpr, shadow) {
+  const img = pic('d_rubble');
+  if (img) { ctx.globalAlpha = 0.92; drawSpr(img, d.x, d.y + 0.25, 0.62, d.fl); ctx.globalAlpha = 1; return; }
+  if (typeof presSX !== 'function') return; const c = brkCols(d), X = presSX(d.x), Y = presSY(d.y);
+  for (const [ox, oy, rr, k] of [[-0.16, 0.06, 0.15, 1], [0.12, 0.08, 0.13, 0], [0, -0.02, 0.17, 0], [0.2, -0.04, 0.08, 1], [-0.24, -0.03, 0.07, 0]]) { ctx.fillStyle = c[k]; ctx.beginPath(); ctx.ellipse(X + ox * TS, Y + oy * TS, rr * TS, rr * TS * 0.62, 0, 0, 6.283); ctx.fill(); }
+}
+
 /* ============ RENDER ============ */
 let cv, ctx, VW = 0, VH = 0, DPR = 1, TS = 32, TSB = 32, TSC = 32, camZ = 0, camT = 0, safeTop = 0;
 // 2.9: the view sits about 30% closer than it used to and pulls back to the old distance for a boss
@@ -8584,7 +8748,7 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   const w = P.equip.weapon;
   if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + (HERO_AN.face || pl.face) * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = FULL ? sy(pl.y + ly + 0.22) + (HERO_AN.hy - 0.05) * TS : HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
   if (w && !FULL) {
-    const b = BASES[w.base], pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = HA ? sx(pl.x + lx) + HERO_AN.hx * TS : sx(pl.x + lx) + pl.face * TS * 0.2, hy = HA ? sy(pl.y + ly) + (0.22 + HERO_AN.hy) * TS : sy(pl.y + ly) - TS * (0.22 + lift);
+    const b = BASES[w.base], pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8) * wpnLen(w)), hx = HA ? sx(pl.x + lx) + HERO_AN.hx * TS : sx(pl.x + lx) + pl.face * TS * 0.2, hy = HA ? sy(pl.y + ly) + (0.22 + HERO_AN.hy) * TS : sy(pl.y + ly) - TS * (0.22 + lift);
     ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));
     if (pl.whirl > 0) ctx.rotate((pl.spin || 0) + 0.785);
     else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), half = b.proj ? 0 : G.st.arc * Math.PI / 360; flairWeaponTrail(pl, img, size, half, b); ctx.rotate(pl.dir + (b.proj ? 0 : (Math.min(1, k * 1.7) * 2 - 1) * half) + 0.785); }
@@ -9234,7 +9398,7 @@ function flairLights(m, lit, seenAt) {
   for (const f of G.fx) { const k = f.t / f.dur; if (f.k === 'ring' || f.k === 'shock') add(f.x, f.y, f.r * 2.1 + 0.6, f.col, 0.85 * (1 - k)); else if (f.k === 'pillar' || f.k === 'rays' || f.k === 'circle') { const fo = f.follow && G.pl; add(fo ? G.pl.x : f.x, fo ? G.pl.y : f.y, (f.r || 1) * 1.6 + 1, f.col, 0.6 * (1 - k)); } else if (f.k === 'bolt') for (const q of f.pts) add(q[0], q[1], 2.4, f.col, 0.8 * (1 - k)); }
   for (const e of G.ens) if (!e.dead && e.burnT > 0 && lit(e.x, e.y)) add(e.x, e.y, 1.6 * flick(e.x), ELCOL.fire, 0.5);
   for (const g of G.items) if (g.item && g.item.rar >= 3 && seenAt(g.x, g.y)) add(g.x, g.y, 1.5, RAR[g.item.rar].col, 0.5);
-  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k], gl = d.dead ? null : d.glow || (D && D.glow); if (!gl || d.stand || d.body || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, gl[0] * flick(d.x * 3 + d.y), gl[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
+  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k], gl = d.dead || d.broke ? null : d.glow || (D && D.glow); if (!gl || d.stand || d.body || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, gl[0] * flick(d.x * 3 + d.y), gl[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
   for (const l of FL.lights) add(l.x, l.y, l.r * (0.7 + 0.3 * Math.min(1, l.t / l.dur * 4)), l.col, 0.9 * (1 - l.t / l.dur));
   return out;
 }
@@ -9459,7 +9623,7 @@ function heroDollURL() {
   x.imageSmoothingEnabled = !!body;
   const am = icon(E.amulet); if (am) rim(am, Z * 0.44, Z * 0.3, Z * 0.15, E.amulet.rar >= 2 ? RAR[E.amulet.rar].col : null);
   const oh = icon(E.offhand); if (oh) rim(oh, Z * 0.14, Z * 0.44, Z * 0.36, E.offhand.rar >= 2 ? RAR[E.offhand.rar].col : null);
-  const w = icon(E.weapon); if (w) { const size = Z * 0.5; x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
+  const w = icon(E.weapon); if (w) { const size = Z * 0.5 * wpnLen(E.weapon); x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
   for (const [sl, px, py] of [['ring1', 0.72, 0.6], ['ring2', 0.3, 0.62]]) if (E[sl]) { x.fillStyle = RAR[E[sl].rar].col; x.shadowColor = RAR[E[sl].rar].col; x.shadowBlur = 8; x.beginPath(); x.arc(Z * px, Z * py, Z * 0.014, 0, 6.283); x.fill(); x.shadowBlur = 0; }
   const keys = Object.keys(dollCache); if (keys.length > 12) delete dollCache[keys[0]];
   try { return dollCache[sig] = c.toDataURL(); } catch (e) { return null; }
@@ -9491,6 +9655,7 @@ const dressDk = {};
 // one standing piece, sorted in with the actors. Anything that matters standing just above it (the hero, a monster, loot, a trap, a warning ring) shows through it.
 function flairDressS(d, drawSpr, shadow, lit) {
   if (d.stand || d.body) return sceneDrawS(d, drawSpr, shadow, lit);   // 3.10: a scene's dead and standing dead
+  if (d.broke && !S.pixel) return rubbleDraw(d, drawSpr, shadow);   // 3.14
   const img = pic(d.k); if (!img) return; const D = DRESS[d.k] || {}, sc = d.sc || (D.tall ? 1.55 : D.s || 0.95), hx = 0.5 * sc, top = d.y - 1.3 * sc;
   const hit = (x, y, r) => Math.abs(x - d.x) < hx + r && y < d.y - 0.05 + r && y > top - r;
   const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => p.k !== 'trace' && hit(p.x, p.y, 0.2));
@@ -9522,9 +9687,9 @@ function campScene() {
 }
 // zone arrival card: a painted vista and the zone's name on its first floor or first visit. Shown only if the picture is ready within 350 ms; otherwise the plain banner, never a wait.
 function zoneCard(zi, name, sub) {
-  const t0 = performance.now(), mp = G.map; let done = false;
-  const fall = () => { if (done) return; done = true; banner(name, sub); }, to = setTimeout(fall, 350);
-  sceneLoad('zone' + zi, sc => { if (done) return; clearTimeout(to); if (!sc || performance.now() - t0 > 380 || G.map !== mp || G.mode !== 'dungeon' || G.paused || FL.card) { fall(); return; } done = true; zoneShow(sc, zi, name, sub); });
+  const t0 = performance.now(), mp = G.map; let done = false; G.zcPend = true;   // 3.14: a card may be on its way (the bell's choice waits for it)
+  const fall = () => { if (done) return; done = true; G.zcPend = false; banner(name, sub); }, to = setTimeout(fall, 350);
+  sceneLoad('zone' + zi, sc => { if (done) return; clearTimeout(to); if (!sc || performance.now() - t0 > 380 || G.map !== mp || G.mode !== 'dungeon' || G.paused || FL.card) { fall(); return; } done = true; G.zcPend = false; zoneShow(sc, zi, name, sub); });
 }
 function zoneShow(sc, zi, name, sub) {
   const el = $('zcard'); el.querySelector('img').src = sc.url; el.querySelector('b').textContent = name; el.querySelector('i').textContent = sub || '';
@@ -9807,6 +9972,8 @@ function heroPick(pl, A, moving) {
 }
 // how the weapon in hand is used, where its grip is on its picture (fractions; the picture lies grip bottom-left, tip top-right) and how long it is drawn, in tiles
 const WPN = { sword: ['slash', 0.2, 0.8, 1.0], axe: ['chop', 0.2, 0.8, 1.02], mace: ['chop', 0.2, 0.8, 0.95], dagger: ['thrust', 0.24, 0.76, 0.48], spear: ['thrust', 0.4, 0.6, 1.5], staff: ['thrust', 0.38, 0.62, 1.35] };
+// 3.14: a held weapon's length against a sword's, the same everywhere a figure holds one (dungeon, pixel and four-pose paths, the doll, the camp strip, the death screen); item icons stay full size
+function wpnLen(it) { const W = it && BASES[it.base] && WPN[BASES[it.base].icon]; return (W ? W[3] : 1) / WPN.sword[3]; }
 function heroStyle() { const w = P.equip.weapon; return w && WPN[BASES[w.base].icon] ? WPN[BASES[w.base].icon][0] : 'slash'; }
 // draw the hero from painted frames. With the full set (hero 2) this also draws what he holds: the off-hand on the leading arm, the weapon in the fist at the angle that frame
 // calls for, and then the fist again over the handle, so the weapon is gripped rather than floating beside him. HERO_AN.hx, hy: the fist, in tiles from his ground point.
@@ -9940,7 +10107,26 @@ function toast(txt, col, ms, pic, onTap) {
 let bannerT = 0;
 // 3.10.1: never over a boss entrance (a banner asked for during one waits for it to end); on the painted plaque when the art is on
 let bannerQ = null;
-function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.toggle('plq', sightOn() && !!document.documentElement.style.getPropertyValue('--ui-banner')); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('show'), 2600); }
+// 3.14: every banner is a slim strip in the top band under the HUD (at most 52 px tall), never over the middle of the screen or the hero; same words.
+// It sits where the guide card sits, below a lore or unlock card when one is up, and below the boss's bar in a boss fight; toasts under it step down while it shows.
+const BAN_H = 52;
+function bannerTop() {
+  let y = 74; const lo = $('lore'), tu = $('tut');
+  if (lo && !lo.hidden) y = Math.max(y, Math.round(lo.getBoundingClientRect().bottom) + 4);
+  if (tu && !tu.hidden) y = Math.max(y, Math.round(tu.getBoundingClientRect().bottom) + 4);
+  const bb = G.mode === 'dungeon' && (G.boss && G.boss.aggro && !G.boss.dead || G.mini && !G.mini.dead && G.mini.aggro);
+  if (bb) y = Math.max(y, Math.max(92, (UI.loreB || 0) + 26) + 18);   // the boss bar (drawn at 92 px, or under the lore card) and its name above it
+  return Math.min(y, Math.round(innerHeight * 0.3));
+}
+function bannerReflow() { const el = $('banner'); if (el && el.classList.contains('show')) el.style.setProperty('--bant', bannerTop() + 'px'); }   // a card that comes up under a showing strip pushes it down
+function bannerFit(el) {   // shrink the type until the words fit the strip: the words are never cut
+  const b = el.children[0], i = el.children[1]; b.style.fontSize = i.style.fontSize = '';
+  for (let n = 0; n < 6 && el.scrollHeight > BAN_H + 0.5; n++) { b.style.fontSize = (20 - n) + 'px'; i.style.fontSize = (12.5 - n * 0.5) + 'px'; }
+}
+function banner(a, b) { if (typeof FL !== 'undefined' && FL.intro) { bannerQ = [a, b]; return; } const el = $('banner'); el.classList.remove('plq'); el.children[0].textContent = a; el.children[1].textContent = b || ''; el.classList.toggle('one', !b);
+  const y = bannerTop(); el.style.setProperty('--bant', y + 'px'); el.classList.remove('show'); bannerFit(el); void el.offsetWidth; el.classList.add('show');
+  const tt = parseFloat(getComputedStyle($('toasts')).top) || 132; document.body.style.setProperty('--bano', Math.max(0, y + BAN_H + 4 - tt) + 'px'); document.body.classList.add('banon');
+  clearTimeout(bannerT); bannerT = setTimeout(() => { el.classList.remove('show'); document.body.classList.remove('banon'); }, 2600); }
 
 /* ---- audio ---- */
 let actx = null, nbuf = null; const lastSfx = {};
@@ -10032,6 +10218,7 @@ function sfx(n) {
       case 'legend': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, 0, i * 0.09)); break;
       case 'level': [392, 523, 659, 784].forEach((f, i) => tone(f, 0.18, 'square', 0.05, 0, i * 0.08)); break;
       case 'boom': noise(0.32, 0.22, 420); tone(90, 0.25, 'sine', 0.12, 40); break;
+      case 'crack': noise(0.16, 0.14, 900); noise(0.06, 0.08, 2600); tone(120, 0.08, 'square', 0.04, 60); break;   // 3.14: a standing piece breaks
       case 'cast': tone(380, 0.14, 'sine', 0.06, 900); break;
       case 'zap': tone(1400, 0.1, 'sawtooth', 0.04, 200); noise(0.08, 0.06, 5000); break;
       case 'ice': tone(1800, 0.22, 'sine', 0.06, 500); noise(0.15, 0.05, 6000); break;
@@ -10118,12 +10305,12 @@ function openPanel(tab) { UI.undo = []; UI.undoSk = [];
   $('panel').hidden = false; $('closeP').hidden = G.mode === 'camp';
   UI.confirm = null; renderPanel();
 }
-function closePanel() { if (G.mode === 'camp') return; for (const it of P.inv) delete it.nw; $('panel').hidden = true; closeSheet(); G.paused = !!UI.modal; recalc(); bagScan(); for (const g of G.items) if (g.k === 'item') g.v = undefined; hudDirty(); saveLocal(); if (G.tut) tutShow(); }
+function closePanel() { UI.lvlHead = ''; if (G.mode === 'camp') return; for (const it of P.inv) delete it.nw; $('panel').hidden = true; closeSheet(); G.paused = !!UI.modal; recalc(); bagScan(); for (const g of G.items) if (g.k === 'item') g.v = undefined; hudDirty(); saveLocal(); if (G.tut) tutShow(); }
 function closeSheet() { UI.sheet = null; UI.gemPick = false; $('sheet').hidden = true; }
 function renderPanel() {
   if ($('panel').hidden) return;
   recalc();
-  const body = (G.tut ? tutPanelHint() : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
+  const body = (G.tut ? tutPanelHint() : '') + (UI.lvlHead && (UI.tab === 'skills' || UI.tab === 'hero') ? `<p class="lvlhead">${esc(UI.lvlHead)}</p>` : '') + TABS[UI.tab]();   // 3.13.2: the page first, the tab dots after it (a page clears its own dots as it draws: the Chronicle's were one draw behind)
   $('tabs').innerHTML = tabsFor().map(t => `<button type="button" data-act="tab" data-t="${t[0]}" class="${t[0] === UI.tab ? 'on' : ''}">${t[1]}${(t[0] === 'hero' && (P.pts || P.pg.pts)) || (t[0] === 'skills' && ((P.sp && opened('points')) || talentsOpen())) || ((t[0] === 'camp' || t[0] === 'bounties') && P.bounties.some(b => b.done)) || (t[0] === 'chron' && (storyNew() || ledgerDot())) ? '<span class="dot"></span>' : ''}</button>`).join('');
   const keep = $('pbody').scrollTop, same = $('pbody').dataset.tab === UI.tab;
   $('pbody').innerHTML = body;
@@ -10454,6 +10641,9 @@ const ACT = {
   details() { UI.det = !UI.det; },
   note36() { delete P.note36; },
   unlok() { unlockDone(); return 'none'; },
+  bellring() { bellAnswer(true); closeModal(); return 'none'; },
+  bellleave() { bellAnswer(false); closeModal(); return 'none'; },
+  unlgo(d) { unlockDone(); if (G.mode === 'dungeon' || G.mode === 'camp') openPanel(d.t); return 'none'; },
   unlokall() { P.unq = []; },
   // Reroll one stat line: another family than the piece already carries, drawn the way a drop for this hero is.
   ench(d) {
@@ -10646,15 +10836,18 @@ function tutHide() { UI.unl = null; $('tut').classList.remove('unl'); $('tut').h
 /* ---- a system opens: its one sentence on the tutorial's parchment, at the top of the dungeon or on the Camp tab ---- */
 function unlockTick(dt) {
   if (G.tut || !P || !P.unq) return;
-  if (UI.unl) { UI.unl.t -= dt; if (UI.unl.t <= 0) unlockDone(); return; }
+  if (UI.unl) return;   // 3.14: held until tapped
   if (!P.unq.length || !$('lore').hidden || !$('tut').hidden) return;
   UI.unlGap = (UI.unlGap || 0) - dt; if (UI.unlGap > 0) return;
   const k = P.unq[0], I = unlockInfo(k); if (!I) { P.unq.shift(); return; }
-  UI.unl = { k, t: 11 }; const el = $('tut');
-  el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><button type="button" data-act="unlok">Got it</button>`;
+  UI.unl = { k }; const el = $('tut'), go = unlockTab(k);
+  el.innerHTML = `<small>New${I[2] ? ' on ' + I[2] : ''}</small><b>${esc(I[0])}</b><p>${esc(I[1])}</p><div class="unlrow">${go ? `<button type="button" class="unlgo" data-act="unlgo" data-t="${go[0]}">Open ${go[1]}</button>` : ''}<button type="button" data-act="unlok">Got it</button></div>`;
   el.classList.add('unl'); el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); sfx('rare');
-  document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px');
+  document.body.classList.add('unlon'); document.body.style.setProperty('--tutb', Math.round(el.getBoundingClientRect().bottom + 8) + 'px'); bannerReflow();
 }
+// 3.14: the tab where a newly opened thing lives, when that tab can be opened from where the hero is (camp-only tabs from the dungeon: no button)
+const UNLOCK_TAB = { skill2: 'skills', card: 'bag', points: 'skills', asMagic: 'bag', runes: 'skills', schools: 'skills', sock: 'gems', talents: 'skills', sets: 'bag', ember: 'bag', paragon: 'hero', forge: 'forge', trade: 'trade', shop: 'trade', gamble: 'trade', codex: 'camp', cx2: 'camp', cx3: 'camp', rifts: 'camp', daily: 'camp' };
+function unlockTab(k) { const t = UNLOCK_TAB[k]; if (!t || !P) return null; const T = tabsFor().find(x => x[0] === t); return T || null; }
 function unlockDone() { const U = UI.unl; if (U && P && P.unq) { const i = P.unq.indexOf(U.k); if (i >= 0) P.unq.splice(i, 1); } tutHide(); document.body.classList.remove('unlon'); UI.unlGap = 1.2; }
 function unlockNotes() {
   if (!P.unq || !P.unq.length) return '';
@@ -10671,10 +10864,10 @@ function beginTutorial() {
 }
 /* ---- modal: guide, camp tour, options, feats, credits ---- */
 function openModal(kind, page) { UI.modal = { kind, page: page || 0 }; if (G.mode === 'dungeon') G.paused = true; $('modal').hidden = false; renderModal(); $('mcard').scrollTop = 0; }
-function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
+function closeModal() { if (!UI.modal) return; const wasBoon = UI.modal.kind === 'boon', wasRead = UI.modal.kind === 'read', wasLed = UI.modal.kind === 'ledger'; if (wasRead) { readClosed(); $('mcard').classList.remove('readcard'); } if (UI.modal.kind === 'feats') { sceneDrop('hall'); sceneDrop('trophies'); UI.tro = null; $('mcard').classList.remove('hallcard'); } if (UI.modal.kind === 'bell' && G.omen && G.omen.ask === 2) G.omen.ask = 0;   /* 3.14: closed without a choice: left as it is */ UI.loadTxt = ''; UI.loadErr = ''; UI.modal = null; $('modal').hidden = true; if (G.mode === 'dungeon' && $('panel').hidden) G.paused = false; if (wasBoon) boonAfter(); if (wasRead || wasLed) { hudDirty(); if (P) saveLocal(); if (G.mode === 'camp' || !$('panel').hidden) renderPanel(); } }   // 3.13.2: the Chronicle under the reader or the Ledger is redrawn, on a paused floor too (its count and dots were left stale)
 function optRows(all) {
   const tg = (k, nm, d) => `<div class="tog"><div>${nm}<small>${d}</small></div><button type="button" class="mini" data-act="toggle" data-k="${k}">${S[k] || (k === 'log' && S[k] !== false) ? 'On' : 'Off'}</button></div>`;
-  return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') +
+  return tg('sfx', 'Sound', 'Hits, loot and spell sounds.') + tg('music', 'Music', 'A quiet theme for each zone, louder when things turn ugly.') + tg('juice', 'Shake and hit-stop', 'Screen shake and the brief freeze on heavy hits.') + tg('nums', 'Damage numbers', 'Show numbers over enemies.') + tg('lefty', 'Left-handed controls', 'Put the buttons on the left. Drag on the right to move.') + tg('auto', 'Auto-strike', 'Attack on your own when an enemy is in reach.') + tg('aflask', 'Auto-flask', 'Drink on your own when life drops below 30%.') + tg('ptsOpen', 'Open Skills after a fight when you have points', '') +
     (all ? lootOptRows() : '') + (all ? tg('pixel', 'Classic pixel sprites', 'Show the original pixel heroes, monsters and plain panels in place of the painted ones.') + tg('still', 'Four-pose monsters', 'Turn off the painted animation frames and use the older four poses moved by code.') + tg('far', 'Wider view', 'Pull the view back to where it sat before 2.9. You see more of the room; everything is smaller.') : '');
 }
 function optLog() { return `<div class="tog"><div>Record the play log<small>Turn off to stop recording. What is already recorded stays until you erase it.</small></div><button type="button" class="mini" data-act="toggle" data-k="log">${logOn() ? 'On' : 'Off'}</button></div>`; }
@@ -10702,6 +10895,7 @@ function renderModal() {
   } else if (M.kind === 'read') { h = readHTML();
   } else if (M.kind === 'fin') { h = finModalHTML(M);
   } else if (M.kind === 'charge') { h = chargeModalHTML(M);
+  } else if (M.kind === 'bell') { h = bellModalHTML();
   } else if (M.kind === 'options') {
     h = `<h4>Options</h4><div class="slab">${optRows(false)}</div><button type="button" class="btn" data-act="mclose">Done</button>`;
   } else if (M.kind === 'feats') {
@@ -10781,7 +10975,7 @@ function enterCamp() {
   if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { UI.runMsg = ''; G.run = null; }   // 3.13: the receipt at the fire says what the run brought up (03i-camp.js)
   const came = G.mode === 'dungeon' || G.mode === 'dead'; try { if (P.story && !G.tut) rcArrive(came, G.mode === 'dead'); } catch (e) { /* the receipt is optional */ } UI.fireHint = 0; fireSnd.arrive = 1; if (G.run) G.run.boons = null; UI.boon = null;
   if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }
-  G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
+  G.mode = 'camp'; G.pl = null; G.paused = false; G.lvlOpen = null; UI.lvlHead = ''; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);
   if (came || !P.shop.length) restock();
   $('hud').hidden = true; $('death').hidden = true; deathSceneOff(); $('title').hidden = true;
@@ -10834,7 +11028,7 @@ function deathDraw(cv) {
   if (D && D[0] && D[0].length) body = heroFrame(A, D[0][D[0].length - 1]);
   if (body) x.drawImage(body, 0, -Z * 0.15, Z, Z);   // the last death frame lies in the bottom third of its cell: lift it onto the shadow
   else { const b = heroArt(0); if (b) { x.save(); x.translate(Z / 2, Z * 0.56); x.rotate(1.43); x.drawImage(b, -Z * 0.39, -Z * 0.39, Z * 0.78, Z * 0.78); x.restore(); } }
-  const w = icon(E.weapon); if (w) lay(w, Z * 0.7, Z * 0.79, Z * 0.36, 0.5, 0.75, glow(E.weapon));
+  const w = icon(E.weapon); if (w) lay(w, Z * 0.7, Z * 0.79, Z * 0.36 * wpnLen(E.weapon), 0.5, 0.75, glow(E.weapon));
 }
 function refreshHud() {
   _hudDirty = false;

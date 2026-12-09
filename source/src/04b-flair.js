@@ -516,7 +516,7 @@ function flairLights(m, lit, seenAt) {
   for (const f of G.fx) { const k = f.t / f.dur; if (f.k === 'ring' || f.k === 'shock') add(f.x, f.y, f.r * 2.1 + 0.6, f.col, 0.85 * (1 - k)); else if (f.k === 'pillar' || f.k === 'rays' || f.k === 'circle') { const fo = f.follow && G.pl; add(fo ? G.pl.x : f.x, fo ? G.pl.y : f.y, (f.r || 1) * 1.6 + 1, f.col, 0.6 * (1 - k)); } else if (f.k === 'bolt') for (const q of f.pts) add(q[0], q[1], 2.4, f.col, 0.8 * (1 - k)); }
   for (const e of G.ens) if (!e.dead && e.burnT > 0 && lit(e.x, e.y)) add(e.x, e.y, 1.6 * flick(e.x), ELCOL.fire, 0.5);
   for (const g of G.items) if (g.item && g.item.rar >= 3 && seenAt(g.x, g.y)) add(g.x, g.y, 1.5, RAR[g.item.rar].col, 0.5);
-  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k], gl = d.dead ? null : d.glow || (D && D.glow); if (!gl || d.stand || d.body || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, gl[0] * flick(d.x * 3 + d.y), gl[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
+  if (m.dressS && !S.pixel) { let n = 0; for (const d of m.dressS) { const D = DRESS[d.k], gl = d.dead || d.broke ? null : d.glow || (D && D.glow); if (!gl || d.stand || d.body || n >= 8 || Math.abs(d.x - camX) > 8 || Math.abs(d.y - camY) > 11 || !seenAt(d.x, d.y) || !pic(d.k)) continue; n++; add(d.x, d.y - 0.3, gl[0] * flick(d.x * 3 + d.y), gl[1], 0.8); } }   // 3.7: candles, fires, furnaces, glowing crystals; at most 8 on screen
   for (const l of FL.lights) add(l.x, l.y, l.r * (0.7 + 0.3 * Math.min(1, l.t / l.dur * 4)), l.col, 0.9 * (1 - l.t / l.dur));
   return out;
 }
@@ -741,7 +741,7 @@ function heroDollURL() {
   x.imageSmoothingEnabled = !!body;
   const am = icon(E.amulet); if (am) rim(am, Z * 0.44, Z * 0.3, Z * 0.15, E.amulet.rar >= 2 ? RAR[E.amulet.rar].col : null);
   const oh = icon(E.offhand); if (oh) rim(oh, Z * 0.14, Z * 0.44, Z * 0.36, E.offhand.rar >= 2 ? RAR[E.offhand.rar].col : null);
-  const w = icon(E.weapon); if (w) { const size = Z * 0.5; x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
+  const w = icon(E.weapon); if (w) { const size = Z * 0.5 * wpnLen(E.weapon); x.save(); x.translate(Z * 0.64, Z * 0.61); x.rotate(-0.18); if (E.weapon.rar >= 2) { x.shadowColor = RAR[E.weapon.rar].col; x.shadowBlur = 16; } x.drawImage(w, -size * 0.16, -size * 0.84, size, size); x.restore(); x.shadowBlur = 0; }
   for (const [sl, px, py] of [['ring1', 0.72, 0.6], ['ring2', 0.3, 0.62]]) if (E[sl]) { x.fillStyle = RAR[E[sl].rar].col; x.shadowColor = RAR[E[sl].rar].col; x.shadowBlur = 8; x.beginPath(); x.arc(Z * px, Z * py, Z * 0.014, 0, 6.283); x.fill(); x.shadowBlur = 0; }
   const keys = Object.keys(dollCache); if (keys.length > 12) delete dollCache[keys[0]];
   try { return dollCache[sig] = c.toDataURL(); } catch (e) { return null; }
@@ -773,6 +773,7 @@ const dressDk = {};
 // one standing piece, sorted in with the actors. Anything that matters standing just above it (the hero, a monster, loot, a trap, a warning ring) shows through it.
 function flairDressS(d, drawSpr, shadow, lit) {
   if (d.stand || d.body) return sceneDrawS(d, drawSpr, shadow, lit);   // 3.10: a scene's dead and standing dead
+  if (d.broke && !S.pixel) return rubbleDraw(d, drawSpr, shadow);   // 3.14
   const img = pic(d.k); if (!img) return; const D = DRESS[d.k] || {}, sc = d.sc || (D.tall ? 1.55 : D.s || 0.95), hx = 0.5 * sc, top = d.y - 1.3 * sc;
   const hit = (x, y, r) => Math.abs(x - d.x) < hx + r && y < d.y - 0.05 + r && y > top - r;
   const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => p.k !== 'trace' && hit(p.x, p.y, 0.2));
@@ -804,9 +805,9 @@ function campScene() {
 }
 // zone arrival card: a painted vista and the zone's name on its first floor or first visit. Shown only if the picture is ready within 350 ms; otherwise the plain banner, never a wait.
 function zoneCard(zi, name, sub) {
-  const t0 = performance.now(), mp = G.map; let done = false;
-  const fall = () => { if (done) return; done = true; banner(name, sub); }, to = setTimeout(fall, 350);
-  sceneLoad('zone' + zi, sc => { if (done) return; clearTimeout(to); if (!sc || performance.now() - t0 > 380 || G.map !== mp || G.mode !== 'dungeon' || G.paused || FL.card) { fall(); return; } done = true; zoneShow(sc, zi, name, sub); });
+  const t0 = performance.now(), mp = G.map; let done = false; G.zcPend = true;   // 3.14: a card may be on its way (the bell's choice waits for it)
+  const fall = () => { if (done) return; done = true; G.zcPend = false; banner(name, sub); }, to = setTimeout(fall, 350);
+  sceneLoad('zone' + zi, sc => { if (done) return; clearTimeout(to); if (!sc || performance.now() - t0 > 380 || G.map !== mp || G.mode !== 'dungeon' || G.paused || FL.card) { fall(); return; } done = true; G.zcPend = false; zoneShow(sc, zi, name, sub); });
 }
 function zoneShow(sc, zi, name, sub) {
   const el = $('zcard'); el.querySelector('img').src = sc.url; el.querySelector('b').textContent = name; el.querySelector('i').textContent = sub || '';

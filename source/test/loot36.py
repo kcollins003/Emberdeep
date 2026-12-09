@@ -190,7 +190,7 @@ with sync_playwright() as p:
     check('auto-equip: over 400 random drops no swap ever lowered Damage or Toughness', r['worse'] == 0 and r['swaps'] > 0, r)
 
     # Ember-touched from floor 16
-    r = json.loads(ev("""(()=>{ const cnt=f=>{ let n=0; for(let i=0;i<3000;i++) if(isEmber(makeItem(f,{rar:1+i%4,f}))) n++; return n/3000; }; const e15=cnt(15), e16=cnt(16), e24=cnt(24); let c0=0; for(let i=0;i<300;i++) if(isEmber(makeItem(20,{rar:0,f:20}))) c0++;
+    r = json.loads(ev("""(()=>{ P.maxFloor=Math.max(P.maxFloor,24); if(P.story) P.story.door=0;   /* 3.14: Ember-touched also waits for floor 16 to be reached; this hero has reached the floors it drops on */ const cnt=f=>{ let n=0; for(let i=0;i<3000;i++) if(isEmber(makeItem(f,{rar:1+i%4,f}))) n++; return n/3000; }; const e15=cnt(15), e16=cnt(16), e24=cnt(24); let c0=0; for(let i=0;i<300;i++) if(isEmber(makeItem(20,{rar:0,f:20}))) c0++;
       const d=AFFIXES.find(x=>x.stat==='life'); let ratio=0; for(let i=0;i<200;i++){ const it=makeItem(20,{base:'chest',rar:1,ember:false}); const v=it.aff[0].v; emberTouch(it); ratio+=it.aff[0].v/v; }
       const it=makeItem(20,{base:'chest',rar:2,ember:true}); floor(16); S.autoEq=false; G.items.push({k:'item',x:G.pl.x+1.5,y:G.pl.y+0.5,item:makeItem(20,{base:'helm',rar:2,ember:true}),t:0}); P.inv.push(it); openSheet(it.id); const card=$('card').querySelectorAll('.embt').length, txt=$('card').querySelector('.embt').textContent; closeSheet(); openPanel('bag'); const cell=!!document.querySelector('#pbody button.cell[data-id="'+it.id+'"] .emb'); closePanel();
       return JSON.stringify({e15,e16,e24,c0,ratio:ratio/200,lines:it.aff.filter(a=>a.e).length,card,txt,cell,sound:/case 'ember'/.test(sfx.toString())}); })()"""))
@@ -280,7 +280,10 @@ with sync_playwright() as p:
     page.tap('#tut [data-act="unlok"]'); ev("for(let i=0;i<60;i++) update(1/30)")
     check('unlock: Got it moves on to the next card', ev("UI.unl && UI.unl.k==='card' && !P.unq.includes('skill2')"))
     ev("for(let i=0;i<400;i++) update(1/30)")
-    check('unlock: a card goes by itself after a while', ev("!UI.unl && P.unq.length===0 && $('tut').hidden"))
+    # 3.14: the card holds until tapped (it went by itself after 11 s before)
+    check('unlock: a card holds until tapped (13 s later still up)', ev("UI.unl && UI.unl.k==='card' && !$('tut').hidden"))
+    page.tap('#tut [data-act="unlok"]'); ev("for(let i=0;i<60;i++) update(1/30)")
+    check('unlock: Got it closes the last card', ev("!UI.unl && P.unq.length===0 && $('tut').hidden"))
     ev("startFloor(2); startFloor(1); startFloor(2); enterCamp()")
     check('unlock: each card shows once only', ev("P.unq.length===0 && !document.querySelector('#pbody .pnote')"))
     ev("startFloor(3); enterCamp()"); page.wait_for_timeout(150); page.screenshot(path='shots/c36-unlock-camp.png')

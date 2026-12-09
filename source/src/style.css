@@ -56,15 +56,18 @@ button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #toasts { position: fixed; left: 10px; top: 132px; display: flex; flex-direction: column; gap: 3px; pointer-events: none; max-width: 62%; }
 #toasts div { background: rgba(10, 7, 6, .78); padding: 2px 7px; font-size: 16px; border-left: 3px solid currentColor; animation: toast 2.8s forwards; }
 @keyframes toast { 0% { opacity: 0; transform: translateX(-8px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
-#banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; opacity: 0; padding: 0 16px; }
-#banner b { display: block; font: 400 40px/1.05 var(--display); color: var(--gold); text-shadow: 0 2px 0 #000, 0 0 24px rgba(226, 98, 43, .7); text-wrap: balance; }
-#banner i { display: block; font-style: normal; color: var(--bone); font-size: 17px; text-shadow: 0 1px 0 #000, 0 0 6px #000; margin-top: 4px; }
+/* 3.14: a slim strip in the top band under the HUD, never over the fight (top set by banner(): under the guide/lore card or the boss bar when they are up) */
+#banner { position: fixed; left: 10px; right: 104px; max-width: 340px; top: calc(env(safe-area-inset-top, 0px) + var(--bant, 74px)); max-height: 52px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1px; text-align: left; pointer-events: none; opacity: 0; padding: 4px 10px 5px; background: linear-gradient(90deg, rgba(16, 11, 9, .94), rgba(16, 11, 9, .84)); border: 1px solid #6b4a23; border-left: 3px solid var(--gold); border-radius: 3px; box-shadow: 0 3px 10px rgba(0, 0, 0, .55); }
+#banner b { display: block; font: 400 21px/1 var(--display); color: var(--gold); text-shadow: 0 1px 0 #000; }
+#banner i { display: block; font-style: normal; color: var(--bone); font-size: 13px; line-height: 1.12; text-shadow: 0 1px 0 #000; margin-top: 1px; }
+#banner.one i { display: none; }
 #banner.show { opacity: 1; animation: banner 2.6s ease-out forwards; }
+body.banon #toasts { transform: translateY(var(--bano, 0px)); }
 /* 3.10.1: the banner on the painted plaque (the boss entrance's), sized to frame the words */
 body.art #banner.plq { right: 0; left: 0; margin: 0 auto; width: min(390px, 96vw); aspect-ratio: 760 / 228; padding: 5.5% 15% 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; background: var(--ui-banner) center / 100% 100% no-repeat; }
 body.art #banner.plq b { font-size: 27px; line-height: 1; text-shadow: 0 2px 0 #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 body.art #banner.plq i { font-size: 14px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@keyframes banner { 0% { opacity: 0; transform: scale(1.25); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes banner { 0% { opacity: 0; transform: translateY(-6px); } 10% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---- title / death ---- */
 #title, #death { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto; }
@@ -218,7 +221,6 @@ body.pad button:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
 #tut.pop { animation: tutpop .35s ease-out; }
 @keyframes tutpop { from { transform: translateY(-6px); opacity: 0; border-left-color: #fff; } }
 body.tuton #toasts { top: var(--tutb, 260px); }
-body.tuton #banner { top: 47%; }
 body.lefty #tut { left: 10px; }
 .hl { animation: hl 1s ease-in-out infinite; outline: 2px solid var(--gold); outline-offset: 2px; }
 @keyframes hl { 50% { outline-color: #fff3b0; outline-offset: 6px; box-shadow: 0 0 18px rgba(224, 178, 60, .8); } }
@@ -307,7 +309,6 @@ body.lefty #pad > * { transform: scaleX(-1); }
 #lore i { font-style: normal; font-size: 14px; color: var(--dim); }
 #lore.pop { animation: tutpop .35s ease-out; }
 body.loreon #toasts { top: var(--loreb, 260px); }
-body.loreon #banner { top: max(30%, calc(var(--loreb, 260px) + 64px)); }      /* below a line or two of toasts, not on them */
 .dbar { height: 8px; background: #120d0b; border: 1px solid #33281f; }
 .dbar i { display: block; height: 100%; background: linear-gradient(90deg, #a8261d, #e2622b, #ffd27a); }
 .chap { padding: 0; gap: 0; }
@@ -447,7 +448,6 @@ body.art #tip { border: 1px solid transparent; border-image: var(--ui-parch) 26 
 body.art #tip b { color: #3a1a0a; } body.art #tip p { color: #2a1c10; } body.art #tip small { color: #5a4630; }
 body.art #tip .upc { color: #2f6a10; } body.art #tip .dnc { color: #9a1c12; }
 body.art #toasts div { border-radius: 3px; }
-#banner i { font-size: 16px; }
 /* the portrait breathes */
 @keyframes dollBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.012, 1.022); } }
 .doll img { animation: dollBreathe 3.4s ease-in-out infinite; transform-origin: 50% 93%; }
@@ -858,3 +858,12 @@ body.art #campbar { border-top: 0; box-shadow: 0 -8px 12px rgba(19, 14, 12, .9);
 .fflare b:nth-child(5) { --bx: -52px; --by: -40px; } .fflare b:nth-child(6) { --bx: 8px; --by: -60px; } .fflare b:nth-child(7) { --bx: 30px; --by: -104px; } .fflare b:nth-child(8) { --bx: -26px; --by: -110px; }
 @keyframes fburst { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--bx), var(--by)); } }
 @media (prefers-reduced-motion: reduce) { .fflare, .fsmoke, .campscene.fire-pulse .fcover, .campscene.fire-pulse .cfire { animation: none; } .campscene.fire-flare .fdim { display: none; } }
+
+/* 3.14: an opened system's card holds until tapped, with a way to the tab where the new thing lives */
+#tut .unlrow { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+#tut button.unlgo { text-decoration: none; padding: 6px 12px; margin-top: 3px; border: 1px solid #c9a04a; border-radius: 4px; color: #2a1a0c; background: rgba(224, 178, 60, .35); font-weight: 700; }
+/* 3.14: the bell floor's choice */
+#mcard .bellask { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+#mcard .bellask .btn { text-align: left; }
+/* 3.14: the pause panel opened after a fight that brought a level */
+#pbody .lvlhead { margin: 0 0 8px; font: 400 22px/1.1 var(--display); color: var(--gold); }

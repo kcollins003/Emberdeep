@@ -41,7 +41,8 @@ window.__walk = function(fn, secs, rest, dts, opt){
 def boot(b, w=390, h=844, dpr=3):
     ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, has_touch=True, is_mobile=True); page = ctx.new_page()
     page.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
-    page.add_init_script("try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1');localStorage.setItem('emberdeep.read1','1')}catch(e){}")
+    # 3.14: with breakable dressing the hero swings at a standing piece in reach when nothing else is there (as at a barrel), which breaks the walk rows under test: off here
+    page.add_init_script("window.__noBreak=true; try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1');localStorage.setItem('emberdeep.read1','1')}catch(e){}")
     page.goto(URL); page.wait_for_timeout(1000); page.evaluate(BOT); page.evaluate(H)
     return ctx, page
 def ready(page, origin='warrior', f=2):

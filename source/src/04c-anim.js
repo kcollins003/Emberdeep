@@ -229,6 +229,8 @@ function heroPick(pl, A, moving) {
 }
 // how the weapon in hand is used, where its grip is on its picture (fractions; the picture lies grip bottom-left, tip top-right) and how long it is drawn, in tiles
 const WPN = { sword: ['slash', 0.2, 0.8, 1.0], axe: ['chop', 0.2, 0.8, 1.02], mace: ['chop', 0.2, 0.8, 0.95], dagger: ['thrust', 0.24, 0.76, 0.48], spear: ['thrust', 0.4, 0.6, 1.5], staff: ['thrust', 0.38, 0.62, 1.35] };
+// 3.14: a held weapon's length against a sword's, the same everywhere a figure holds one (dungeon, pixel and four-pose paths, the doll, the camp strip, the death screen); item icons stay full size
+function wpnLen(it) { const W = it && BASES[it.base] && WPN[BASES[it.base].icon]; return (W ? W[3] : 1) / WPN.sword[3]; }
 function heroStyle() { const w = P.equip.weapon; return w && WPN[BASES[w.base].icon] ? WPN[BASES[w.base].icon][0] : 'slash'; }
 // draw the hero from painted frames. With the full set (hero 2) this also draws what he holds: the off-hand on the leading arm, the weapon in the fist at the angle that frame
 // calls for, and then the fist again over the handle, so the weapon is gripped rather than floating beside him. HERO_AN.hx, hy: the fist, in tiles from his ground point.

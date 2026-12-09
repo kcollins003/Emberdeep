@@ -14,7 +14,7 @@ const xpNeed = l => 60 * l + 17 * l * l;
 const INV_MAX = 40, STASH_MAX = 60;
 
 let P = null;                    // persistent character
-let S = { auto: true, sfx: true, nums: true, music: true, juice: true, aflask: false, lefty: false, sort: 'best', autoEq: true, filt: 0, asMagic: false };  // settings
+let S = { auto: true, sfx: true, nums: true, music: true, juice: true, aflask: false, lefty: false, sort: 'best', autoEq: true, filt: 0, asMagic: false, ptsOpen: true };  // settings (3.14 ptsOpen: the pause panel opens after a fight when a level brought points)
 let _uid = 1;
 const uid = () => (Date.now() % 1e9) * 1000 + (_uid++ % 1000);
 
@@ -63,7 +63,7 @@ function isEmber(it) { return !!it && it.aff.some(a => a.e); }
 // Hooks for the pacing table (Part C): what the hero has opened. k: 'set' (set drops), 'sock' (sockets on drops), 'gamble', 'ember' (Ember-touched), 'asMagic' (the auto-salvage switch).
 const EMBER_FLOOR = 16, SET_FLOOR = 15, FILTER_FLOOR = 6, ASMAGIC_FLOOR = 5, SCRAP_FLOOR = 3;
 // 'card' = the item card shows its numbers, stat lines and Details (Part C: verdict only on floor 1).
-function lootGate(k) { if (k === 'ember') return true;   // Ember-touched goes by the floor a piece drops on (EMBER_FLOOR); its card opens at the same floor
+function lootGate(k) {   // 3.14: Ember-touched also waits for its floor to be reached (a camp piece of item level 16 no longer burns before the card says so)
   return opened({ set: 'sets', asMagic: 'asMagic', card: 'card', sock: 'sock', gamble: 'gamble', ember: 'ember' }[k] || k); }
 /* ---- 3.6 pacing: each system opens at a deepest floor reached (Paragon at a level). [key, floor, title, the one sentence shown when it opens, level] ---- */
 const UNLOCKS = [
@@ -95,7 +95,10 @@ GUIDE.push(['What opens when', '<p>New heroes start simple. Each system opens th
 // notes that are not a system opening but use the same card
 const UNLOCK_NOTE = { filter: ['Loot filter', 'The loot filter is on: plain magic drops that are not an Upgrade now fall as scrap. Change it in the Bag.'] };
 function unlockFloor(k) { const u = UNLOCK_BY[k]; return u ? u[1] : 0; }
-function opened(k) { const u = UNLOCK_BY[k]; if (!u || !P) return true; return u[4] ? P.level >= u[4] : P.maxFloor >= u[1]; }
+// 3.14: the deepest floor the hero has stood on. A boss's fall opens the stair (maxFloor = f + 1) before the hero arrives there; P.story.door marks that floor until they do,
+// so a system whose floor is beyond the boss neither shows nor works, nor is announced, until the hero arrives on its floor (the runes seen on floor 5 in 3.13)
+function reachedFloor() { const d = P && P.story && P.story.door; return P ? P.maxFloor - (d && d >= P.maxFloor ? 1 : 0) : 0; }
+function opened(k) { const u = UNLOCK_BY[k]; if (!u || !P) return true; return u[4] ? P.level >= u[4] : reachedFloor() >= u[1]; }
 function lockText(k) { return 'Opens on floor ' + unlockFloor(k); }
 // the second skill each origin is given on floor 2
 const SKILL2 = { warrior: 'leap', rogue: 'knives', sorcerer: 'nova', conjurer: 'wolf' };
@@ -106,7 +109,7 @@ function unlockCheck(quiet) {
   for (const u of UNLOCKS) {
     if (P.unl[u[0]] || !opened(u[0])) continue; P.unl[u[0]] = 1;
     if (u[0] === 'skill2' && grantSkill2() && typeof hudDirty === 'function') hudDirty();
-    if (!quiet && (u[4] || u[1] >= P.maxFloor - 1) && !P.unq.includes(u[0])) P.unq.push(u[0]);
+    if (!quiet && (u[4] || u[1] >= reachedFloor() - 1) && !P.unq.includes(u[0])) P.unq.push(u[0]);
   }
 }
 function unlockQueue(k) { if (!P) return; P.unq = P.unq || []; if (!P.unq.includes(k)) P.unq.push(k); }
@@ -224,7 +227,7 @@ function codexLearn(it) {
   return true;
 }
 // a Codex slot opens at a max floor; a slot that already held a power when 3.6 arrived stays open (P.cxKeep)
-function cxOpen(i) { return !!P && (P.maxFloor >= CODEX_SLOTS[i][3] || !!(P.cxKeep && P.cxKeep[i])); }
+function cxOpen(i) { return !!P && (reachedFloor() >= CODEX_SLOTS[i][3] || !!(P.cxKeep && P.cxKeep[i])); }
 function codexCount() { return P.codex ? Object.keys(P.codex).filter(k => LEGEND_BY_POWER[k]).length : 0; }
 // +ranks to a school's skills from gear (at most 2), for the build as worn. They lift only skills the hero has learned, and may pass the usual top rank.
 let RK = {};

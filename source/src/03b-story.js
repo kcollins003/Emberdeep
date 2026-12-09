@@ -45,7 +45,7 @@ function showLore(kick, title, text, ms, next, face) {
   el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   const b = Math.round(el.getBoundingClientRect().bottom); UI.loreB = b;
   document.body.classList.add('loreon'); document.body.style.setProperty('--loreb', (b + (G.boss || G.mini ? 76 : 36)) + 'px');
-  loreNext = next || null; clearTimeout(loreT); loreT = setTimeout(() => hideLore(), ms || 11000);
+  if (typeof bannerReflow === 'function') bannerReflow(); loreNext = next || null; clearTimeout(loreT); loreT = setTimeout(() => hideLore(), ms || 11000);
 }
 // drop = true also forgets any card queued behind this one (leaving the floor, dying)
 function hideLore(drop) {
@@ -176,6 +176,28 @@ function omenBreath(o) {
   if (o.n >= o.need && !o.done && !pl.dead) omenDone(o, pl.x, pl.y);
 }
 
+/* ---- 3.14: the bell floor asks first. Ringing by hand and ringing from the card are the same act ---- */
+function bellRing(o) {
+  const b = o.bell; if (o.rung) return;
+  o.rung = true; b.used = true; b.hold = 0; b.rungAt = G.time; G.flowCap = 999; o.mf = 100; let n = 0;
+  for (const e of G.ens) { if (e.dead) continue; e.sleep = false; e.aggro = true; e.hunt = true; e.woke = true; e.spd *= 1.1; n++; }
+  o.left = n; updateVis(true); sfx('bell'); G.shake = 0.5; ring(b.x, b.y, 7, '#e0b23c', 0.9);
+  banner('The bell tolls', 'Every sleeper on this floor is coming');
+}
+// On arrival, after the zone card (and the omen's own rule, the first time), the choice card; the world is held from arrival until it is answered.
+function bellAsk() {
+  const o = G.omen; if (!o || o.id !== 'bell' || !o.ask) return false;
+  if (o.ask === 1 && !UI.modal && $('panel').hidden && !FL.card && !G.zcPend) { o.ask = 2; openModal('bell'); }
+  return true;
+}
+function bellModalHTML() {
+  const o = G.omen, spark = o && !o.again && !(P.story.s && P.story.s['o' + o.f]);
+  return `<h4>The Waking Bell</h4><p class="notip">Everything on this floor sleeps. The bell rope hangs within reach.</p><div class="bellask">`
+    + `<button type="button" class="btn go" data-act="bellring">Ring the bell<small>Wake them all. They come to you. Loot is richer while it tolls, and when the last of them falls there is a chest${spark ? ' and the spark of this floor' : ''}.</small></button>`
+    + `<button type="button" class="btn" data-act="bellleave">Leave it<small>Go quietly. It can still be rung.</small></button></div>`;
+}
+function bellAnswer(ring) { const o = G.omen; if (o && o.id === 'bell' && o.ask) { o.ask = 0; if (ring) bellRing(o); } }
+
 /* ---- the ten omens ---- */
 const OM = {
   // floor 2: the floor is dark until its braziers are lit
@@ -201,15 +223,13 @@ const OM = {
       for (const e of G.ens) e.sleep = true;
       const mid = others.filter(r => r !== m.end), cx = m.w / 2, cy = m.h / 2, r = (mid.length ? mid : others).slice().sort((a, b) => dist(a.cx, a.cy, cx, cy) - dist(b.cx, b.cy, cx, cy))[0] || m.end;
       const q = storySpot(r, 1.8); o.bell = { k: 'bell', x: q.x, y: q.y }; G.props.push(o.bell); o.left = 0;
+      o.ask = 1;   // 3.14: the choice card on arrival (bellAsk), once per visit
     },
     update(o, dt) {
       const b = o.bell;
       if (!o.rung) {
         if (!holdNear(b, dt, 1.1, 1.2)) return;
-        o.rung = true; b.used = true; b.hold = 0; b.rungAt = G.time; G.flowCap = 999; o.mf = 100; let n = 0;
-        for (const e of G.ens) { if (e.dead) continue; e.sleep = false; e.aggro = true; e.hunt = true; e.woke = true; e.spd *= 1.1; n++; }
-        o.left = n; updateVis(true); sfx('bell'); G.shake = 0.5; ring(b.x, b.y, 7, '#e0b23c', 0.9);
-        banner('The bell tolls', 'Every sleeper on this floor is coming');
+        bellRing(o);
       } else if (!o.done) {
         o.left = 0; for (const e of G.ens) if (e.woke && !e.dead) o.left++;
         if (!o.left) { G.flowCap = 22; o.mf = 0; omenDone(o, b.x, b.y); }
