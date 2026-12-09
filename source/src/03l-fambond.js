@@ -149,7 +149,7 @@ function famOnFloor(x, y) {
 }
 // the paths: waypoints on the floor and the straight walks between them (each one stays on the floor: tested)
 const FAM_NODE = { b1: [64.8, 68.5], h1: [57, 61.8], l1: [51, 64], l2: [41.5, 63.4], s1: [33, 62.4], s2: [25.5, 60.5], c1: [25.5, 53], c2: [27.5, 47.5], r1: [70.3, 61], r2: [69.3, 51.5] };
-const FAM_EDGE = [['bed', 'b1'], ['b1', 'h1'], ['b1', 'r1'], ['h1', 'l1'], ['l1', 'l2'], ['l2', 's1'], ['s1', 's2'], ['s2', 'c1'], ['c1', 'c2'], ['r1', 'r2']];
+const FAM_EDGE = [['b1', 'h1'], ['b1', 'r1'], ['h1', 'l1'], ['l1', 'l2'], ['l2', 's1'], ['s1', 's2'], ['s2', 'c1'], ['c1', 'c2'], ['r1', 'r2']];
 // the places (FAM_CAMP's "where"): [x, y, lift, approach node]; lift > 0 is a perch (the sitting pose at that height: a shoulder, a post, a crate)
 const FAM_PLACE = {
   fire: [53.8, 57.2, 0, 'h1'], hero: [58.5, 65.5, 0, 'h1'], lucky: [40.8, 62.6, 0, 'l2'], stash: [23.5, 60.2, 0, 's2'], stair: [23.7, 76.4, 0, 's2'],
@@ -172,16 +172,46 @@ const FAM_PLACE_K = {
 const FAM_GAIT = { hound: [8, 9, 'walk'], rat: [9, 5, 'walk'], crow: [11, 6, 'fly'], toad: [6, 5, 'hop'], fox: [8, 8, 'walk'], owl: [9, 7, 'fly'], wolf: [7.5, 8, 'walk'], cat: [6.5, 7, 'walk'], beetle: [3.6, 4, 'walk'], drake: [6, 7, 'walk'] };
 const FAM_CAMP_K = 0.85;   // its size at camp: the dungeon's size beside the hero (sc x 1.181 of a standing person's height, see 05c), a little smaller so it fits the crowded floor
 const FAM_SLEEP = [9, 14], FAM_NAP = [26, 50], FAM_STAY = [7, 13];   // first sleep on arrival, later naps, a stay at a place (seconds, own stream)
+/* 3.17.1: no bed. It sleeps on the floor, in its own walking picture at the size the routine draws it there: by the fire or at its master's feet.
+   fire: on the lit floor at the pit's lower right edge (the side away from Lucky), below the fire's tap area (FIRE_SPOT ends at y 48.5), left of the hero's figure;
+   feet: just in front of the hero's feet and to his left (the fire side), so it is drawn in front of him (its feet are nearer than his, y 63).
+   Each is [x, y, lift, approach node], feet on the floor (% of the painting). Crow and owl doze on a perch instead of by the fire. On coals every kind sleeps by the
+   fire pit (the ground spot). Which one, per nap, from its own stream: FAM_SLEEP_K[kind].p is the chance of the fire (or perch). */
+const FAM_SLEEP_AT = { fire: [54.6, 55.6, 0, 'h1'], feet: [68.4, 66.2, 0, 'b1'] };
+const FAM_SLEEP_K = {
+  hound: { p: 0.25 }, wolf: { p: 0.25 }, cat: { p: 0.25 }, rat: { p: 0.15 },             // mostly at the feet
+  fox: { p: 0.85 }, drake: { p: 0.85 }, beetle: { p: 0.8 }, toad: { p: 0.85 },           // by the fire (the toad at its edge)
+  crow: { p: 0.5, fire: [64.7, 36.5, 11.2, 'r2'] }, owl: { p: 0.5, fire: [64.7, 36.5, 11.2, 'r2'] },   // on the stall post top (by the fire, clear of every label); or at the feet
+};
+// asleep: until painted sleep frames arrive (a manifest act 'sleep': asleep, asleep-breathing, settling, waking; art/fam17.py sleep), the best frame it has, chosen by
+// eye at camp size: the four-legged kinds, the beetle and the drake lie still (frame 15, the last of the fall row: on its side, eyes closed); the rat's lying frame has
+// its eye open (it reads as dead), so it sits with its eyes closed (the delighted mood frame), as do the crow and the toad (sit, eyes closed); the owl hunches with its
+// head low (the sniff pose). [act, index in the act]; a kind without that act lies still.
+const FAM_SLEEP_FR = { hound: ['death', 3], rat: ['mood', 0], crow: ['mood', 0], toad: ['mood', 0], fox: ['death', 3], owl: ['rest', 1], wolf: ['death', 3], cat: ['death', 3], beetle: ['death', 3], drake: ['death', 3] };
+const FAM_ZZ_T = 1.9;   // painted sleep frames: asleep and asleep-breathing alternate this slowly (s each)
+function famSleepPainted(M) { return !!(M && M.acts && M.acts.sleep && M.acts.sleep[0].length >= 4); }
+// the interim frame (0-47) and whether it lies down (a long low body: the tap box and the row follow it)
+function famSleepPick(M, kind) {
+  const A = M.acts, p = FAM_SLEEP_FR[kind] || ['death', 3], fr = A[p[0]] && A[p[0]][0][p[1]];
+  return fr !== undefined ? { i: fr, lie: p[0] === 'death' } : { i: A.death[0][A.death[0].length - 1], lie: true };
+}
+// where it sleeps for this nap (s: 'fire' or 'feet'); w 'sleep' is the routine's home
+function famSleepSpot(kind, s) {
+  const K = FAM_SLEEP_K[kind] || FAM_SLEEP_K.hound, coals = famCampCoals();
+  if (!s) s = coals || famBondR() < K.p ? 'fire' : 'feet';
+  const p = s === 'fire' && !coals && K.fire ? K.fire : (K[s] && s !== 'fire') ? K[s] : FAM_SLEEP_AT[s];
+  return { w: 'sleep', s, x: p[0], y: p[1], lift: p[2] || 0, via: p[3] };
+}
+function famCampCoals() { return typeof fireShown === 'function' && typeof fireState === 'function' && fireShown() && fireState() === 'coals'; }
 function famCampPlaces(kind) {
   const out = [], seen = {};
   for (const L of (FAM_CAMP[kind] || [])) { const w = L[0]; if (seen[w] || !FAM_PLACE[w]) continue; seen[w] = 1; const K = (FAM_PLACE_K[kind] || {})[w] || ['sit']; const p = K[1] || FAM_PLACE[w]; out.push({ w, x: p[0], y: p[1], lift: p[2] || 0, via: p[3], pose: K[0], line: L[1] }); }
   return out;
 }
-function famBedAt(kind) { const A = typeof FAM_REST_AT !== 'undefined' && FAM_REST_AT[kind]; return A ? [A[0], A[1]] : [66.8, 75.5]; }
-function famNodeAt(kind, n) { return n === 'bed' ? famBedAt(kind) : FAM_NODE[n]; }
+function famNodeAt(kind, n) { return FAM_NODE[n]; }
 // the shortest walk between two nodes (a handful of nodes: plain Dijkstra)
 function famRoute(kind, a, b) {
-  const dist = { [a]: 0 }, prev = {}, todo = new Set(['bed', ...Object.keys(FAM_NODE)]);
+  const dist = { [a]: 0 }, prev = {}, todo = new Set(Object.keys(FAM_NODE));
   const len = (p, q) => { const P1 = famNodeAt(kind, p), P2 = famNodeAt(kind, q); return Math.hypot(P1[0] - P2[0], (P1[1] - P2[1]) * 0.944); };
   while (todo.size) {
     let u = null; for (const n of todo) if (dist[n] !== undefined && (u === null || dist[n] < dist[u])) u = n;
@@ -191,28 +221,31 @@ function famRoute(kind, a, b) {
   const path = [b]; let c = b; while (c !== a && prev[c]) { c = prev[c]; path.unshift(c); }
   return path[0] === a ? path : [a, b];
 }
-// the routine's state (not saved: a camp visit starts asleep on its bed)
-const FC = { kind: null, id: null, ph: 'sleep', t: 0, dur: 10, x: 0, y: 0, lift: 0, pts: [], pi: 0, plan: [], at: null, node: 'bed', face: 1, sec: 0, ph8: 0, pose: null, act: null, actT: 0, hold: 0, ext: false, n: 0, hopT: 0, t0: 0 };
+// the routine's state (not saved: a camp visit starts asleep, by the fire or at the hero's feet)
+const FC = { kind: null, id: null, ph: 'sleep', t: 0, dur: 10, x: 0, y: 0, lift: 0, pts: [], pi: 0, plan: [], at: null, face: 1, sec: 0, ph8: 0, pose: null, act: null, actT: 0, hold: 0, ext: false, zz: false, zt: 0, n: 0, hopT: 0, t0: 0 };
 function famCampReset() { FC.kind = null; FC.id = null; }
-function famCampStill() { return (typeof fireStill === 'function' && fireStill()) || (typeof fireShown === 'function' && fireShown() && fireState() === 'coals'); }
+function famCampStill() { return (typeof fireStill === 'function' && fireStill()) || famCampCoals(); }
+// lie down at a sleep spot, facing left: toward the flames by the fire, toward the hero's feet at his feet
+function famCampLie(sp) { Object.assign(FC, { at: sp, x: sp.x, y: sp.y, lift: sp.lift, hopY: 0, face: -1 }); }
 function famCampInit(f) {
-  const b = famBedAt(f.kind);
-  Object.assign(FC, { kind: f.kind, id: f.id, ph: 'sleep', t: 0, dur: FAM_SLEEP[0] + famBondR() * (FAM_SLEEP[1] - FAM_SLEEP[0]), x: b[0], y: b[1], lift: 0, pts: [], pi: 0, plan: [], at: null, node: 'bed', face: -1, sec: 4, ph8: 0, pose: null, act: null, hold: 0, n: 0, hopT: 0 });
-  const A = typeof ANIM_SRC !== 'undefined' && ANIM_SRC['fam_' + f.kind]; FC.ext = !!(A && A.ext && A.acts.w_s);
+  Object.assign(FC, { kind: f.kind, id: f.id, ph: 'sleep', t: 0, dur: FAM_SLEEP[0] + famBondR() * (FAM_SLEEP[1] - FAM_SLEEP[0]), pts: [], pi: 0, plan: [], sec: 4, ph8: 0, pose: null, act: null, hold: 0, n: 0, hopT: 0, zt: 0 });
+  const A = typeof ANIM_SRC !== 'undefined' && ANIM_SRC['fam_' + f.kind]; FC.ext = !!(A && A.ext && A.acts.w_s); FC.zz = famSleepPainted(A);
+  famCampLie(famSleepSpot(f.kind));
 }
 // plan a round: two of its places in a random order, then home
 function famCampRound() {
   const L = famCampPlaces(FC.kind); const pick = L.slice();
   for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(famBondR() * (i + 1)); [pick[i], pick[j]] = [pick[j], pick[i]]; }
-  FC.plan = pick.slice(0, Math.min(2, pick.length)).concat([{ w: 'bed' }]);
+  FC.plan = pick.slice(0, Math.min(2, pick.length)).concat([{ w: 'sleep' }]);   // where it sleeps is chosen when it heads home
 }
 // walk from where it is to a place: back to its approach node, along the graph, out to the place
 function famCampGo(to) {
+  if (to.w === 'sleep' && to.x === undefined) to = famSleepSpot(FC.kind);
   const k = FC.kind, from = FC.at, pts = [];
-  const node0 = from && from.w !== 'bed' ? from.via : 'bed', node1 = to.w === 'bed' ? 'bed' : to.via;
-  if (from && from.w !== 'bed') pts.push([...famNodeAt(k, node0), 0]);
+  const node0 = from && from.via ? from.via : 'h1', node1 = to.via;
+  pts.push([...famNodeAt(k, node0), 0]);
   for (const n of famRoute(k, node0, node1).slice(1)) pts.push([...famNodeAt(k, n), 0]);
-  if (to.w !== 'bed') pts.push([to.x, to.y, to.lift || 0]);
+  pts.push([to.x, to.y, to.lift || 0]);
   FC.pts = pts.length ? pts : [[FC.x, FC.y, 0]]; FC.pi = 0; FC.ph = 'walk'; FC.t = 0; FC.to = to; FC.liftFrom = FC.lift; FC.wd = 0; FC.hopT = 0;
 }
 // a moment of standing still between things (the waking yawn, the settling)
@@ -228,13 +261,17 @@ let famCampLineNew = 0;
 function famCampStep(dt) {
   const f = famOut(); if (!f) return false;
   if (FC.id !== f.id || FC.kind !== f.kind) famCampInit(f);
-  if (famCampStill() && FC.ph !== 'sleep') { const b = famBedAt(f.kind); Object.assign(FC, { ph: 'sleep', t: 0, dur: 1e9, x: b[0], y: b[1], lift: 0, at: null, act: null, hold: 0 }); }
+  // reduced motion: asleep where it lies (if awake, it lies down at a spot); on coals: asleep by the fire pit
+  if (famCampStill() && !FC.act) {
+    const coals = famCampCoals(), at = FC.at && FC.at.w === 'sleep' ? FC.at : null;
+    if (FC.ph !== 'sleep' || !at || (coals && (at.s !== 'fire' || at.lift))) { famCampLie(at && !(coals && (at.s !== 'fire' || at.lift)) ? at : famSleepSpot(f.kind, coals ? 'fire' : null)); Object.assign(FC, { ph: 'sleep', t: 0, dur: 1e9, act: null, hold: 0 }); }
+  }
   if (FC.act) { FC.actT -= dt; if (FC.actT <= 0) FC.act = null; return false; }
   if (FC.hold) return false;
   FC.t += dt;
-  if (FC.ph === 'sleep') { if (famCampStill()) { FC.t = 0; return false; } if (FC.t >= FC.dur) { famCampRound(); famCampPose('wake', 1.3, ['mood', 3]); } return false; }
+  if (FC.ph === 'sleep') { FC.zt += dt; if (famCampStill()) { FC.t = 0; return false; } if (FC.t >= FC.dur) { famCampRound(); famCampPose('wake', FC.zz ? 2 : 1.3, ['mood', 3]); } return false; }
   if (FC.ph === 'wake') { if (FC.t >= FC.dur) famCampGo(FC.plan.shift()); return false; }
-  if (FC.ph === 'settle') { if (FC.t >= FC.dur) { FC.ph = 'sleep'; FC.t = 0; FC.dur = FAM_NAP[0] + famBondR() * (FAM_NAP[1] - FAM_NAP[0]); FC.lift = 0; } return false; }
+  if (FC.ph === 'settle') { if (FC.t >= FC.dur) { FC.ph = 'sleep'; FC.t = 0; FC.zt = 0; FC.dur = FAM_NAP[0] + famBondR() * (FAM_NAP[1] - FAM_NAP[0]); } return false; }
   if (FC.ph === 'stay') {
     // a stay: its pose, and now and then the sitting pose for a breath (a sniff and a look round)
     if (FC.t >= FC.dur) { if (!FC.plan.length) famCampRound(); famCampGo(FC.plan.shift()); }
@@ -262,7 +299,7 @@ function famCampStep(dt) {
     FC.hopY = G0[2] === 'hop' && left === 0 ? 0 : G0[2] === 'hop' ? Math.sin(Math.min(1, (FC.hopT % 0.8) / 0.36) * Math.PI) * 1.6 : 0;
     if (FC.pi >= FC.pts.length) {
       const to = FC.to; FC.at = to; FC.lift = to.lift || 0; FC.hopY = 0;
-      if (to.w === 'bed') { FC.face = -1; famCampPose('settle', 1.4, ['mood', 3]); }
+      if (to.w === 'sleep') { famCampLie(to); famCampPose('settle', FC.zz ? 1.8 : 1.4, ['mood', 3]); }
       else { famCampPose('stay', FAM_STAY[0] + famBondR() * (FAM_STAY[1] - FAM_STAY[0]), ['rest', { sit: 0, sniff: 1, play: 2, eat: 3 }[to.pose] || 0]); if (famCampLineAt(to)) famCampLineNew = 1; }
       return false;
     }
@@ -281,6 +318,12 @@ function famCampFrame() {
     const ph = fly ? FC.t * 2 : FC.ph8; const i = fr[Math.floor((((ph % 1) + 1) % 1) * fr.length) % fr.length];
     return { i, flip: R ? !!R[1] : FC.face < 0 };
   }
+  // asleep: the painted sleep frames when the sheet has them (asleep and asleep-breathing alternating slowly; settling before it, waking before the yawn), else the
+  // interim frame (FAM_SLEEP_FR; the breath is CSS on the picture)
+  const zz = famSleepPainted(M) ? A.sleep[0] : null;
+  if (FC.ph === 'sleep') return { i: zz ? zz[Math.floor(FC.zt / FAM_ZZ_T) % 2] : famSleepPick(M, FC.kind).i, flip: FC.face < 0, zz: !zz };
+  if (zz && FC.ph === 'wake' && FC.t < 0.7) return { i: zz[3], flip: FC.face < 0 };
+  if (zz && FC.ph === 'settle' && FC.t >= 0.9) return { i: zz[2], flip: FC.face < 0 };
   if (FC.ph === 'stay' || FC.ph === 'wake' || FC.ph === 'settle') {
     const p = FC.pose, i = pick(p);
     if (i !== null) { if (FC.ph === 'stay' && p[1] !== 0 && (FC.t % 5) > 3.6) return { i: A.rest[0][0], flip: FC.face < 0 }; return { i, flip: FC.face < 0 }; }
@@ -289,7 +332,7 @@ function famCampFrame() {
   return { i: A.idle[0][0], flip: FC.face < 0 };
 }
 // an action chosen: it turns to you and holds the pose about 2 s
-function famCampAct(act, ok) { FC.act = ok ? act : 'none'; FC.actT = 2; FC.hold = 0; if (FC.ph === 'sleep') { FC.ph = 'stay'; FC.t = 0; FC.dur = 4; FC.pose = ['rest', 0]; FC.at = { w: 'bed' }; } }
+function famCampAct(act, ok) { FC.act = ok ? act : 'none'; FC.actT = 2; FC.hold = 0; if (FC.ph === 'sleep') { FC.ph = 'stay'; FC.t = 0; FC.dur = 4; FC.pose = ['rest', 0]; } }   // woken: it gets up where it lay
 
 /* ---- hooks ---- */
 { const _d = famDefaults; famDefaults = function () { const r = _d.apply(this, arguments); famBondDefaults(); return r; }; }

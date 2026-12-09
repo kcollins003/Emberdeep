@@ -176,13 +176,13 @@ def camp_boot(b, w=390, h=844, dpr=2, init=''):
 def put(page, k, o='{bond:5}'):
     page.evaluate("P.fam.own=[]; __fam('%s',%s); famCampReset(); UI.tab='camp'; renderPanel()" % (k, o)); page.wait_for_timeout(700); page.evaluate("renderPanel()"); page.wait_for_timeout(200)
 
-HOUR = r"""(kind)=>{ famCampStop(); const f=famOut(); famCampInit(f); const out={pts:0, off:[], places:{}, sleeps:0, perch:{}, maxLift:0, ph:{}, line:0, still:0};
+HOUR = r"""(kind)=>{ famCampStop(); const f=famOut(); famCampInit(f); const out={pts:0, off:[], places:{}, sleeps:0, perch:{}, maxLift:0, ph:{}, line:0, still:0, spots:{}};
   const L=famCampPlaces(kind); let last=null, ph0=FC.ph;
   for(let i=0;i<3600*20;i++){ famCampStep(0.05); out.ph[FC.ph]=(out.ph[FC.ph]||0)+0.05;
-    if(FC.ph!==ph0){ if(FC.ph==='sleep') out.sleeps++; if(FC.ph==='stay'&&FC.at){ out.places[FC.at.w]=(out.places[FC.at.w]||0)+1; if(FC.lift>0) out.perch[FC.at.w]=[+FC.x.toFixed(1),+FC.y.toFixed(1),+FC.lift.toFixed(1)]; } ph0=FC.ph; }
+    if(FC.ph!==ph0){ if(FC.ph==='sleep'){ out.sleeps++; const k=FC.at.s+(FC.lift>0?'(perch)':''); out.spots[k]=(out.spots[k]||0)+1; } if(FC.ph==='stay'&&FC.at){ out.places[FC.at.w]=(out.places[FC.at.w]||0)+1; if(FC.lift>0) out.perch[FC.at.w]=[+FC.x.toFixed(1),+FC.y.toFixed(1),+FC.lift.toFixed(1)]; } ph0=FC.ph; }
     // the ground track: every point while it walks, except the stretch onto or off a perch (that is a hop or a flight up)
     const seg=FC.ph==='walk'?FC.pts[FC.pi]:null, perchSeg=FC.ph==='walk' && ((FC.pts.length&&FC.pts[FC.pts.length-1][2]>0&&FC.pi>=FC.pts.length-1) || (FC.liftFrom>0&&FC.pi===0));
-    if((FC.ph==='walk' && !perchSeg) || (FC.ph==='stay' && !(FC.lift>0))){ out.pts++; if(!famOnFloor(FC.x,FC.y)) out.off.push([+FC.x.toFixed(1),+FC.y.toFixed(1),FC.ph,FC.at&&FC.at.w]); }
+    if((FC.ph==='walk' && !perchSeg) || ((FC.ph==='stay'||FC.ph==='sleep') && !(FC.lift>0))){ out.pts++; if(!famOnFloor(FC.x,FC.y)) out.off.push([+FC.x.toFixed(1),+FC.y.toFixed(1),FC.ph,FC.at&&FC.at.w]); }
     out.maxLift=Math.max(out.maxLift,FC.lift); }
   out.off=out.off.slice(0,8); out.want=L.map(p=>p.w); return JSON.stringify(out); }"""
 def hour(b):
@@ -192,10 +192,14 @@ def hour(b):
         put(page, k)
         r = J(page, "(%s)('%s')" % (HOUR, k)); allp[k] = r
         if r['off'] or not r['pts'] or set(r['places']) != set(r['want']) or r['sleeps'] < 20: bad.append((k, r['off'], r['places'], r['want'], r['sleeps']))
-        print('   ', k, 'points', r['pts'], 'places', r['places'], 'naps', r['sleeps'], 'time asleep %.0f%%' % (100 * r['ph'].get('sleep', 0) / 3600), 'perches', r['perch'])
-    chk('camp: over a simulated hour every kind stays on the lit floor (inside the walkable outline, off the fire pit and where the people stand), visits each of its places and naps', not bad, bad)
+        print('   ', k, 'points', r['pts'], 'places', r['places'], 'naps', r['sleeps'], 'where', r['spots'], 'time asleep %.0f%%' % (100 * r['ph'].get('sleep', 0) / 3600), 'perches', r['perch'])
+        fire = sum(v for kk, v in r['spots'].items() if kk.startswith('fire')) / max(1, r['sleeps'])
+        if not (0.6 <= fire if k in ('fox', 'drake', 'beetle', 'toad') else fire <= 0.45 if k in ('hound', 'wolf', 'cat', 'rat') else 0.25 <= fire <= 0.75): bad.append((k, 'where it naps', r['spots']))
+    chk('camp: over a simulated hour every kind stays on the lit floor (inside the walkable outline, off the fire pit and where the people stand, asleep too), visits each of its places and naps, by the fire or at the feet as its kind prefers (fox, drake, beetle, toad mostly by the fire; hound, wolf, cat, rat mostly at the feet; crow and owl either)', not bad, bad)
     r = J(page, """JSON.stringify((()=>{ const bad=[]; for(const [a,b] of FAM_EDGE){ for(const k of KINDS_FAM){ const p=famNodeAt(k,a), q=famNodeAt(k,b); for(let t=0;t<=1;t+=0.02){ const x=p[0]+(q[0]-p[0])*t, y=p[1]+(q[1]-p[1])*t; if(!famOnFloor(x,y)){ bad.push([k,a,b,+x.toFixed(1),+y.toFixed(1)]); break; } } } } return bad.slice(0,6); })())""")
-    chk('camp: every walk between waypoints stays on the floor (sampled every 2%, all kinds\' beds)', not r, r)
+    chk('camp: every walk between waypoints stays on the floor (sampled every 2%)', not r, r)
+    r = J(page, """JSON.stringify((()=>{ const bad=[]; for(const k of KINDS_FAM) for(const s of ['fire','feet']){ const sp=famSleepSpot(k,s), q=FAM_NODE[sp.via]; for(let t=0;t<=1;t+=0.02){ const x=q[0]+(sp.x-q[0])*t, y=q[1]+(sp.y-q[1])*t; if(!famOnFloor(x,y) && !(sp.lift>0)){ bad.push([k,s,+x.toFixed(1),+y.toFixed(1)]); break; } } } return bad; })())""")
+    chk('camp: the walk from each sleep spot\'s approach node to the spot stays on the floor (every kind, both spots; the flight up to a perch, as the hour above, is not a floor walk)', not r, r)
     ctx.close()
 
 # each kind at each of its places, and where its body sits against the plates' labels, keepsakes and candles
@@ -205,8 +209,11 @@ GEOM = r"""(()=>{ const sc=FCD.sc, S=sc.getBoundingClientRect(), B=famCampBody()
   for(const e of sc.querySelectorAll('.keepimg')){ const v=ov(box,R(e))/area; if(v>0.01) o['keepsake '+e.dataset.id]=+v.toFixed(2); }
   sc.querySelectorAll('.ccandle').forEach((e,j)=>{ const v=ov(box,R(e))/area; if(v>0.01) o['candle '+j]=+v.toFixed(2); });
   return JSON.stringify({box:box.map(Math.round), on:o, z:FCD.z, x:FC.x, y:FC.y, lift:FC.lift, at:FC.at&&FC.at.w, sc:[S.left,S.top,S.width,S.height]}); })()"""
+# asleep at a spot (s: 'fire' or 'feet'), drawn; returns where its body is on the page
+LIE = r"""(s)=>{ famRowClose(); famCampStop(); famCampLie(famSleepSpot(FC.kind, s)); FC.ph='sleep'; FC.t=0; FC.dur=1e9; FC.act=null; FC.hold=0; famCampDraw(); const S=FCD.sc.getBoundingClientRect(), B=famCampBody();
+  return JSON.stringify({cx:S.left+B.fx, cy:S.top+(B.top+B.fy)/2, x:FC.x, y:FC.y, lift:FC.lift, s:FC.at.s}); }"""
 GOTO = r"""(w)=>{ famCampStop(); FC.ph='sleep'; FC.t=0; FC.dur=0.01; FC.plan=[]; let guard=0; const want=famCampPlaces(FC.kind).find(p=>p.w===w);
-  while(guard++<40000){ famCampStep(1/30); if(FC.ph==='wake'){ FC.plan=[want,{w:'bed'}]; } if(FC.ph==='stay' && FC.at && FC.at.w===w) break; if(FC.ph==='stay') FC.t=FC.dur; }
+  while(guard++<40000){ famCampStep(1/30); if(FC.ph==='wake'){ FC.plan=[want,{w:'sleep'}]; } if(FC.ph==='stay' && FC.at && FC.at.w===w) break; if(FC.ph==='stay') FC.t=FC.dur; }
   FC.t=0.5; famCampDraw(); return FC.at&&FC.at.w; }"""
 def places(b):
     from PIL import Image
@@ -220,14 +227,15 @@ def places(b):
             if any(v > 0.125 for v in g['on'].values()) or sum(g['on'].values()) > 0.25: over.append((k, w, g['on']))
             S = g['sc']; cx = S[0] + S[2] * g['x'] / 100; cy = S[1] + S[3] * (g['y'] - g['lift']) / 100
             page.screenshot(path='shots/bond17-camp-%s-%s.png' % (k, w), clip={'x': max(0, min(390 - 200, cx - 100)), 'y': max(0, cy - 120), 'width': 200, 'height': 160})
-        # the bed (asleep) for the record
-        page.evaluate("famCampStop(); FC.ph='sleep'; FC.t=0; FC.dur=1e9; famCampDraw()"); page.wait_for_timeout(350)
-        q = J(page, "(()=>{ const r=document.querySelector('.famsleep').getBoundingClientRect(); return JSON.stringify([r.left,r.top,r.width,r.height]); })()")
-        page.screenshot(path='shots/bond17-camp-%s-bed.png' % k, clip={'x': max(0, min(190, q[0] + q[2] / 2 - 100)), 'y': max(0, q[1] - 60), 'width': 200, 'height': 160})
+        # asleep at each spot, for the record (3.17.1: no bed)
+        for s_ in ('fire', 'feet'):
+            q = J(page, "(%s)('%s')" % (LIE, s_)); page.wait_for_timeout(300)
+            page.screenshot(path='shots/bond17-sleep-%s-%s.png' % (k, s_), clip={'x': max(0, min(150, q['cx'] - 120)), 'y': max(0, q['cy'] - 95), 'width': 240, 'height': 150})
     chk('camp: at each of its places no kind stands with more than an eighth of its body box under any one plate\'s label, keepsake or candle (a quarter all told; the box is the body\'s rectangle, so this overstates)', not over, over)
     print('    drawing order at each place (1 behind a nearer person, 2 in front):', z)
-    # the whole camp with the hound away from its bed (the bed empty: there is no picture of an empty bed)
+    # the whole camp: the hound sitting by the fire, asleep at the hero's feet, asleep by the fire
     put(page, 'hound'); page.evaluate("(%s)('fire')" % GOTO); page.wait_for_timeout(300); page.screenshot(path='shots/bond17-camp.png', clip={'x': 0, 'y': 0, 'width': 390, 'height': 560})
+    for s_ in ('feet', 'fire'): page.evaluate("(%s)('%s')" % (LIE, s_)); page.wait_for_timeout(300); page.screenshot(path='shots/bond17-sleep-camp-%s.png' % s_, clip={'x': 0, 'y': 0, 'width': 390, 'height': 560})
     ctx.close()
 
 def perch(b):
@@ -281,9 +289,9 @@ def taps(b):
     r = J(page, "(()=>{ const S=FCD.sc.getBoundingClientRect(), B=famCampBody(); return JSON.stringify({x:S.left+B.fx, y:S.top+(B.top+B.fy)/2}); })()")
     page.mouse.click(r['x'], r['y']); page.wait_for_timeout(80); o1 = J(page, "JSON.stringify({row:FCD.rowOpen, held:FC.hold, tab:UI.tab, sc:!!FCD.sc, tapped:window.__tapped})")
     q = J(page, "(()=>{ const r=FCD.sc.getBoundingClientRect(); return JSON.stringify([r.left+12, r.top+r.height*0.2]); })()"); page.mouse.click(q[0], q[1]); page.wait_for_timeout(80); o2 = J(page, "JSON.stringify({row:FCD.rowOpen, held:FC.hold})")
-    page.evaluate("famCampStop(); FC.ph='sleep'; FC.dur=1e9; famCampDraw()"); page.click('.restb'); page.wait_for_timeout(80); o3 = J(page, "JSON.stringify({row:FCD.rowOpen})")
+    q = J(page, "(%s)('feet')" % LIE); page.mouse.click(q['cx'], q['cy']); page.wait_for_timeout(80); o3 = J(page, "JSON.stringify({row:FCD.rowOpen, ph:FC.ph})")
     page.evaluate("famRowClose()")
-    chk('camp: a tap on the familiar opens its row (in front of the chest: over the Stash plate\'s button but not its label) (it holds still while the row is open); a tap elsewhere closes it; on its bed the resting button opens it', o1['row'] and o1['held'] and not o2['row'] and not o2['held'] and o3['row'], [o1, o2, o3])
+    chk('camp: a tap on the familiar opens its row (in front of the chest: over the Stash plate\'s button but not its label) (it holds still while the row is open); a tap elsewhere closes it; asleep, a tap on it opens it too (it stays asleep)', o1['row'] and o1['held'] and not o2['row'] and not o2['held'] and o3['row'] and o3['ph'] == 'sleep', [o1, o2, o3])
     ctx.close()
 
 # the row at 375 x 667: readable, tappable, clear of the familiar; each action's frame for every kind
@@ -373,12 +381,17 @@ def still(b):
     page.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
     page.add_init_script("window.__noBreak=true; try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1');localStorage.setItem('emberdeep.read1','1')}catch(e){}")
     page.goto(URL); page.wait_for_timeout(900); page.evaluate(BOT); page.evaluate(H); page.evaluate(F); hero(page); page.evaluate(CAMP_SETUP); page.wait_for_timeout(1200); put(page, 'fox')
-    r = J(page, "(()=>{ for(let i=0;i<20*600;i++) famCampStep(0.05); return JSON.stringify({ph:FC.ph, x:FC.x}); })()")
-    chk('reduced motion: it stays on its bed (ten minutes)', r['ph'] == 'sleep', r)
+    r = J(page, "(()=>{ const x0=FC.x, y0=FC.y, s0=FC.at&&FC.at.s; for(let i=0;i<20*600;i++) famCampStep(0.05); return JSON.stringify({ph:FC.ph, moved:FC.x!==x0||FC.y!==y0, s:FC.at&&FC.at.s, s0, cls:FCD.el.className, anim:getComputedStyle(FCD.pic).animationName}); })()")
+    chk('reduced motion: it stays asleep where it lay down on arrival (ten minutes), with no breathing movement', r['ph'] == 'sleep' and not r['moved'] and r['s'] == r['s0'] and r['anim'] == 'none', r)
     ctx.close()
-    ctx, page = camp_boot(b, dpr=1); put(page, 'fox')
-    r = J(page, "(()=>{ window.__fireNow=Date.now()+10*3600e3; P.story.fr.t=Date.now(); renderPanel(); FC.ph='stay'; FC.x=30; FC.y=60; for(let i=0;i<20*120;i++) famCampStep(0.05); const a=FC.ph; window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel(); return JSON.stringify({coals:a}); })()")
-    chk('coals: it is asleep on its bed while the fire is down to coals', r['coals'] == 'sleep', r)
+    ctx, page = camp_boot(b, dpr=1); out = {}
+    for k in ('fox', 'hound', 'owl'):
+        put(page, k)
+        for start in ('stay', 'feet'):
+            js = "FC.ph='stay'; FC.x=30; FC.y=60; FC.at=null;" if start == 'stay' else "famCampLie(famSleepSpot(FC.kind,'feet')); FC.ph='sleep'; FC.dur=1e9;"
+            out[k + ':' + start] = J(page, "(()=>{ famCampStop(); window.__fireNow=Date.now()+10*3600e3; P.story.fr.t=Date.now(); renderPanel(); famCampStop(); %s for(let i=0;i<20*120;i++) famCampStep(0.05); const r={ph:FC.ph, s:FC.at&&FC.at.s, lift:FC.lift, x:+FC.x.toFixed(1), y:+FC.y.toFixed(1)}; window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel(); return JSON.stringify(r); })()" % js)
+    chk('coals: it sleeps by the fire pit (on the ground, even the owl) while the fire is down to coals, whether it was about or asleep at the feet', all(v['ph'] == 'sleep' and v['s'] == 'fire' and v['lift'] == 0 for v in out.values()), out)
+    put(page, 'fox')
     # the loop: counted callbacks and style writes for 3 s asleep, 3 s walking; nothing with another tab or a hidden page
     page.evaluate("""window.__cb=0; window.__wr=0; const _raf=window.requestAnimationFrame; window.requestAnimationFrame=function(fn){ return _raf(t=>{ if(String(fn).includes('famCampLoop')||fn===famCampLoop) __cb++; fn(t); }); };
       window.__obs=()=>{ if(window.__mo) __mo.disconnect(); window.__mo=new MutationObserver(m=>{ __wr+=m.length; }); __mo.observe(document.querySelector('.campscene'), {attributes:true, subtree:true, attributeFilter:['style','class']}); }; 0""")
@@ -398,15 +411,17 @@ def ends(b):
         for fire in ('lit', 'low'):
             page.evaluate("P.story.end=%s; window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); UI.tab='camp'; renderPanel()" % (json.dumps(end), 0 if fire == 'lit' else 3600e3)); page.wait_for_timeout(150)
             r = page.evaluate("(%s)('merrow')" % GOTO); g = J(page, "JSON.stringify({el:!!(FCD.el&&FCD.el.isConnected), cls:FCD.el&&FCD.el.className, at:FC.at&&FC.at.w})")
-            out.append((end, fire, g['el'] and g['at'] == 'merrow'))
+            z = J(page, "(%s)('feet')" % LIE); zz = J(page, "JSON.stringify({el:!!(FCD.el&&FCD.el.isConnected), op:getComputedStyle(FCD.el).opacity, ph:FC.ph})")
+            out.append((end, fire, g['el'] and g['at'] == 'merrow' and zz['el'] and zz['op'] == '1' and zz['ph'] == 'sleep'))
+            page.evaluate("(%s)('merrow')" % GOTO)
             if fire == 'low' or end: page.screenshot(path='shots/bond17-end-%s-%s.png' % (end or 'none', fire), clip={'x': 0, 'y': 60, 'width': 390, 'height': 400})
     page.evaluate("window.__fireNow=undefined; P.story.end=null")
-    chk('ending worlds and fire states: the routine runs in each (owl on the stall post), dimmed with the people on a low fire', all(o[2] for o in out), out)
+    chk('ending worlds and fire states: the routine runs in each (owl on the stall post) and it sleeps at the hero\'s feet in each, dimmed with the people on a low fire', all(o[2] for o in out), out)
     ctx.close()
 
 def pixel(b):
     ctx, page = camp_boot(b, dpr=1); put(page, 'cat')
-    r = J(page, "(()=>{ S.pixel=true; campScene(); UI.tab='camp'; renderPanel(); const w=!!document.querySelector('.famwalk'); UI.tab='fam'; renderPanel(); const btn=document.querySelectorAll('.famacts .famb').length; return JSON.stringify({w, btn}); })()")
+    r = J(page, "(()=>{ S.pixel=true; campScene(); UI.tab='camp'; renderPanel(); const w=!!document.querySelector('.famwalk, .famsleep, .famname'); UI.tab='fam'; renderPanel(); const btn=document.querySelectorAll('.famacts .famb').length; return JSON.stringify({w, btn}); })()")
     page.evaluate("P.fam.bd.did={}; P.fam.bd.xp=0"); page.click('.famacts [data-a="play"]'); page.wait_for_timeout(100)
     r2 = J(page, "JSON.stringify({said:(document.querySelector('.famsaid')||{}).textContent||'', mood:document.querySelector('.fammood')&&document.querySelector('.fammood').textContent})")
     page.screenshot(path='shots/bond17-pixel.png', clip={'x': 0, 'y': 0, 'width': 390, 'height': 600})
@@ -421,6 +436,80 @@ def oldsave(b):
     chk('a broken bond state is mended', r['v'] == 0 and r['did'] == 'object' and r['mood'] == 0 and not r['sv'] and r['cur'] is None, r)
     r = J(page, """(()=>{ const fm=famOut(); P.fam.bd.mood[fm.id]='sulking'; P.fam.bd.ln={'wolf:pack':3}; saveLocal(); applySave(loadLocal()); return JSON.stringify({m:famMood(famOut()), ln:P.fam.bd.ln['wolf:pack'], v:P.v}); })()""")
     chk('saved and loaded: mood and line history kept; P.v stays 5', r['m'] == 'sulking' and r['ln'] == 3 and r['v'] == 5, r)
+    ctx.close()
+
+
+# 3.17.1: no bed. Asleep it is the animal that walks: its own sheet, at the size the routine draws it at that depth, its coat as it walks; by the fire or at the hero's feet
+SIZE = r"""(s)=>{ const o=JSON.parse((%s)(s)), el=FCD.el, r=el.getBoundingClientRect(), cs=getComputedStyle(FCD.pic), M=ANIM_SRC['fam_'+FC.kind];
+  o.w=r.width; o.want=famCampCellPct(FC.kind)/100*FCD.H*famCampStand(FC.y)/famCampStand(60); o.img=cs.backgroundImage; o.src=M.src; o.f=getComputedStyle(el).filter; o.cls=el.className; o.anim=cs.animationName; o.fi=FCD.fi; o.at=FC.at.s;
+  // walking at the same depth (a step along the floor, the same y)
+  FC.ph='walk'; FC.hold=0; FC.pts=[[FC.x+3,FC.y,0]]; FC.pi=0; FC.lift=o.lift; famCampDraw(); const r2=el.getBoundingClientRect(); o.ww=r2.width; o.wimg=getComputedStyle(FCD.pic).backgroundImage; o.wf=getComputedStyle(el).filter;
+  FC.ph='sleep'; famCampDraw(); return JSON.stringify(o); }""" % LIE
+def sleep(b):
+    ctx, page = camp_boot(b); bad = []; frames = {}
+    for k in KINDS:
+        for coat in (0, 3):
+            put(page, k, '{bond:5, coat:%d}' % coat)
+            for s_ in ('fire', 'feet'):
+                o = J(page, "(%s)('%s')" % (SIZE, s_)); frames[k] = o['fi']
+                why = []
+                if abs(o['w'] / o['want'] - 1) > 0.03 or abs(o['w'] / o['ww'] - 1) > 0.03: why.append(('size', round(o['w'], 1), round(o['want'], 1), round(o['ww'], 1)))
+                if o['src'] not in o['img'] or o['img'] != o['wimg']: why.append('not its walking sheet')
+                if o['f'] != o['wf']: why.append(('colour', o['f'], o['wf']))
+                if 'zz' not in o['cls'] or o['anim'] != 'fambreath': why.append(('breath', o['cls'], o['anim']))
+                if o['at'] != s_: why.append(('spot', o['at']))
+                if why: bad.append((k, coat, s_, why))
+    chk('asleep it is drawn from its own walking sheet at exactly the size the routine draws it at that depth (within 3%, against both the rule and the walking picture), its colour as it walks (coat 0 and 3), breathing; every kind at both spots', not bad, bad[:4])
+    print('    asleep frame per kind:', frames)
+    want = {k: J(page, "JSON.stringify(famSleepPick(ANIM_SRC['fam_%s'],'%s').i)" % (k, k)) for k in KINDS}
+    chk('asleep: the frame chosen per kind (lying still: hound, fox, wolf, cat, beetle, drake = 15; eyes closed sitting: rat, crow, toad = 44; owl head low = 41)', want == {'hound': 15, 'rat': 44, 'crow': 44, 'toad': 44, 'fox': 15, 'owl': 41, 'wolf': 15, 'cat': 15, 'beetle': 15, 'drake': 15} and frames == want, want)
+    r = J(page, r"""(()=>{ let kf=null; for(const sh of document.styleSheets){ let rules; try{ rules=sh.cssRules; }catch(e){ continue; } for(const ru of rules) if(ru.type===7 && ru.name==='fambreath') kf=ru.cssText; } const cs=getComputedStyle(FCD.pic);
+      return JSON.stringify({kf, origin:cs.transformOrigin, h:FCD.pic.offsetHeight, dur:cs.animationDuration}); })()""")
+    import re
+    sc = [float(x) for x in re.findall(r'scaleY\(([\d.]+)\)', r['kf'] or '')]
+    chk('asleep: the breath is a slow scale of about 2% standing on the ground (the feet line), no tilt or shift', sc and max(sc) <= 1.025 and max(sc) >= 1.015 and 'rotate' not in r['kf'] and 'translate' not in r['kf'] and 'skew' not in r['kf'] and abs(float(r['origin'].split()[1].replace('px', '')) / r['h'] - 122 / 128) < 0.01 and float(r['dur'].rstrip('s')) >= 3, r)
+    # no bed: nothing of it on the page, and the atlas is never asked for at camp
+    r = J(page, "JSON.stringify({el:document.querySelectorAll('.famsleep, .restb, .restname').length, scene:!!SCENES.famrest, req:performance.getEntriesByType('resource').filter(e=>e.name.includes('famrest')).length})")
+    chk('no bed: no bed picture, name or resting button at camp, and the painted beds (atlas famrest) are not loaded', r['el'] == 0 and not r['scene'] and r['req'] == 0, r)
+    # its name: small under it, only while its row is open
+    put(page, 'hound'); page.evaluate("(%s)('feet')" % LIE)
+    r0 = J(page, "JSON.stringify({n:document.querySelectorAll('.famname').length})")
+    q = J(page, "(%s)('feet')" % LIE); page.mouse.click(q['cx'], q['cy']); page.wait_for_timeout(80)
+    r1 = J(page, "(()=>{ const n=document.querySelector('.famname'), S=FCD.sc.getBoundingClientRect(), B=famCampBody(); if(!n) return JSON.stringify({n:0}); const r=n.getBoundingClientRect(); return JSON.stringify({n:1, t:n.textContent, ok:n.textContent===famOut().name, top:r.top-(S.top+B.fy), fs:parseFloat(getComputedStyle(n).fontSize), mid:Math.abs((r.left+r.right)/2-(S.left+B.fx)), row:FCD.rowOpen}); })()")
+    page.screenshot(path='shots/bond17-sleep-row.png', clip={'x': 0, 'y': 40, 'width': 390, 'height': 440})
+    page.mouse.click(20, 60); page.wait_for_timeout(80); r2 = J(page, "JSON.stringify({n:document.querySelectorAll('.famname').length, row:FCD.rowOpen})")
+    chk('its name shows small (12 px) just under it only while its row is open, not all the time', r0['n'] == 0 and r1['n'] == 1 and r1['ok'] and r1['row'] and -1 <= r1['top'] <= 6 and r1['fs'] <= 12 and r1['mid'] < 3 and r2['n'] == 0, [r0, r1, r2])
+    # taps on everything else still land with it asleep at either spot (plates' labels, Lucky, keepsakes, candles, the fire, the speech marks), fire lit and low
+    page.evaluate(TAPSPY); badt = []; n = 0
+    for k in ('hound', 'drake', 'owl'):
+        put(page, k)
+        for fire in ('lit', 'low'):
+            for s_ in ('fire', 'feet'):
+                for sel, cnt in (('.spot', 8), ('.keeps', 5), ('.ccandle', 9), ('.ffeed', 1), ('.speech', 1)):
+                    for j in range(cnt):
+                        for who in ((['dagna', 'merrow', 'lucky'] if sel == '.speech' else [None])):
+                            page.evaluate("window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); %s UI.tab='camp'; renderPanel()" % (0 if fire == 'lit' else 3600e3, ("P.story.cv.cur={who:'%s', id:(campLines().find(L=>L.who==='%s')||{}).id, x:[]};" % (who, who)) if who else ''))
+                            page.evaluate("(%s)('%s')" % (LIE, s_))
+                            t = J(page, "(()=>{ const e=FCD.sc.querySelectorAll('%s')[%d]; if(!e) return 'null'; const q=(e.matches('.spot')?e.querySelector('span'):e).getBoundingClientRect(); return JSON.stringify({x:(q.left+q.right)/2, y:(q.top+q.bottom)/2, act:e.dataset.act||null}); })()" % (sel, j))
+                            if not t: continue
+                            page.evaluate("__tapped=[]"); page.mouse.click(t['x'], t['y']); page.wait_for_timeout(40); n += 1
+                            st = J(page, "JSON.stringify({row:FCD.rowOpen, tapped:__tapped})")
+                            if st['row'] or (t['act'] and not (st['tapped'] and st['tapped'][0].startswith(t['act']))): badt.append((k, fire, s_, sel, j, who, t, st))
+                            page.evaluate("closeModal&&closeModal(); famRowClose(); $('toasts').innerHTML=''; UI.tab='camp'; renderPanel(); $('pbody').scrollTop=0")
+    page.evaluate("window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel()")
+    chk('with it asleep by the fire or at the feet, a tap on each plate, Lucky, keepsake, candle, the fire (low) and each person\'s speech mark still lands on it and never opens its row (%d taps)' % n, not badt and n > 100, badt[:5])
+    # painted sleep frames later (a manifest act 'sleep' of four frames): used in place of the interim frame, with no code change. Here the act is faked on frames 40-43 (the rest row; the yawn, 47, stays apart).
+    put(page, 'fox')
+    r = J(page, r"""(()=>{ const M=ANIM_SRC.fam_fox, old=M.acts.sleep; M.acts.sleep=[[40,41,42,43],0]; const o={};
+      try{ famCampReset(); famCampStop(); famCampInit(famOut()); famCampMeasure(); const seen=[]; FC.dur=1e9;
+        for(let i=0;i<80;i++){ famCampStep(0.1); famCampDraw(); seen.push(FCD.fi); } o.asleep=[...new Set(seen)]; o.zz=FCD.el.classList.contains('zz');
+        // waking: frame 3 (43) before the yawn (47, the mood row's); settling: the yawn, then frame 2 (42)
+        FC.dur=0; const w=[]; for(let i=0;i<22;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='wake') w.push(FCD.fi); } o.wake=w;
+        famCampStop(); FC.ph='walk'; FC.pts=[[FC.x+0.01,FC.y,0]]; FC.pi=0; FC.to=famSleepSpot('fox','fire'); FC.liftFrom=0; FC.wd=0; famCampStep(0.05); const st=[]; for(let i=0;i<20;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='settle') st.push(FCD.fi); } o.settle=st; o.after=FC.ph;
+      } finally { if(old) M.acts.sleep=old; else delete M.acts.sleep; famCampReset(); } return JSON.stringify(o); })()""")
+    yawn = J(page, "JSON.stringify(ANIM_SRC.fam_fox.acts.mood[0][3])")
+    ok = sorted(r['asleep']) == [40, 41] and not r['zz'] and r['wake'] and r['wake'][0] == 43 and yawn in r['wake'] and r['wake'].index(yawn) > r['wake'].index(43) and r['settle'] and r['settle'][0] == yawn and r['settle'][-1] == 42 and r['after'] == 'sleep'
+    chk('painted sleep frames (a manifest act "sleep") are used automatically: asleep frames 0 and 1 alternating slowly (no CSS breath), settling frame 2 before sleep, waking frame 3 before the yawn', ok, r)
     ctx.close()
 
 STRICT = ['dealt', 'lunge', 'sig', 'pos', 'enHp', 'saved', 'shell', 'hoot', 'dead']
@@ -439,7 +528,7 @@ def combat(b):
     chk('combat: the defend moment comes on the hero\'s two rolls for every kind, on the hound\'s guards, the beetle\'s shell and the cat\'s rescue', all(len(out[k]['def']) >= 2 for k in KINDS) and len(out['hound']['def']) >= 2 + len(base['hound']['sig']) - 1 and len(out['beetle']['def']) >= 3 and len(out['cat']['def']) >= 3, {k: out[k]['def'] for k in KINDS})
     chk('combat: the defend row (sheet F) or, without it, the hit frame is drawn', all(out[k]['rows'].get('def', 0) > 0 for k in ext) and all(out[k]['rows'].get('hit', 0) > 0 for k in flat), {k: out[k]['rows'] for k in KINDS})
 
-SECTIONS = [('combat', combat), ('field', field), ('hour', hour), ('places', places), ('perch', perch), ('taps', taps), ('row', row), ('acts', acts), ('lines', lines), ('still', still), ('ends', ends), ('pixel', pixel), ('oldsave', oldsave)]
+SECTIONS = [('combat', combat), ('field', field), ('hour', hour), ('places', places), ('perch', perch), ('sleep', sleep), ('taps', taps), ('row', row), ('acts', acts), ('lines', lines), ('still', still), ('ends', ends), ('pixel', pixel), ('oldsave', oldsave)]
 if __name__ == '__main__':
     with sync_playwright() as p:
         b = p.chromium.launch()

@@ -1,4 +1,4 @@
-/* ============ 3.15 Familiars: the screens (the Familiar tab, accessory cards, the full-camp card, the Guide page, the resting place at camp) ============ */
+/* ============ 3.15 Familiars: the screens (the Familiar tab, accessory cards, the full-camp card, the Guide page, the resting place at camp: gone in 3.17.1) ============ */
 // Words from 01h-familiar.js (FAM_TXT and the tables). Logic in 03k-familiar.js.
 
 function famCoatName(f) { return FAM_COATS[f.kind][f.coat]; }
@@ -122,31 +122,6 @@ GUIDE.push([FAM_TXT.title, `<p>${FAM_TXT.unlock[1]}</p><p>${FAM_TXT.none}</p>`
   + `<p>${Object.keys(FAM_TEMPER).map(k => `<b>${FAM_TEMPER[k][0]}</b>: ${FAM_TEMPER[k][1]}`).join('<br>')}</p>`
   + `<p>${Object.keys(ACC_TYPES).map(k => `<b>${ACC_TYPES[k].name}</b>: ${ACC_TYPES[k].fits.map(q => FAM_KINDS[q].name).join(', ')}`).join('<br>')}<br>${FAM_TXT.fitsWell}</p>`]);
 
-/* ---- A6. the resting place on the camp painting ---- */
-// 3.16 (lead's fix): the bed lies on the lit stone floor at the hero's feet, sized by its painted width, not hung over the stair pit at the painting's bottom edge.
-// FAM_REST_BOX: the painted bed inside its 160 px atlas cell (left, top, right, bottom px; both breathing frames), measured from art/scene/famrest.*.webp
-const FAM_REST_BOX = { hound: [2, 32, 160, 144], rat: [5, 14, 156, 151], crow: [13, 23, 144, 153], toad: [7, 26, 150, 153], fox: [5, 23, 153, 149], owl: [13, 26, 151, 152], wolf: [2, 29, 160, 143], cat: [8, 23, 152, 152], beetle: [2, 31, 154, 136], drake: [2, 21, 151, 145] };
-// FAM_REST_AT: the painted bed's centre x %, its bottom y % (the floor it stands on; a perch's post foot) and its painted width, all % of the scene
-const FAM_REST_AT = { hound: [66.6, 76, 11], rat: [66.8, 75.5, 8.5], crow: [66.8, 75.5, 8.5], toad: [66.8, 75.5, 8], fox: [66.8, 76, 10.5], owl: [66.8, 75.5, 8.5], wolf: [66.9, 76, 11], cat: [66.8, 75.5, 9.5], beetle: [66.8, 75.5, 8.5], drake: [66.9, 75, 11] };
-// its name: centred under the bed in a box (bottom y, left x, width; % of the scene) just above the candles' flames (painted from y 77.8) and left of the record keepsake
-// (from x 71) and the Chronicle plate (from x 71.5); a longer name grows to the left, over open floor under Lucky's plate
-const FAM_REST_NAME = [77.2, 62.5, 8.3];
-// the tap target (48 x 60 px, under the plates and keepsakes) sits this far (% of the scene) left and down from the bed's middle, into the open floor below Lucky's plate
-const FAM_REST_TAP = [-1.5, 1.5];
-// where the accessory sits on the sleeping picture: % of the cell from its left and top, by kind
-const FAM_REST_ACC = { hound: [33, 48], rat: [58, 50], crow: [44, 33], toad: [48, 52], fox: [70, 50], owl: [76, 40], wolf: [70, 50], cat: [76, 26], beetle: [42, 36], drake: [70, 44] };
-// the bed's box on the painting (% of the scene): the cell (left edge, top, width, height) and the painted part (l, t, r, b)
-function famRestGeo(kind) {
-  const B = FAM_REST_BOX[kind], A = FAM_REST_AT[kind]; if (!B || !A) return null;
-  const w = A[2] * 160 / (B[2] - B[0]), hh = w * SCENE_AR, cx = A[0] + w * (0.5 - (B[0] + B[2]) / 320), top = A[1] - hh * B[3] / 160;
-  return { cx, top, w, hh, l: A[0] - A[2] / 2, r: A[0] + A[2] / 2, t: top + hh * B[1] / 160, b: A[1] };
-}
-function famRestHTML() {
-  if (!P || !P.fam || S.pixel || !sightOn()) return ''; const f = famById(P.fam.out); if (!f || famOff() || !atlasHas('famrest', 'r_' + f.kind)) return '';
-  const a = atlasPic('famrest', 'r_' + f.kind, 0, ''), b = atlasPic('famrest', 'r_' + f.kind + '_b', 0, ''), g = famRestGeo(f.kind); if (!a || !g) return '';
-  const greet = G.famGreet ? ' greet' : ''; G.famGreet = 0;
-  const A = famAccs(f)[0], at = FAM_REST_ACC[f.kind], ov = A ? atlasPic('famacc', 'a_' + A.acc + '_' + A.tier, 0, 'restacc') : '';
-  return `<i class="famsleep${greet}" aria-hidden="true" style="left:${g.cx.toFixed(1)}%;top:${g.top.toFixed(1)}%;width:${g.w.toFixed(1)}%">${a}${b}${ov ? `<span class="restacc" style="left:${at[0]}%;top:${at[1]}%">${ov}</span>` : ''}</i>`
-    + `<button type="button" class="restb" data-act="tab" data-t="fam" aria-label="${esc(FAM_TXT.campRest.replace('{name}', f.name).replace('{rest}', FAM_KINDS[f.kind].rest))}" style="left:${((g.l + g.r) / 2 + FAM_REST_TAP[0]).toFixed(1)}%;top:${((g.t + g.b) / 2 + FAM_REST_TAP[1]).toFixed(1)}%"></button>`
-    + `<i class="restname" aria-hidden="true" style="left:${FAM_REST_NAME[1]}%;width:${FAM_REST_NAME[2]}%;top:${FAM_REST_NAME[0]}%"><span>${esc(f.name)}</span></i>`;
-}
+/* ---- A6. the resting place on the camp painting: gone in 3.17.1 ----
+   The familiar now sleeps on the floor in its own walking picture (by the fire or at the hero's feet: 03l-fambond.js and 05c-fambond.js). The painted beds
+   (the atlas famrest, art/fam15.py) are no longer drawn or loaded at camp; the art files and their build entry are kept. */

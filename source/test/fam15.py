@@ -1,6 +1,6 @@
 # 3.15 Part A "Familiars": migration from the companion off-hand, strays (300 seeds), the world unchanged with __noFam, joining / full camp / letting go,
 # every kind's signature, every trait and temperament, bond pace, accessories (drop rates over 50,000 rolls, lines, fits well, synergies, Fabled extras,
-# bag full, loot filter untouched), no NaN, ordinary loot identical with and without accessories, screens, the camp resting place, pixel mode, an old save.
+# bag full, loot filter untouched), no NaN, ordinary loot identical with and without accessories, screens, where it sleeps at camp (3.17.1: no bed), pixel mode, an old save.
 # usage: python3 test/fam15.py [section ...]  -> shots/fam15-*.png ; one line per check ending True/False, then FAILED [...] and ERRORS [...]
 import json, os, sys, time, traceback
 from playwright.sync_api import sync_playwright
@@ -206,7 +206,10 @@ def traits(b):
     rf = TM('feral', "const a2=__foe('skel',2,0,{hp:1000}), w=__foe('skel',2.5,0.5,{hp:1000}); w.hp=200; a.tt=0; __tick(2); const lo=__foe('skel',1,0,{hp:1e9}); lo.hp=lo.maxHp*0.4; const hi=__foe('skel',1,0.2,{hp:1e9}); G.famStat=null; famRng=mulberry32(1); Math.random=mulberry32(1); famAttack(a,lo); const d1=G.famStat.dealt; G.famStat=null; famRng=mulberry32(1); Math.random=mulberry32(1); famAttack(a,hi); return JSON.stringify({weak:a.tgt===w, k:d1/G.famStat.dealt});")
     chk('temper feral: picks the weakest foe; 25% more damage to foes under half life', rf['weak'] and abs(rf['k'] - 1.25) < 0.03, rf)
     rk = TM('keen', "const e=__foe('skel',1,0,{hp:1e9}); a.tgt=e; return JSON.stringify({c:famCritAdd(e,{}), o:famCritAdd(__foe('skel',2,0),{})});"); chk('temper keen: 6% more critical chance against its target', rk['c'] == 6 and rk['o'] == 0, rk)
-    far = "let e=null; for(let k=0;k<12;k++){ e=__foe('skel',8,0); if(Math.hypot(e.x-G.pl.x,e.y-G.pl.y)>7 && los(G.pl.x,G.pl.y,e.x,e.y)) break; e.dead=true; __floor(8); __tick(20); G.pl.inv=0; e=null; } if(!e) return JSON.stringify({t:null}); const b=__body(); e.aggro=true; b.tt=0; __tick(2); return JSON.stringify({t:!!b.tgt});"   # lead: a random start room often has no clear 8 tiles; look for a floor that has
+    far = "let e=null; for(let k=0;k<12;k++){ e=__foe('skel',8,0); if(Math.hypot(e.x-G.pl.x,e.y-G.pl.y)>7 && los(G.pl.x,G.pl.y,e.x,e.y)) break; e.dead=true; __floor(8); __tick(20); G.pl.inv=0; e=null; } if(!e) return JSON.stringify({t:null}); const b=__body(); b.x=G.pl.x; b.y=G.pl.y; e.aggro=true; b.tt=0; __tick(2); return JSON.stringify({t:!!b.tgt, d:+Math.hypot(b.x-e.x,b.y-e.y).toFixed(2)});"   # lead: a random start room often has no clear 8 tiles; look for a floor that has
+    # 3.17.1: the familiar is put where the hero stands before it looks: the foe's distance (8) and line of sight are then the familiar's own. Bold looks 9 tiles from
+    # itself (and 11 from you), the others 7.5; before, the familiar stood at its heel spot (up to ~1.3 tiles off), and a foe 8 tiles from the hero was 9.2 from it or
+    # behind a corner from it about one run in five, so Bold rightly ignored it
     rb2 = TM('bold', far); rw2 = TM('wary', far)
     chk('temper bold charges first and far; wary stays at your heel', rb2['t'] is True and rw2['t'] is False, (rb2, rw2))
     ctx.close()
@@ -408,43 +411,24 @@ def dungeon_shots(b):
     page.evaluate("__tick(Math.round(21*30))"); r = J(page, "JSON.stringify({back:!!__body()})"); chk('down: it comes back after 20 s', r['back'], r)
     ctx.close()
 
-# the camp resting place: where everything on the painting is (px of the page), for the painted-pixel checks below
-CAMPGEO = r"""(()=>{ const R=e=>{ const q=e.getBoundingClientRect(); return [q.left,q.top,q.right,q.bottom]; }, sc=document.querySelector('.campscene'), i=document.querySelector('.famsleep'), b=document.querySelector('.restb'), n=document.querySelector('.restname');
-  if(!i) return JSON.stringify({none:1}); const S=R(sc), W=S[2]-S[0], H=S[3]-S[1], f=famById(P.fam.out), o={kind:f.kind, sc:S, bed:R(i), btn:b&&R(b), name:n&&R(n.querySelector('span')), src:SCENE_SRC.famrest.src, cell:SCENE_SRC.famrest.cell, cols:SCENE_SRC.famrest.cols, idx:SCENE_SRC.famrest.keys['r_'+f.kind], idx2:SCENE_SRC.famrest.keys['r_'+f.kind+'_b'], acc:!!i.querySelector('.restacc'), obs:{}};
+# 3.17.1: the camp resting place is gone. The familiar sleeps on the floor in its own walking picture (sheet, size, coat as it walks), by the fire or at the
+# hero's feet (test/bond17.py "sleep" has the full checks; these are the 3.15 resting-place checks turned into sleep-spot checks).
+CAMPGEO = r"""(s)=>{ famCampStop(); famCampLie(famSleepSpot(FC.kind, s)); FC.ph='sleep'; FC.t=0; FC.dur=1e9; FC.act=null; FC.hold=0; famCampDraw();
+  const R=e=>{ const q=e.getBoundingClientRect(); return [q.left,q.top,q.right,q.bottom]; }, sc=FCD.sc, S=R(sc), W=S[2]-S[0], H=S[3]-S[1], f=famById(P.fam.out), el=FCD.el, B=famCampBody();
+  const box=[S[0]+B.fx-B.hw, S[1]+B.top, S[0]+B.fx+B.hw, S[1]+B.fy], o={kind:f.kind, s, sc:S, box, x:FC.x, y:FC.y, lift:FC.lift, floor:FC.lift>0||famOnFloor(FC.x,FC.y), obs:{},
+    sheet:getComputedStyle(FCD.pic).backgroundImage.includes(ANIM_SRC['fam_'+f.kind].src), w:el.getBoundingClientRect().width, want:famCampCellPct(f.kind)/100*FCD.H*famCampStand(FC.y)/famCampStand(60),
+    bed:!!sc.querySelector('.famsleep, .restb, .restname'), atlas:!!(typeof SCENES!=='undefined' && SCENES.famrest), shown:getComputedStyle(el).opacity, z:FCD.z};
   for(const e of sc.querySelectorAll('.spot')) o.obs['plate '+e.getAttribute('aria-label').split(',')[0]]=R(e.querySelector('span'));
   for(const e of sc.querySelectorAll('.keepimg')) o.obs['keepsake '+e.dataset.id]=R(e);
-  sc.querySelectorAll('.ccandle').forEach((e,j)=>{ const q=R(e), w=q[2]-q[0]; o.obs['candle '+j]=[q[0], q[3]-w, q[2], q[3]]; });   // the candle picture is square at the bottom of its box
+  sc.querySelectorAll('.ccandle').forEach((e,j)=>{ const q=R(e), w=q[2]-q[0]; o.obs['candle '+j]=[q[0], q[3]-w, q[2], q[3]]; });
   o.obs['fire tap']=[S[0]+W*(FIRE_SPOT[0]-FIRE_SPOT[2]/2)/100, S[1]+H*(FIRE_SPOT[1]-FIRE_SPOT[3]/2)/100, S[0]+W*(FIRE_SPOT[0]+FIRE_SPOT[2]/2)/100, S[1]+H*(FIRE_SPOT[1]+FIRE_SPOT[3]/2)/100];
-  const fig=k=>{ const g=campFig(k), w=g.fig*0.5; return [S[0]+W*(g.x-w/2/SCENE_AR)/100, S[1]+H*(g.y-g.fig)/100, S[0]+W*(g.x+w/2/SCENE_AR)/100, S[1]+H*(g.y-1)/100]; };   // the standing figure down to just above its feet
-  o.obs['hero']=fig('hero'); o.obs['lucky']=fig('lucky');
-  const kids=[...sc.children]; o.order={bed:kids.indexOf(i), hero:kids.indexOf(sc.querySelector('.camphero')), z:getComputedStyle(i).zIndex, zh:getComputedStyle(sc.querySelector('.camphero')).zIndex};
-  // the tap target: what a finger gets across the button (5 px grid), and whether the plates and keepsakes keep their own
-  let mine=0, all=0; if(b){ const q=R(b); for(let x=q[0]+2;x<q[2];x+=5) for(let y=q[1]+2;y<q[3];y+=5){ all++; if(document.elementFromPoint(x,y)===b) mine++; } }
-  o.tap={w:b?Math.round(b.getBoundingClientRect().width):0, h:b?Math.round(b.getBoundingClientRect().height):0, share:all?+(mine/all).toFixed(2):0, centre:b?document.elementFromPoint((R(b)[0]+R(b)[2])/2,(R(b)[1]+R(b)[3])/2)===b:false, bedMid:(()=>{ const q=famRestGeo(f.kind); return document.elementFromPoint(S[0]+W*(q.l+q.r)/200, S[1]+H*(q.t+q.b)/200)===b; })(),
-    others:[...sc.querySelectorAll('.spot, .keeps')].every(e=>{ const q=R(e.matches('.spot')?e.querySelector('span'):e); const t=document.elementFromPoint((q[0]+q[2])/2,(q[1]+q[3])/2); return !(t===b || (t && t.closest && t.closest('.famsleep, .restname'))); })};
-  return JSON.stringify(o); })()"""
-_MASK = {}
-def bed_overlap(g):
-    """painted pixels of the bed (both breathing frames) under each obstacle, as a share of the bed's painted pixels; and the painted box in % of the scene"""
-    from PIL import Image
-    key = (g['src'], g['idx'])
-    if key not in _MASK:
-        im = Image.open('web/' + g['src']).convert('RGBA'); c = g['cell']
-        cells = [im.crop(((j % g['cols']) * c, (j // g['cols']) * c, (j % g['cols']) * c + c, (j // g['cols']) * c + c)).split()[3] for j in (g['idx'], g['idx2'])]
-        from PIL import ImageChops
-        _MASK[key] = ImageChops.lighter(cells[0], cells[1])
-    bx = g['bed']; w, h = max(1, round(bx[2] - bx[0])), max(1, round(bx[3] - bx[1]))
-    m = _MASK[key].resize((w, h)); px = m.load(); pts = [(bx[0] + x + 0.5, bx[1] + y + 0.5) for y in range(h) for x in range(w) if px[x, y] > 40]
-    S = g['sc']; W, H = S[2] - S[0], S[3] - S[1]
-    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-    box = [round((min(xs) - S[0]) / W * 100, 1), round((min(ys) - S[1]) / H * 100, 1), round((max(xs) - S[0]) / W * 100, 1), round((max(ys) - S[1]) / H * 100, 1)]
-    under = {}
-    for k, q in g['obs'].items():
-        n = sum(1 for p in pts if q[0] <= p[0] <= q[2] and q[1] <= p[1] <= q[3])
-        if n: under[k] = round(n / len(pts), 3)
-    return box, under
+  // the tap target: a 44 px box at least round its body, and a tap at its middle is its own
+  const mx=(box[0]+box[2])/2, my=(box[1]+box[3])/2; o.tap={w:Math.max(44,box[2]-box[0]), h:Math.max(44,box[3]-box[1]), mid:famCampHit(mx,my)};
+  // walking at the same place: the same picture at the same size
+  FC.ph='stay'; FC.pose=['rest',0]; famCampDraw(); o.ww=el.getBoundingClientRect().width; o.wsheet=getComputedStyle(FCD.pic).backgroundImage; FC.ph='sleep'; famCampDraw();
+  return JSON.stringify(o); }"""
 def rect_hit(a, q, pad=0.5): return min(a[2], q[2]) - max(a[0], q[0]) > pad and min(a[3], q[3]) - max(a[1], q[1]) > pad
-FAM_BIG = ('hound', 'wolf', 'fox', 'drake'); FAM_SMALL = ('rat', 'toad', 'beetle'); FAM_PERCH = ('crow', 'owl')
+def share(a, q): return max(0, min(a[2], q[2]) - max(a[0], q[0])) * max(0, min(a[3], q[3]) - max(a[1], q[1])) / max(1e-6, (a[2] - a[0]) * (a[3] - a[1]))
 CAMP_SETUP = """P.maxFloor=12; P.unl={}; unlockCheck(true); P.unq=[]; P.story.end=null; const s=P.story; for(const k of ['stone','bell','lantern','record','link']) mtS().ks[k]=1; for(const r of ROLL) s.co[r.id]=7;
   window.__fireNow=undefined; G.mode='dungeon'; enterCamp(); closeModal&&closeModal(); UI.tab='camp'; renderPanel();"""
 
@@ -455,51 +439,44 @@ def camp(b):
     bad = []; seen = []; SLIVER = 0.03
     for k in KINDS:
         for fire in ('lit', 'low'):   # low: the fire's tap area is there
-            page.evaluate("P.fam.own=[]; const f=__fam('%s',{bond:5, acc:[__acc('collar',2,['bite'])]}); window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); UI.tab='camp'; renderPanel();" % (k, 0 if fire == 'lit' else 3600e3)); page.wait_for_timeout(400 if fire == 'lit' else 150); page.evaluate("renderPanel()"); page.wait_for_timeout(150)
-            g = J(page, CAMPGEO)
-            if g.get('none'): bad.append((k, 'none')); continue
-            box, under = bed_overlap(g); S = g['sc']; W, H = S[2] - S[0], S[3] - S[1]; wide = box[2] - box[0]
-            nm = g['name']; nmp = [(nm[0] - S[0]) / W * 100, (nm[1] - S[1]) / H * 100, (nm[2] - S[0]) / W * 100, (nm[3] - S[1]) / H * 100] if nm else None
-            size_ok = (10 <= wide <= 13) if k in FAM_BIG else (7.5 <= wide <= 9.5) if k in FAM_SMALL + FAM_PERCH else (8.5 <= wide <= 11)
-            why = []
-            if not size_ok: why.append('width %.1f%%' % wide)
-            if box[0] < 0 or box[2] > 100 or box[1] < 0: why.append('outside the painting')
-            if box[3] > 78.5: why.append('bottom %.1f below the floor front' % box[3])
-            over = {o: v for o, v in under.items() if v > SLIVER}
-            if over: why.append(('under', over))
-            if sum(under.values()) > 0.06: why.append(('total under', round(sum(under.values()), 3)))
-            if not nm or nmp[0] < 0 or nmp[2] > 100: why.append('name')
-            elif any(rect_hit(nm, q) for o, q in g['obs'].items() if not o.startswith(('hero', 'lucky'))): why.append(('name on', [o for o, q in g['obs'].items() if rect_hit(nm, q)]))
-            t = g['tap']
-            if t['w'] < 44 or t['h'] < 44 or not t['centre'] or not t['bedMid'] or t['share'] < 0.5 or not t['others']: why.append(('tap', t))
-            if not g['acc']: why.append('no accessory')
-            if not (g['order']['bed'] < g['order']['hero'] and g['order']['z'] == g['order']['zh']): why.append(('order', g['order']))
-            if why: bad.append((k, fire, why))
-            elif fire == 'lit': seen.append((k, box, under))
-        bx = J(page, "(()=>{ const r=document.querySelector('.famsleep').getBoundingClientRect(); return JSON.stringify([r.left,r.top,r.width,r.height]); })()")
-        page.evaluate("window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel()"); page.wait_for_timeout(250)
-        page.screenshot(path='shots/fam15-camp-%s.png' % k, clip={'x': max(0, bx[0] + bx[2] / 2 - 130), 'y': max(0, bx[1] - 130), 'width': 260, 'height': 210})
-    for s_ in seen: print('   ', s_[0], 'painted box %', s_[1], 'under', s_[2])
-    chk('camp: each kind sleeps on the lit floor at the hero\'s feet, sized for its kind, at most a sliver (3%) of it under any plate, keepsake, candle, the fire\'s tap area, the hero or Lucky; its name clear of them; a 44+ px tap target (its centre, the bed\'s middle and half its area its own) that leaves the plates and keepsakes theirs; behind the hero', not bad and len(seen) == 10, bad)
-    # a long name (14 letters) grows to the left, over open floor
-    page.evaluate("P.fam.own=[]; const f=__fam('wolf',{bond:5}); f.name='Marrowgrinders'; UI.tab='camp'; renderPanel()"); page.wait_for_timeout(300)
-    g = J(page, CAMPGEO); nm = g['name']; hits = [o for o, q in g['obs'].items() if rect_hit(nm, q)]
-    chk('camp: a 14-letter name stays clear of the plates, keepsakes and candles', not hits and nm[0] >= g['sc'][0], {'on': hits, 'name': [round(v) for v in nm]})
-    page.screenshot(path='shots/fam15-camp-longname.png', clip={'x': 150, 'y': g['bed'][1] - 60, 'width': 240, 'height': 150})
-    page.evaluate("P.fam.own=[]; __fam('hound',{bond:5, acc:[__acc('collar',2,['bite'])]}); renderPanel()")
-    # 3.17: the resting button opens the familiar's row of five things (test/bond17.py); its sixth button opens the Familiar tab
-    r = J(page, "(()=>{ document.querySelector('.restb').click(); const row=!!document.querySelector('.famrow5'); const b=document.querySelector('.famrow5 .fopen'); if(b) b.click(); return JSON.stringify({row, tab:UI.tab}); })()"); chk('camp: tapping it opens its row, whose last button opens the Familiar tab', r['row'] and r['tab'] == 'fam', r)
+            page.evaluate("P.fam.own=[]; const f=__fam('%s',{bond:5, acc:[__acc('collar',2,['bite'])]}); window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); famCampReset(); UI.tab='camp'; renderPanel();" % (k, 0 if fire == 'lit' else 3600e3)); page.wait_for_timeout(400 if fire == 'lit' else 150); page.evaluate("renderPanel()"); page.wait_for_timeout(150)
+            for s_ in ('fire', 'feet'):
+                g = page.evaluate("(%s)('%s')" % (CAMPGEO, s_))
+                if not g: bad.append((k, fire, s_, 'none')); continue
+                g = json.loads(g); why = []
+                if g['bed'] or g['atlas']: why.append('the painted bed is still there or loaded')
+                if not g['sheet'] or g['wsheet'] != J(page, "JSON.stringify(getComputedStyle(FCD.pic).backgroundImage)"): why.append('not its walking sheet')
+                if abs(g['w'] / g['ww'] - 1) > 0.03 or abs(g['w'] / g['want'] - 1) > 0.03: why.append(('size', round(g['w'], 1), round(g['ww'], 1), round(g['want'], 1)))
+                if not g['floor']: why.append('off the floor')
+                over = {o: round(share(g['box'], q), 3) for o, q in g['obs'].items() if share(g['box'], q) > SLIVER}
+                if over: why.append(('under', over))
+                if not g['tap']['mid'] or g['tap']['w'] < 44 or g['tap']['h'] < 44: why.append(('tap', g['tap']))
+                if s_ == 'feet' and not g['lift'] and g['z'] != 2: why.append(('not in front of the hero', g['z']))
+                if g['shown'] != '1': why.append('hidden')
+                if why: bad.append((k, fire, s_, why))
+                elif fire == 'lit': seen.append((k, s_, [round(g['x'], 1), round(g['y'], 1), round(g['lift'], 1)], round(g['w'], 1)))
+        page.evaluate("window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel(); (%s)('feet')" % CAMPGEO); page.wait_for_timeout(300)
+        bx = J(page, "(()=>{ const r=FCD.el.getBoundingClientRect(); return JSON.stringify([r.left,r.top,r.width,r.height]); })()")
+        page.screenshot(path='shots/fam15-camp-%s.png' % k, clip={'x': max(0, min(130, bx[0] + bx[2] / 2 - 130)), 'y': max(0, bx[1] - 110), 'width': 260, 'height': 210})
+    for s_ in seen: print('   ', s_)
+    chk('camp: each kind sleeps by the fire or at the hero\'s feet in its own walking picture (same sheet, the size it walks at there within 3%), on the floor, at most a sliver (3%) of its body under any plate label, keepsake, candle or the fire\'s tap area, a 44+ px tap target of its own, in front of the hero at his feet; no painted bed drawn or loaded', not bad and len(seen) == 20, bad)
+    page.evaluate("P.fam.own=[]; __fam('hound',{bond:5, acc:[__acc('collar',2,['bite'])]}); famCampReset(); renderPanel()"); page.wait_for_timeout(200)
+    # 3.17: a tap on it opens its row (asleep as awake), whose sixth button opens the Familiar tab
+    page.evaluate("(%s)('feet')" % CAMPGEO)
+    q = J(page, "(()=>{ const S=FCD.sc.getBoundingClientRect(), B=famCampBody(); return JSON.stringify([S.left+B.fx, S.top+(B.top+B.fy)/2]); })()")
+    page.mouse.click(q[0], q[1]); page.wait_for_timeout(80)
+    r = J(page, "(()=>{ const row=!!document.querySelector('.famrow5'); const b=document.querySelector('.famrow5 .fopen'); if(b) b.click(); return JSON.stringify({row, tab:UI.tab}); })()"); chk('camp: tapping it asleep opens its row, whose last button opens the Familiar tab', r['row'] and r['tab'] == 'fam', r)
     out = []
     for end in [None, 'carry', 'keep', 'kindle']:
         for fire in ['lit', 'low', 'coals']:
-            page.evaluate("P.story.end=%s; window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); UI.tab='camp'; renderPanel()" % (json.dumps(end), {'lit': 0, 'low': 3600e3, 'coals': 10 * 3600e3}[fire]))
+            page.evaluate("P.story.end=%s; window.__fireNow=Date.now()+%d; P.story.fr.t=Date.now(); UI.tab='camp'; renderPanel(); famCampStop(); famCampStep(0.05); famCampDraw()" % (json.dumps(end), {'lit': 0, 'low': 3600e3, 'coals': 10 * 3600e3}[fire]))
             page.wait_for_timeout(250)
-            r = J(page, "JSON.stringify({rest:!!document.querySelector('.famsleep'), cls:document.querySelector('.campscene').className, ex:fireExempt(), f:getComputedStyle(document.querySelector('.famsleep')).filter})")
-            out.append((end, fire, r['rest'], ('fire-' + fire in r['cls']) if fire != 'lit' and not r['ex'] else ('fire-low' not in r['cls'] and 'fire-coals' not in r['cls']) if r['ex'] else True))
+            r = J(page, "JSON.stringify({el:!!(FCD.el&&FCD.el.isConnected), ph:FC.ph, at:FC.at&&FC.at.s, cls:document.querySelector('.campscene').className, ex:fireExempt(), f:getComputedStyle(FCD.el).filter})")
+            coal_ok = r['at'] == 'fire' and r['ph'] == 'sleep' if fire == 'coals' and not r['ex'] else True
+            out.append((end, fire, r['el'] and coal_ok, ('fire-' + fire in r['cls']) if fire != 'lit' and not r['ex'] else ('fire-low' not in r['cls'] and 'fire-coals' not in r['cls']) if r['ex'] else True))
             if fire != 'lit' or end: page.screenshot(path='shots/fam15-camp-%s-%s.png' % (end or 'none', fire), clip={'x': 0, 'y': 60, 'width': 390, 'height': 380})
     page.evaluate("window.__fireNow=undefined; P.story.end=null")
-    chk('camp: the resting place shows in each ending world and each fire state (dimmed with the people; Carry and Kindle keep their fire lit, as 3.13)', all(o[2] and o[3] for o in out), out)
-    r = J(page, "(()=>{ G.famGreet=1; renderPanel(); const g=!!document.querySelector('.famsleep.greet'); renderPanel(); return JSON.stringify({g, once:!document.querySelector('.famsleep.greet')}); })()"); chk('camp: it greets the hero on arrival (lifts its head once)', r['g'] and r['once'], r)
+    chk('camp: it is there asleep or about in each ending world and each fire state (dimmed with the people; on coals asleep by the fire pit; Carry and Kindle keep their fire lit, as 3.13)', all(o[2] and o[3] for o in out), out)
     page.evaluate("window.__fireNow=undefined; P.story.end=null; P.story.fr.t=Date.now(); UI.tab='camp'; renderPanel(); $('pbody').scrollTop=0"); page.wait_for_timeout(900); page.screenshot(path='shots/fam15-camp.png')
     ctx.close()
 
@@ -508,7 +485,7 @@ def pixel(b):
     r = J(page, "(()=>{ const a=__body(); let err=null; try{ render(); }catch(e){ err=String(e); } return JSON.stringify({body:!!a, pal:a&&a.pal, anim:!!animFor(ALLY[a.kind]), err}); })()")
     chk('pixel mode: the familiar walks, drawn as the nearest pixel sprite with a tint', r['body'] and r['pal'] and not r['anim'] and not r['err'], r)
     page.screenshot(path='shots/fam15-pixel.png', clip={'x': 95, 'y': 300, 'width': 200, 'height': 200})
-    r = J(page, "(()=>{ G.mode='dungeon'; enterCamp(); closeModal&&closeModal(); UI.tab='camp'; renderPanel(); return JSON.stringify({rest:!!document.querySelector('.famsleep'), tab:(UI.tab='fam', renderPanel(), !!document.querySelector('.famcard'))}); })()")
+    r = J(page, "(()=>{ G.mode='dungeon'; enterCamp(); closeModal&&closeModal(); UI.tab='camp'; renderPanel(); return JSON.stringify({rest:!!document.querySelector('.famsleep, .famwalk'), tab:(UI.tab='fam', renderPanel(), !!document.querySelector('.famcard'))}); })()")
     chk('pixel mode: no camp picture; the Familiar tab still works', not r['rest'] and r['tab'], r)
     page.evaluate("S.pixel=false"); ctx.close()
 

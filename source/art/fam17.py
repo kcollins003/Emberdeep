@@ -2,7 +2,8 @@
 #   sheet W (4 x 4): rows toward the viewer (south), away (north), toward the lower right (south-east), toward the upper right (north-east); four walk frames each
 #   sheet F (4 x 4): rows second attack, defend, rest poses (sit, sniff, play, eat), moods (delighted, proud, ashamed, yawn)
 # The kind's 3.15 frames (art/pilot/fam_<kind>.png: idle, walk, attack, hit + fall, frames 0-15) are kept exactly; W becomes frames 16-31, F frames 32-47.
-# usage (from the game folder): python3 art/fam17.py [kind ...]
+# usage (from the game folder): python3 art/fam17.py [kind ...]      (then also the sleep step below for each kind whose sleep sheet is in)
+#        python3 art/fam17.py sleep [kind ...]  (3.17.1) only the sleep step: each kind's sleep sheet added as one more row of four frames, see sleep()
 #   default: every kind whose W and F sheets are both in art/raw (named <number>-fam-<kind>-W.png and <number>-fam-<kind>-F.png; files with "try" are skipped).
 #   A kind without both sheets is left exactly as 3.15 made it (16 frames): the game falls back to the side walk, the first attack, the hit frame, the idle frame.
 #   -> art/pilot/fam17_<kind>.{png,json}, art/anim/fam_<kind>.<sha8>.webp (the old file of that kind removed), manifest.json + cache.json entries,
@@ -137,6 +138,7 @@ def pack(k, A, shx=0, ext=True):
     for old in glob.glob(f'{OUT}/fam_{k}.*.webp'): os.remove(old)
     name = f'fam_{k}.{h}.webp'; os.rename(tmp, f'{OUT}/{name}')
     M = json.load(open(f'{OUT}/manifest.json')); e = dict(M['fam_' + k]); acts = {kk: v for kk, v in e['acts'].items() if kk not in ACTS17}
+    acts.pop('sleep', None)   # a sleep row is added again by sleep() (the sheet was rebuilt without it)
     if ext: acts.update(ACTS17); e.update({'n': 48, 'ext': 1})
     else: e['n'] = 16; e.pop('ext', None)
     e.update({'src': 'anim/' + name, 'acts': acts, 'shx': shx}); M['fam_' + k] = e; json.dump(M, open(f'{OUT}/manifest.json', 'w'))
@@ -145,6 +147,73 @@ def pack(k, A, shx=0, ext=True):
     except Exception as ex: print('cache not updated:', ex)
     print('   packed', name, os.path.getsize(f'{OUT}/{name}'), 'bytes')
 
+# ---- 3.17.1: the sleep sheet ----
+# art/raw/<number>-fam-<kind>-sleep.png (205-214 planned), 2 x 2 on magenta: asleep, asleep-breathing (top row), settling, waking (bottom row); "try" files skipped.
+# Keyed with fam15's key and the kind's KEYOPT; each frame cut, all four on one foot line (the lowest), centred on their mean upper-body centre, at fam15's scale
+# (SC for a 1254 px 4 x 4 sheet; a 2 x 2 cell is twice as wide, so SC / 2 for an animal drawn as large in its cell), times SLEEPK[kind] if the painter drew it at
+# another size; colour brought toward the first sheet as the W and F rows (MATCH). The row goes after the kind's last row (frames n..n+3) of art/pilot/fam17_<kind>.png;
+# the manifest entry gets acts.sleep = [[n, n+1, n+2, n+3], 0] and n + 4. The game uses it at camp with no code change (03l-fambond.js famSleepPainted).
+# Check picture: shots/bond17-cut-<kind>-sleep.png (the four frames, and the kind's lying frame 15 and side walk at the same scale, on the camp floor colour).
+SLEEPK = {}   # per kind: an extra scale for the sleep frames (set it if the check picture shows them larger or smaller than frame 15 lying still)
+def sleep_sheet(k):
+    c = [p for p in sorted(glob.glob(f'art/raw/*-fam-{k}-sleep.png')) if 'try' not in os.path.basename(p)]
+    return c[-1] if c else None
+def sleep(k):
+    src = sleep_sheet(k)
+    if not src: print(f'{k:7s} no sleep sheet in art/raw: left as it is (asleep at camp on its interim frame)'); return False
+    rgba, _ = F15.key(Image.open(src), **KEYOPT.get(k, {})); cells = F15.cells_of(rgba, 2, 2); H, W = rgba.shape[:2]; cw, ch = W / 2, H / 2
+    s = SC * (1254 / 4) / cw * SLEEPK.get(k, 1)   # fam15's scale, per source cell width
+    order = [(0, 0), (0, 1), (1, 0), (1, 1)]   # asleep, asleep-breathing, settling, waking
+    bs = [F15.box(cells[r][c]) for r, c in order]
+    if not all(bs): print(f'{k:7s} sleep sheet {src}: a cell is empty, not used'); return False
+    low = [b[3] - r * ch for b, (r, c) in zip(bs, order)]; lowest = max(low)
+    cxs = []
+    for b, (r, c) in zip(bs, order):
+        ys, xs = np.where(cells[r][c][b[1]:b[1] + int((b[3] - b[1]) * 0.66)]); cxs.append(xs.mean() + b[0] - c * cw)
+    rcx = float(np.mean(cxs)); row = Image.new('RGBA', (CELL * 4, CELL), (0, 0, 0, 0))
+    for j, (b, (r, c)) in enumerate(zip(bs, order)):
+        px = rgba.copy(); px[..., 3] = np.where(cells[r][c], px[..., 3], 0)
+        im = Image.fromarray(px).crop(b); w, h = max(1, round(im.width * s)), max(1, round(im.height * s)); im = im.resize((w, h), Image.LANCZOS)
+        if w > CELL or h > CELL: im.thumbnail((CELL, CELL), Image.LANCZOS); w, h = im.size
+        dx = round(CELL / 2 + (b[0] - c * cw - rcx) * s); dy = round(FOOT - (lowest - (b[1] - r * ch)) * s)
+        dx = max(0, min(CELL - w, dx)); dy = max(0, min(CELL - h, dy)); row.alpha_composite(im, (j * CELL + dx, dy))
+    base = Image.open(f'{P}/fam_{k}.png').convert('RGBA')
+    if k in MATCH: row = match(row, base, k)
+    j = json.load(open(f'{P}/fam17_{k}.json')); A = Image.open(f'{P}/fam17_{k}.png').convert('RGBA')
+    rows = j.get('sleep_row', A.height // CELL)   # a sleep row already there (a second run) is replaced
+    out = Image.new('RGBA', (CELL * 4, CELL * (rows + 1)), (0, 0, 0, 0)); out.alpha_composite(A.crop((0, 0, CELL * 4, CELL * rows)), (0, 0)); out.alpha_composite(row, (0, CELL * rows))
+    out.save(f'{P}/fam17_{k}.png'); j.update({'rows': rows + 1, 'sleep_row': rows, 'sleep_sheet': src, 'sleep_scale': s}); json.dump(j, open(f'{P}/fam17_{k}.json', 'w'))
+    # size against its lying frame 15 (both lie down): printed, and drawn side by side
+    def wid(im): a = np.asarray(im)[..., 3] > 40; xs = np.where(a.any(0))[0]; return (xs.max() - xs.min() + 1) if len(xs) else 0
+    f15 = out.crop((3 * CELL, 3 * CELL, 4 * CELL, 4 * CELL)); ratio = wid(row.crop((0, 0, CELL, CELL))) / max(1, wid(f15))
+    print(f'{k:7s} sleep frames from {src}: scale {s:.3f}; asleep is {ratio:.2f} x the width of its lying frame 15' + ('  <- look: set SLEEPK' if not 0.8 <= ratio <= 1.25 else ''))
+    S2 = 3; o = Image.new('RGB', (CELL * 6 * S2 + 20, CELL * S2 + 20), (30, 26, 24)); d = ImageDraw.Draw(o)
+    walk = out.crop((CELL, CELL, CELL * 2, CELL * 2))
+    for i, im in enumerate([row.crop((q * CELL, 0, q * CELL + CELL, CELL)) for q in range(4)] + [f15, walk]):
+        bg = Image.new('RGBA', (CELL, CELL), (92, 70, 48, 255)); bg.alpha_composite(im); o.paste(bg.resize((CELL * S2, CELL * S2), Image.LANCZOS).convert('RGB'), (i * CELL * S2 + i * 4, 18))
+        d.line([(i * CELL * S2 + i * 4, 18 + FOOT * S2), ((i + 1) * CELL * S2 + i * 4, 18 + FOOT * S2)], fill=(255, 210, 90))
+    d.text((4, 3), f'fam_{k} sleep: asleep, asleep-breathing, settling, waking | its lying frame 15 and side walk, same scale', fill=(255, 255, 255))
+    o.save(f'{SH}/bond17-cut-{k}-sleep.png')
+    pack_sleep(k, out, rows * 4); return True
+def pack_sleep(k, A, n0):
+    tmp = f'{OUT}/fam_{k}.webp'; A.save(tmp, 'WEBP', quality=84, method=6); h = hashlib.sha1(open(tmp, 'rb').read()).hexdigest()[:8]
+    for old in glob.glob(f'{OUT}/fam_{k}.*.webp'): os.remove(old)
+    name = f'fam_{k}.{h}.webp'; os.rename(tmp, f'{OUT}/{name}')
+    M = json.load(open(f'{OUT}/manifest.json')); e = dict(M['fam_' + k]); acts = dict(e['acts']); acts['sleep'] = [[n0, n0 + 1, n0 + 2, n0 + 3], 0]
+    e.update({'src': 'anim/' + name, 'acts': acts, 'n': n0 + 4}); M['fam_' + k] = e; json.dump(M, open(f'{OUT}/manifest.json', 'w'))   # shx and ext kept
+    try:
+        cache = json.load(open(f'{OUT}/cache.json')); cache['fam_' + k] = {'sig': 'fam17', 'man': e}; json.dump(cache, open(f'{OUT}/cache.json', 'w'))
+    except Exception as ex: print('cache not updated:', ex)
+    print('   packed', name, os.path.getsize(f'{OUT}/{name}'), 'bytes; acts.sleep', acts['sleep'])
+
 if __name__ == '__main__':
-    only = sys.argv[1:] or KINDS
-    for k in only: build(k)
+    args = sys.argv[1:]
+    if args[:1] == ['sleep']:
+        for k in (args[1:] or KINDS): sleep(k)
+    else:
+        for k in (args or KINDS):
+            build(k)
+            j = f'{P}/fam17_{k}.json'
+            if sleep_sheet(k): 
+                d = json.load(open(j)); d.pop('sleep_row', None); json.dump(d, open(j, 'w'))   # the sheet was rebuilt: the row goes on its end again
+                sleep(k)

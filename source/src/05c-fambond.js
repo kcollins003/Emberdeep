@@ -4,9 +4,9 @@
 // browser's cache from the dungeon). No layout is read or written per frame: the scene's size is measured when the panel is drawn and on resize. While it moves the
 // loop runs on requestAnimationFrame; while it stays, sleeps or holds a pose, a timer wakes it a few times a second at most; nothing runs while the Camp tab or the
 // page is hidden. Taps: its picture takes none (pointer-events none). A tap that lands on the painting itself (not on a button: plate, keepsake, candle, the fire,
-// a person's speech mark or Lucky) near the familiar opens the row; on its bed the old resting button (under the plates and keepsakes) opens it.
+// a person's speech mark or Lucky) near the familiar opens the row, awake or asleep (3.17.1: there is no bed and no resting button; it sleeps in this same picture).
 
-const FCD = { el: null, pic: null, sc: null, bed: [], W: 0, H: 0, cell: 0, raf: 0, to: 0, last: 0, run: false, z: -1, fi: -1, tr: '', off: null, rowOpen: false, row: null, say: null, fx: null, moving: false };
+const FCD = { el: null, pic: null, sc: null, nm: null, W: 0, H: 0, cell: 0, raf: 0, to: 0, last: 0, run: false, z: -1, fi: -1, tr: '', off: null, rowOpen: false, row: null, say: null, fx: null, moving: false };
 function famCampOn() { return !!(P && P.fam && G.mode === 'camp' && UI.tab === 'camp' && !S.pixel && sightOn() && !famOff() && document.body.classList.contains('camped') && $('panel') && !$('panel').hidden && famOut()); }
 // the size of its cell at the hero's depth (60%) in px: the dungeon's size beside the hero (a creature's painted cell is sc x 1.7 x 128/120 of a tile, the hero's
 // painted figure 1.98 x 136/120 x 93/136 of a tile: so a familiar's cell is sc x 1.181 of a standing person's height), times FAM_CAMP_K
@@ -22,24 +22,24 @@ function famCampMount() {
   const rows = Math.ceil(M.n / M.cols);
   el.innerHTML = `<b class="fwpic" style="background-image:url(${M.src});background-size:${M.cols * 100}% ${rows * 100}%"></b>`;
   sc.insertBefore(el, sc.querySelector('.wwash'));
-  Object.assign(FCD, { el, pic: el.firstChild, sc, rows, cols: M.cols, z: -1, fi: -1, off: null, tr: '', bed: [...sc.querySelectorAll('.famsleep, .restname, .restb')] });
+  Object.assign(FCD, { el, pic: el.firstChild, sc, rows, cols: M.cols, z: -1, fi: -1, off: null, tr: '', nm: null });
   famCampMeasure(); famCampDraw();
   if (FCD.rowOpen) famRowRender();
   if (FCD.say && performance.now() < FCD.say.until) famSayRender();
   if (FCD.fx) { const x = FCD.fx; FCD.fx = null; famFxRender(x); }
   famCampStart();
 }
-// where its body is on the scene, in px of the scene: feet, top, half width (from the frame's painted share of the cell)
+// where its body is on the scene, in px of the scene: feet, top, half width (from the frame's painted share of the cell; lying down it is long and low)
+function famCampLying() { if (FC.ph !== 'sleep') return false; const M = typeof ANIM_SRC !== 'undefined' && ANIM_SRC['fam_' + FC.kind]; return !!M && (famSleepPainted(M) || famSleepPick(M, FC.kind).lie); }
 function famCampBody() {
-  const s = famCampStand(FC.y) / famCampStand(60), c = FCD.cell * s, fx = FC.x / 100 * FCD.W, fy = (FC.y - FC.lift - (FC.hopY || 0)) / 100 * FCD.H;
-  return { fx, fy, top: fy - c * 0.55, hw: c * 0.36, c, s };
+  const s = famCampStand(FC.y) / famCampStand(60), c = FCD.cell * s, fx = FC.x / 100 * FCD.W, fy = (FC.y - FC.lift - (FC.hopY || 0)) / 100 * FCD.H, lie = famCampLying();
+  return { fx, fy, top: fy - c * (lie ? 0.32 : 0.55), hw: c * (lie ? 0.42 : 0.36), c, s };
 }
 function famCampDraw() {
   const el = FCD.el; if (!el) return;
-  const off = FC.ph === 'sleep';
-  if (off !== FCD.off) { FCD.off = off; el.classList.toggle('off', off); for (const b of FCD.bed) b.classList.toggle('away', !off); }
-  if (off) return;
-  const B = famCampBody(), F = famCampFrame(), X = B.fx - FCD.cell / 2, Y = B.fy - FCD.cell * FAM_FK;
+  const B = famCampBody(), F = famCampFrame(), zz = !!F.zz;
+  if (zz !== FCD.off) { FCD.off = zz; el.classList.toggle('zz', zz); }   // asleep on the interim frame: the slow breath (CSS)
+  const X = B.fx - FCD.cell / 2, Y = B.fy - FCD.cell * FAM_FK;
   const tr = `translate3d(${X.toFixed(1)}px,${Y.toFixed(1)}px,0) scale(${(F.flip ? -B.s : B.s).toFixed(3)},${B.s.toFixed(3)})`;
   if (tr !== FCD.tr) { FCD.tr = tr; el.style.transform = tr; }
   if (F.i !== FCD.fi) { FCD.fi = F.i; const c = F.i % FCD.cols, r = Math.floor(F.i / FCD.cols); FCD.pic.style.backgroundPosition = `${(c / (FCD.cols - 1) * 100).toFixed(3)}% ${(r / (FCD.rows - 1) * 100).toFixed(3)}%`; }
@@ -78,7 +78,7 @@ window.addEventListener('resize', () => { if (FCD.el && FCD.el.isConnected) { fa
 /* ---- the tap and the row ---- */
 // is a tap at (cx, cy) (client px) on the familiar? A 44 px target at least, following it
 function famCampHit(cx, cy) {
-  if (!FCD.el || !FCD.sc || FC.ph === 'sleep') return false;
+  if (!FCD.el || !FCD.sc) return false;
   const S2 = FCD.sc.getBoundingClientRect(), B = famCampBody(), mx = S2.left + B.fx, my = S2.top + (B.top + B.fy) / 2;
   const rx = Math.max(22, B.hw), ry = Math.max(22, (B.fy - B.top) / 2);
   if (!(Math.abs(cx - mx) <= rx && Math.abs(cy - my) <= ry)) return false;
@@ -109,22 +109,23 @@ window.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && FCD.rowOpen) famRowClose(); });
 function famRowOpen() { if (!famCampOn()) return; FCD.rowOpen = true; FC.hold = 1; famRowRender(); }
-function famRowClose() { FCD.rowOpen = false; FC.hold = 0; if (FCD.row) { FCD.row.remove(); FCD.row = null; } }
-// the familiar's box on the scene (px), whether walking or on its bed
-function famCampBox() {
-  if (FC.ph === 'sleep') { const b = FCD.sc.querySelector('.famsleep'); if (b) { const S2 = FCD.sc.getBoundingClientRect(), q = b.getBoundingClientRect(); return { l: q.left - S2.left, r: q.right - S2.left, t: q.top - S2.top + q.height * 0.3, b: q.bottom - S2.top }; } }
-  const B = famCampBody(); return { l: B.fx - B.hw, r: B.fx + B.hw, t: B.top, b: B.fy };
-}
+function famRowClose() { FCD.rowOpen = false; FC.hold = 0; if (FCD.row) { FCD.row.remove(); FCD.row = null; } if (FCD.nm) { FCD.nm.remove(); FCD.nm = null; } }
+// the familiar's box on the scene (px), awake or asleep
+function famCampBox() { const B = famCampBody(); return { l: B.fx - B.hw, r: B.fx + B.hw, t: B.top, b: B.fy }; }
 function famRowRender() {
-  if (FCD.row) { FCD.row.remove(); FCD.row = null; }
+  if (FCD.row) { FCD.row.remove(); FCD.row = null; } if (FCD.nm) { FCD.nm.remove(); FCD.nm = null; }
   if (!FCD.rowOpen || !FCD.sc) return; const f = famOut(); if (!f) return;
+  // its name, small, just under its feet (only while the row is open)
+  const bx = famCampBox(), cx = (bx.l + bx.r) / 2, nm = document.createElement('p'); nm.className = 'famname'; nm.setAttribute('aria-hidden', 'true'); nm.textContent = f.name;
+  FCD.sc.appendChild(nm); FCD.nm = nm; const nh = nm.offsetHeight, nw = nm.offsetWidth;
+  nm.style.left = Math.max(4 + nw / 2, Math.min(FCD.W - 4 - nw / 2, cx)).toFixed(0) + 'px'; nm.style.top = (bx.b + 2).toFixed(0) + 'px';
   const d = document.createElement('div'); d.className = 'famrow5'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', f.name);
   const cost = famTreatCost();
   d.innerHTML = `<div class="frb">${['pet', 'play', 'praise', 'scold', 'treat'].map(a => `<button type="button" class="famb" data-act="famdo" data-a="${a}"${a === 'treat' ? ` aria-label="${esc(FAM_ACT_NAMES[a] + '. ' + FAM_BOND_TXT.treatCost.replace('{n}', cost))}"` : ''}>${FAM_ACT_NAMES[a]}${a === 'treat' ? `<small>${cost}</small>` : ''}</button>`).join('')}<button type="button" class="famb fopen" data-act="tab" data-t="fam">${FAM_BOND_TXT.open}</button></div><small class="famcap">${esc(FAM_BOND_TXT.treatCost.replace('{n}', cost))}</small>`;
   FCD.sc.appendChild(d); FCD.row = d;
-  // above it, clear of it; below its feet when there is no room above
-  const bx = famCampBox(), w = d.offsetWidth, h = d.offsetHeight, cx = (bx.l + bx.r) / 2;
-  let top = bx.t - h - 6; if (top < 34) top = bx.b + 6;
+  // above it, clear of it; below its feet (and its name) when there is no room above
+  const w = d.offsetWidth, h = d.offsetHeight;
+  let top = bx.t - h - 6; if (top < 34) top = bx.b + 6 + nh;
   d.style.left = Math.max(4, Math.min(FCD.W - w - 4, cx - w / 2)).toFixed(0) + 'px'; d.style.top = Math.max(0, top).toFixed(0) + 'px';
 }
 // a small line by it (the kind's line; the saved line after it), a few seconds
@@ -161,8 +162,6 @@ function famCampLineShow() {
 }
 { const _t = campFireTop; campFireTop = function () { return famCampLineHTML() + _t.apply(this, arguments); }; }
 
-/* ---- the bed: its old button now opens the row too ---- */
-{ const _r = famRestHTML; famRestHTML = function () { return _r.apply(this, arguments).replace('data-act="tab" data-t="fam"', 'data-act="famtap"'); }; }
 
 /* ---- the Familiar screen: mood; and where there is no painting (pixel mode), the five things as buttons with their lines ---- */
 function famMoodHTML(f) { const m = FAM_MOOD[famMood(f)]; return `<p class="fammood"><b>${m[0]}</b>${m[1] ? ' ' + m[1] : ''}</p>`; }
