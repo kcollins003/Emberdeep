@@ -53,7 +53,7 @@ with sync_playwright() as p:
     tab('system'); print('toggles', tapall('[data-act="toggle"]',4), tapall('[data-act="filt"]',2), page.evaluate('JSON.stringify(S)'))
     page.screenshot(path='test/16-system.png')
     # save/load roundtrip
-    page.evaluate("saveLocal()"); lvl=page.evaluate("P.gold")
+    page.evaluate("saveLocal()"); lvl=page.evaluate("P.gold"); page.wait_for_timeout(1500)   # 3.12: a wait before the reload, as voices.py (3.11): headless file:// storage can miss writes made just before a reload
     page.reload(); page.wait_for_function("typeof P!=='undefined' && !!P", timeout=8000); page.wait_for_timeout(100); print('after reload continue btn', page.locator('[data-act="cont"]').count(), page.evaluate("P&&P.gold")==lvl)
     page.screenshot(path='test/17-title-continue.png')
     page.tap('[data-act="cont"]'); page.wait_for_timeout(100); tab('system'); page.tap('[data-act="abandon"]'); page.tap('[data-act="abandon"]'); page.wait_for_timeout(100)

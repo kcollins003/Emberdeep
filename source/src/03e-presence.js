@@ -77,7 +77,7 @@ function bossPick(f, at, e) {
 // once per fight, where the entrance would start (whether or not it plays): the meeting is counted and the line under the banner chosen
 function bossMeet(e, I) {
   const f = bossF(e); if (!f || f === 10 || !P || !P.story) return null;
-  const v = bvGet(f); e._vfirst = v.met === 0 ? 1 : 0; v.met = (v.met | 0) + 1; companyMeet(e, f);
+  const v = bvGet(f); e._vfirst = v.met === 0 ? 1 : 0; v.met = (v.met | 0) + 1; companyMeet(e, f); meantMeet(e, f);
   const L = bossPick(f, 'intro', e); if (!L) return null;
   logEv('bossLine');
   if (I) { I.line = L.t; I.lineCol = bvCol(f); I.dur = 2.9; }
@@ -238,6 +238,7 @@ const SCENE_RECIPES = {
 };
 // where the origin may sit when the room's own centre does not fit: the same picture, a tile or two off centre (a row along the back wall slides along it)
 const SCENE_SLIDE_C = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], SCENE_SLIDE_T = [[0, 0], [1, 0], [-1, 0], [2, 0], [-2, 0]];
+const SCENE_SLIDE_DUE = [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];   // 3.12: a recipe a named truth waits on may sit two tiles off centre
 const SCENE_FLOORS = [1, 3, 4, 5, 6, 8, 10, 11, 13, 15, 16, 18, 19, 20, 21, 23, 24];
 const CAMP_SLEPT = { 6: 9, 8: 9, 10: 6, 11: 5, 13: 4 };
 Object.assign(DRESS, { q_coffin: { s: 1.25 }, q_coffin_open: { s: 1.25 }, q_coffin_lid: {}, q_candles_dead: {}, q_candle_one: { s: 0.7, glow: [2.2, '#ff963c'] }, q_bedroll: {}, q_bedroll_b: {}, q_bedroll_tied: { s: 0.8 }, q_fire_dead: {},
@@ -253,7 +254,7 @@ function sceneTraceIds(id, v, f) { return [1, 2].map(n => id + '.' + sceneKey(id
 function sceneSeenZone(f) { const s = P.story, z = sceneZone(f); return Object.keys(s.tr || {}).some(k => { const R = SCENE_RECIPES[k.split('.')[0]]; return R && R.floors.some(x => sceneZone(x) === z); }); }
 // the pieces of one variant at one origin, mirrored or not: { S: [...], G: [...], T: [...], ch: [...], tiles: [[tx, ty], ...] }
 function sceneLay(id, vk, r, mir, f, o) {
-  const V = SCENE_RECIPES[id].v[vk], top = V.an === 't', ox = r.cx + (o ? o[0] : 0), oy = (top ? r.y : r.cy) + (o ? o[1] : 0), mx = mir ? -1 : 1, out = { S: [], G: [], T: [], ch: [], tiles: [] };
+  const V = SCENE_RECIPES[id].v[vk], top = V.an === 't', ox = r.cx + (o ? o[0] : 0), oy = (top ? r.y : r.cy) + (o ? o[1] : 0), mx = mir ? -1 : 1, out = { S: [], G: [], T: [], ch: [], tiles: [], places: [] };
   const at = (dx, dy) => { const tx = ox + dx * mx, ty = oy + dy; out.tiles.push([tx, ty]); return [tx + 0.5, ty + 0.5 - (top && dy === 0 ? 0.1 : 0)]; };
   const has = (L, p) => L.some(q => q[0] === p[0] && q[1] === p[1]);
   const addS = (k, p, o) => {
@@ -265,10 +266,12 @@ function sceneLay(id, vk, r, mir, f, o) {
     out.S.push(Object.assign({ k: key, x, y, fl: !!mir, scene: 1 }, d));
   };
   for (const [k, pts, o] of (V.S || [])) for (const p of pts) addS(k, p, o);
-  for (const [k, pts, o] of (V.G || [])) for (const p of pts) { const [x, y] = at(p[0], p[1]); let key = k, sc = o && o.sc; if (!pic(k) && k[0] === 'q') { if (!o || !o.alt) continue; key = o.alt; sc = o.asc; } out.G.push({ k: key, x, y, rot: 0, fx: !!mir, sc, scene: 1 }); }
+  for (const [k, pts, o] of (V.G || [])) for (const p of pts) { if (k === 'g_snow' && id === 'camp' && sceneZone(f) !== 2) continue;   // 3.12: the Vault's snow stays in the Vault (a due camp in the Caverns may take this layout)
+    const [x, y] = at(p[0], p[1]); let key = k, sc = o && o.sc; if (!pic(k) && k[0] === 'q') { if (!o || !o.alt) continue; key = o.alt; sc = o.asc; } out.G.push({ k: key, x, y, rot: 0, fx: !!mir, sc, scene: 1 }); }
   if (V.places) {   // the camp: nine places, the first U slept in
     const U = CAMP_SLEPT[f] || 9;
     V.places.forEach((p, i) => {
+      if (i < U) out.places.push([ox + p[0] * mx + 0.5, oy + p[1] + 0.5]);   // 3.12: where each slept-in place is, in order
       if (i < U) { const k = i % 2 ? 'q_bedroll_b' : 'q_bedroll'; if (pic(k)) addS(k, p); else { const [x, y] = at(p[0], p[1]); out.G.push({ k: 'g_straw', x, y, rot: i % 4, fx: !!(i % 2), scene: 1 }); } }
       else addS('q_bedroll_tied', p, { alt: 'p_bag', asc: 0.7 });
     });
@@ -317,25 +320,27 @@ function scenePlace(m, busy) {
   m.scene = null; const f = m.f; if (!sceneAllowed(f) || G.floor !== f) return;
   const s = P.story, R = mulberry32(((m.f * 7919 + m.w * 31 + m.rooms.length * 131 + m.rooms[0].x * 17 + m.rooms[0].y) ^ 0x5CE7E) >>> 0), ri = n => Math.floor(R() * n);
   const force = typeof window !== 'undefined' && window.__scene ? String(window.__scene).split('.') : null;
-  if (!force && sceneSeenZone(f) && R() >= 0.6) return;
-  let ids = Object.keys(SCENE_RECIPES).filter(id => SCENE_RECIPES[id].floors.includes(f) && id !== s.sc.last);
+  const due = !force && typeof meantSceneDue === 'function' ? meantSceneDue(f) : null;   // 3.12: a named truth waits on this recipe: no skip, never filtered out, tried first
+  if (!force && !due && sceneSeenZone(f) && R() >= 0.6) return;
+  let ids = Object.keys(SCENE_RECIPES).filter(id => SCENE_RECIPES[id].floors.includes(f) && (id !== s.sc.last || id === due));
   if (force) ids = SCENE_RECIPES[force[0]] && (SCENE_RECIPES[force[0]].floors.includes(f) || force[2] === 'any') ? [force[0]] : [];
   if (!ids.length) return;
   const unread = (id, v) => sceneTraceIds(id, v, f).some(k => sceneLine(k) && !(k in s.tr));
-  const vOf = id => SCENE_RECIPES[id].camp ? [sceneZone(f) === 1 ? 'a' : 'b'] : Object.keys(SCENE_RECIPES[id].v);
+  const vOf = id => SCENE_RECIPES[id].camp ? (id === due ? (sceneZone(f) === 1 ? ['a', 'b'] : ['b', 'a']) : [sceneZone(f) === 1 ? 'a' : 'b']) : Object.keys(SCENE_RECIPES[id].v);   // 3.12: a due camp may take its other layout
   ids = ids.map(id => [id, ri(1000)]).sort((a, b) => a[1] - b[1]).map(a => a[0]);
   ids.sort((a, b) => (vOf(b).some(v => unread(b, v)) ? 1 : 0) - (vOf(a).some(v => unread(a, v)) ? 1 : 0));
+  if (due && ids.includes(due)) ids = [due].concat(ids.filter(x => x !== due));
   for (const id of ids) {
     let vs = vOf(id); if (force && force[1] && vs.includes(force[1])) vs = [force[1]];
-    vs = vs.map(v => [v, ri(1000)]).sort((a, b) => a[1] - b[1]).map(a => a[0]); vs.sort((a, b) => (unread(id, b) ? 1 : 0) - (unread(id, a) ? 1 : 0));
+    if (id !== due || !SCENE_RECIPES[id].camp) { vs = vs.map(v => [v, ri(1000)]).sort((a, b) => a[1] - b[1]).map(a => a[0]); vs.sort((a, b) => (unread(id, b) ? 1 : 0) - (unread(id, a) ? 1 : 0)); }
     const mir0 = R() < 0.5;
     for (const vk of vs) for (const mir of [mir0, !mir0]) {
       const top = SCENE_RECIPES[id].v[vk].an === 't', fits = [];
-      for (const r of m.rooms) { const o = (top ? SCENE_SLIDE_T : SCENE_SLIDE_C).find(o => sceneFits(m, r, id, vk, mir, f, o)); if (o) fits.push([r, o]); }
+      for (const r of m.rooms) { const o = (top ? SCENE_SLIDE_T : id === due ? SCENE_SLIDE_C.concat(SCENE_SLIDE_DUE) : SCENE_SLIDE_C).find(o => sceneFits(m, r, id, vk, mir, f, o)); if (o) fits.push([r, o]); }
       if (!fits.length) continue;
       const [r, o] = fits[ri(fits.length)], L = sceneLay(id, vk, r, mir, f, o);
       m.dressS.push(...L.S); m.dressG.push(...L.G);
-      m.scene = { id, v: vk, state: sceneKey(id, vk, f), room: r, mir, chains: L.ch, traces: [] };
+      m.scene = { id, v: vk, state: sceneKey(id, vk, f), room: r, mir, chains: L.ch, traces: [], places: L.places };
       L.T.forEach(q => { const tid = id + '.' + sceneKey(id, vk, f) + '.' + q.n; if (!sceneLine(tid)) return; const p = { k: 'trace', x: q.x, y: q.y, id: tid, armed: true }; G.props.push(p); m.scene.traces.push(p); });
       for (const [x, y] of L.tiles) busy.push([x + 0.5, y + 0.5, 0.8]);
       // a wall torch over the scene would stand in its pieces: it is taken down (light only; nothing else reads the torches)
@@ -419,7 +424,7 @@ function presGlow(glow) {
   }
 }
 function presLights(add) { const Y = G.ya; if (Y && Y.a > 0.01) add(Y.x, Y.y, 3.4 * flick(7), '#ffd27a', 0.85 * Y.a); }
-function presUpdate(dt) { yaUpdate(dt); traceUpdate(dt); companyUpdate(dt); }
+function presUpdate(dt) { yaUpdate(dt); traceUpdate(dt); companyUpdate(dt); meantUpdate(dt); }
 
 /* ---- D. provenance: one line of history under a legendary's power and a set's name ---- */
 function provText(power) { return typeof PROVENANCE !== 'undefined' && PROVENANCE ? prStr(PROVENANCE[power]) : ''; }

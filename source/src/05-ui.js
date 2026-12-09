@@ -245,11 +245,11 @@ const TABS = {
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
       <button type="button" class="btn go" data-act="descend">Descend</button>
-      ${codexSlab()}
+      ${worldDescendHTML()}${codexSlab()}
       <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
     </div>`;
-    const fire = atFireHTML(), nu = urList().length;
-    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + fire + slab + msgs + descentHTML() + why : head + fire + msgs + why + descentHTML() + slab) + `
+    const fire = atFireHTML() + keepRowHTML(), nu = urList().length, wl = worldCampHTML();   // 3.12: the world's line under the heading; keepsakes without a picture as a row of names
+    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}${worldCampClass()}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${keepsakesHTML()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="wwash"></i><i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + wl + fire + slab + msgs + descentHTML() + why : head + wl + fire + msgs + why + descentHTML() + slab) + `
     ${endgameHTML()}
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
     <div class="slab">${powerHTML(G.st)}</div>
@@ -647,7 +647,7 @@ const ACT = {
   toggle(d) { if (d.k === 'pixel') { setTimeout(artReady, 0); setTimeout(() => { if (S.pixel) deathSceneOff(); if (UI.modal) renderModal(); }, 0); } if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); meantDescend(); closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
   boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (!lootGate('gamble') || !GAMBLE.some(g => g[0] === d.k) || !canPay(c) || P.inv.length >= INV_MAX) return;

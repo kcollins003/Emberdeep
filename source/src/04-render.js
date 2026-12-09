@@ -129,7 +129,7 @@ function fogUpdate(m) {
   if (fogM !== m || !fogCv) { fogCv = fogCv || document.createElement('canvas'); fogCv.width = W; fogCv.height = Hh; fogHi = fogHi || document.createElement('canvas'); fogHi.width = m.w * FOG_H; fogHi.height = m.h * FOG_H; fogBuf = new Uint8Array(W * Hh); fogTy = new Uint8Array(m.w * m.h); fogM = m; }
   fogV = m.visV; fogDirty = false;
   // the tiles to redo: everything on a new map, otherwise the hero's sight and a margin (vis can only change within it)
-  const R = Math.ceil(G.visR || 8) + 3, px = m.px | 0, py = m.py | 0;
+  const R = Math.ceil(visBase()) + 3, px = m.px | 0, py = m.py | 0;
   const tx0 = full ? 0 : Math.max(0, px - R), tx1 = full ? m.w - 1 : Math.min(m.w - 1, px + R), ty0 = full ? 0 : Math.max(0, py - R), ty1 = full ? m.h - 1 : Math.min(m.h - 1, py + R);
   const ax0 = Math.max(0, tx0 - 1) * FOG_K, ay0 = Math.max(0, ty0 - 1) * FOG_K, ax1 = (Math.min(m.w - 1, tx1 + 1) + 1) * FOG_K, ay1 = (Math.min(m.h - 1, ty1 + 1) + 1) * FOG_K, aw = ax1 - ax0, ah = ay1 - ay0, raw = new Uint8Array(aw * ah);
   for (let y = ay0; y < ay1; y++) { const ty = (y / FOG_K) | 0, fy = y - ty * FOG_K; for (let x = ax0; x < ax1; x++) {
@@ -247,6 +247,7 @@ function render() {
           if (up) { ctx.fillStyle = '#d9d2bd'; ctx.fillRect(Math.round(px + ox2 * u - u / 2), Math.round(py + oy2 * u - u * 2.2), Math.ceil(u), Math.ceil(u * 2.2)); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(px + ox2 * u - u / 2), Math.round(py + oy2 * u - u * 2.2), Math.ceil(u), Math.ceil(u * 0.8)); }
         }
       } else {
+        if (ventDead(h)) { const pd = pic('p_vent'); if (pd) { const W = Math.round(TS * 1.05); ctx.imageSmoothingEnabled = true; ctx.drawImage(pd, Math.round(px - W / 2), Math.round(py - W * 0.628), W, W); ctx.globalAlpha = 0.55; ctx.drawImage(sceneDark(pd), Math.round(px - W / 2), Math.round(py - W * 0.628), W, W); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false; } else { ctx.globalAlpha = 0.5; ctx.fillStyle = '#0c0908'; ctx.beginPath(); ctx.arc(px, py, TS * 0.3, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; } continue; }   // 3.12: gone cold
         const pv = pic('p_vent'); if (pv) { const W = Math.round(TS * 1.05); ctx.imageSmoothingEnabled = true; ctx.drawImage(pv, Math.round(px - W / 2), Math.round(py - W * 0.628), W, W); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hexA(ELCOL[h.el], 0.4 + Math.sin(G.time * 3 + h.x) * 0.2); ctx.beginPath(); ctx.ellipse(px, py - TS * 0.02, TS * 0.26, TS * 0.17, 0, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; continue; }
         ctx.fillStyle = '#0c0908'; ctx.beginPath(); ctx.arc(px, py, TS * 0.3, 0, 6.283); ctx.fill();
         ctx.fillStyle = hexA(ELCOL[h.el], 0.35 + Math.sin(G.time * 3 + h.x) * 0.2); ctx.beginPath(); ctx.arc(px, py, TS * 0.17, 0, 6.283); ctx.fill();
@@ -330,7 +331,8 @@ function render() {
     let lx = 0, ly = 0; if (e.lunge > 0 && G.pl) { const V = e.lt && !e.lt.dead ? e.lt : G.pl, d = dist(e.x, e.y, V.x, V.y) || 1, k = Math.sin(Math.min(1, e.lunge / 0.42) * 3.14) * 0.25; lx = (V.x - e.x) / d * k; ly = (V.y - e.y) / d * k; }
     const still = e.freezeT > 0 || e.stunT > 0 || !e.aggro || e.fixed;
     const iced = (e.freezeT > 0 || e.ice) && sightOn();   // 3.10.1: frozen = its own shape in ice, no box
-    { const Q = poseEnemy(e, still), wh = !iced && (e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0), A = animFor(e.d);
+    if (e.stillK && !e.aggro) meantStillDraw(e, drawSprX, sc);   // 3.12: it stands aside, darkened, on one idle frame
+    else { const Q = poseEnemy(e, still), wh = !iced && (e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0), A = animFor(e.d);
       if (e.hollow && A && hollowDraw(e, Q, still, wh && e.flash > 0.07, drawSprX, sx, sy, e.x + lx * 0.6, e.y + ly * 0.6 + 0.22 * sc, sc)) { /* 3.10.1: the hero's own frames and gear */ }
       else if (A) animDraw(e, A, still, Q, wh && (e.flash > 0.07 || e.fuse > 0), drawSprX, e.x + lx * 0.6, e.y + ly * 0.6 + 0.22 * sc, sc, iced ? ICE_T : e.d._an ? null : e.d._at);
       else { let im = artFor(e.d, Q.pose, wh); if (iced && im && e.d._ak) im = artImg(e.d._ak, Q.pose, false, ICE_T) || im; drawSprX(im || hd(e.d.spr, e.d.pal, e.flash > 0 || e.fuse > 0 && Math.sin(G.time * 40) > 0, still ? 0 : Math.floor(e.bob * 0.7) & 1), e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); if (iced && im) { const r = iceRim(im); if (r) { ctx.globalAlpha = 0.85; drawSprX(r, e.x + lx, e.y + ly + 0.22 * sc, sc, e.face < 0, 0, Q); ctx.globalAlpha = 1; } } } }
@@ -356,9 +358,9 @@ function render() {
   const ti = Math.max(0, THEMES.indexOf(m.theme));
   if (!demo) {
     heroSX = sx(G.pl.x); heroSY = sy(G.pl.y);
-    const vk = Math.min(1, (G.visR || 8) / 8), lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 * vk + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
-    if (S.pixel || !juicy()) { const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R); grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
-    else flairDark(sx, sy, m, lit, seenAt, lx, ly, TS * 1.5 * vk, R);
+    const vk = Math.min(1, visBase() / 8), dp = visDeep(), lx = sx(G.pl.x), ly = sy(G.pl.y) - TS * 0.2, R = TS * (8.6 * vk + Math.sin(G.time * 9) * 0.08 + Math.sin(G.time * 23) * 0.05);
+    if (S.pixel || !juicy()) { const grd = ctx.createRadialGradient(lx, ly, TS * 1.5 * vk, lx, ly, R); grd.addColorStop(0, 'rgba(10,6,4,0)'); grd.addColorStop(0.55, dp ? 'rgba(10,6,4,0.58)' : 'rgba(10,6,4,0.45)'); grd.addColorStop(1, 'rgba(10,6,4,0.93)'); ctx.fillStyle = grd; ctx.fillRect(0, 0, VW, VH); }
+    else flairDark(sx, sy, m, lit, seenAt, lx, ly, TS * 1.5 * vk, R, dp);
     ctx.globalCompositeOperation = 'lighter';
     const tg = ctx.createRadialGradient(lx, ly, 0, lx, ly, TS * 4.5); tg.addColorStop(0, hexA(TINT[ti], 0.11)); tg.addColorStop(1, hexA(TINT[ti], 0));
     ctx.fillStyle = tg; ctx.fillRect(lx - TS * 4.5, ly - TS * 4.5, TS * 9, TS * 9);
@@ -375,6 +377,7 @@ function render() {
   if (!demo) storyGlow(sx, sy);
   if (!demo) companyGlints(sx, sy, lit);   // 3.11: the only mark a token or a scrap has
   ctx.globalCompositeOperation = 'source-over';
+  if (!demo) meantSceneDraw(sx, sy, lit);   // 3.12: names over the beds, the flame running down
   drawAmbient(ti);
   if (demo) return;
   storyOverlay();

@@ -756,3 +756,51 @@ body.art #mcard.ledcard .ledchip.none { background: none; border-color: rgba(90,
 .ccandle.css b::after { content: ''; position: absolute; left: 0; right: 0; top: -40%; height: 30%; border-radius: 50%; background: #ffb040; box-shadow: 0 0 6px 2px rgba(255, 170, 60, .75); animation: ccand 2.4s ease-in-out infinite; animation-delay: var(--cf, 0s); }
 @keyframes ccand { 0%, 100% { filter: brightness(1) drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); } 45% { filter: brightness(1.25) drop-shadow(0 0 3px rgba(255, 190, 110, .8)); } 70% { filter: brightness(.9) drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); } }
 @media (prefers-reduced-motion: reduce) { .ccandle img, .ccandle.css b::after { animation: none; } }
+/* ---- 3.12 What it meant: the world after the ending, the dark at the fire, keepsakes, corrections, the bestiary, the slates ---- */
+.wcamp { margin: -4px 0 8px; font-style: italic; color: #d8c8a8; }
+.campscene + .wcamp { margin: 0 6px 6px; text-align: center; font: italic 16px/1.25 var(--body, sans-serif); color: #ecdcb8; text-shadow: 0 1px 2px #000, 0 0 10px #000; z-index: 1; }
+.wline { margin: 6px 2px 0; font: italic 14px/1.25 var(--body, sans-serif); color: #b9a888; text-align: center; }
+.campdark { margin: 6px 0 0; padding: 6px 2px 0; border-top: 1px solid #2c221b; font-style: italic; font-size: 16px; line-height: 1.25; color: #cfc6e8; letter-spacing: .02em; }
+.wwash { position: absolute; inset: 0; pointer-events: none; z-index: 1; display: none; }
+.campscene.end-carry .wwash { display: block; background: radial-gradient(ellipse at 51% 45%, rgba(255, 160, 60, .14) 0, rgba(255, 160, 60, .07) 45%, rgba(255, 160, 60, 0) 75%); }
+.campscene.end-keep .wwash { display: block; background: linear-gradient(180deg, rgba(90, 120, 170, .11) 0, rgba(90, 120, 170, .10) 62%, rgba(90, 120, 170, 0) 82%); }
+.cemb b:nth-child(n+7) { display: none; }
+.campscene.end-carry .cfire { scale: 1.25; filter: brightness(1.25); }
+.campscene.end-carry .cemb b:nth-child(n+7) { display: block; }
+.cemb b:nth-child(7) { left: -9px; animation-delay: .3s; animation-duration: 2.6s; } .cemb b:nth-child(8) { left: 7px; animation-delay: .9s; animation-duration: 3.4s; }
+.cemb b:nth-child(9) { left: -17px; animation-delay: 1.4s; } .cemb b:nth-child(10) { left: 14px; animation-delay: 1.9s; animation-duration: 2.8s; }
+.cemb b:nth-child(11) { left: 2px; animation-delay: 2.5s; animation-duration: 3.1s; } .cemb b:nth-child(12) { left: -24px; animation-delay: 3s; animation-duration: 3.5s; }
+.campscene.end-keep .cfire { scale: .8; filter: brightness(.8); }
+.campscene.end-keep .cemb b:nth-child(n+4) { display: none; }
+.campscene.end-kindle .cfire { animation: none; opacity: 1; filter: brightness(1.1); background: radial-gradient(circle, rgba(255, 243, 176, .34) 0, rgba(255, 200, 90, .13) 34%, rgba(255, 160, 60, 0) 62%); }
+.campscene.end-kindle .cemb b { animation-name: cembs; }
+@keyframes cembs { 0% { opacity: 0; transform: translate(0, 0); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate(0, -90px); } }
+.keepimg { position: absolute; z-index: 2; aspect-ratio: 1; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .7)) brightness(.92) sepia(.1); }
+.keepimg img, .keepimg .apic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.keepimg.glow { filter: drop-shadow(0 0 6px rgba(255, 210, 122, .75)) brightness(1.05); }
+.keepimg.glow::before { content: ''; position: absolute; left: -60%; right: -60%; top: -40%; bottom: -60%; background: radial-gradient(circle at 50% 55%, rgba(255, 210, 122, .38) 0, rgba(255, 210, 122, .12) 35%, rgba(255, 210, 122, 0) 65%); mix-blend-mode: screen; }
+.keepimg.new { animation: keepin .8s ease-out both; }
+@keyframes keepin { 0% { opacity: 0; } 100% { opacity: 1; } }
+.keeps { position: absolute; z-index: 2; width: max(44px, var(--kw, 7%)); aspect-ratio: 1; min-height: 44px; transform: translate(-50%, -50%); padding: 0; background: none; border: 0; border-radius: 50%; }
+.keeps:active { background: radial-gradient(circle, rgba(243, 201, 138, .25), rgba(243, 201, 138, 0) 70%); }
+.keeprow { margin: 0 0 10px; padding: 2px 4px; color: var(--dim); font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.keeprow small { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.keepn { min-height: 44px; padding: 0 4px; background: none; border: 0; color: #f3c98a; font: 16px var(--body, sans-serif); text-decoration: underline dotted rgba(243, 201, 138, .5); text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .keepimg.new { animation: none; } }
+.corr, #mcard .corr { margin: 4px 0 2px; padding-top: 5px; border-top: 1px solid rgba(201, 176, 138, .3); font-style: italic; font-size: 16px; line-height: 1.25; color: #c9b08a; }
+.corr small, #mcard .corr small { display: block; margin-top: 2px; text-align: right; font-size: 13px; letter-spacing: .03em; text-transform: none; color: #a08a68; }
+.bestslab .bzone { display: block; padding: 8px 12px 2px; color: var(--dim); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; border-top: 1px solid #2c221b; }
+.bestrow { display: flex; gap: 10px; align-items: flex-start; padding: 6px 12px; }
+.bestrow .bt { flex: 1; min-width: 0; }
+.bestrow .bt b { font: 400 19px/1 var(--display); color: #f3c98a; }
+.bestrow .bt small { color: var(--dim); font-size: 13px; }
+.bestrow .bt p { margin: 2px 0 0; font-size: 16px; line-height: 1.22; color: var(--bone); }
+.bestrow .bt p.bb, #mcard p.bb { color: #9fd8ff; font-style: italic; }
+.bpic { flex: none; display: block; width: 44px; height: 44px; position: relative; }
+.bpic img, .bpic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: auto; }
+.bpic canvas { image-rendering: pixelated; }
+#mcard .bpic.rface { float: left; width: 64px; height: 64px; margin: 0 12px 4px 0; }
+.deepslab .entry p.trace, #mcard .readtxt.trace { font-style: italic; color: #b9b3a5; }
+#mcard .readby { font-style: italic; color: var(--dim); text-align: right; }
+body.art #mcard .corr { color: #6a4a2a; border-top-color: rgba(106, 74, 42, .35); } body.art #mcard .corr small { color: #7a5a3a; }
+body.art #mcard .readtxt.trace { color: #5a5248; }

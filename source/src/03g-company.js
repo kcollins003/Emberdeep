@@ -14,15 +14,15 @@ function coRT(id) { return coObj(coObj(typeof ROLL_TEXT !== 'undefined' ? ROLL_T
 function coShards() { return coObj(typeof SHARDS !== 'undefined' ? SHARDS : null); }
 function coShard(id) { const S2 = coObj(coShards()[id]); return coStr(S2.t) ? S2 : null; }
 function coShardAt() { return coObj(typeof SHARD_AT !== 'undefined' ? SHARD_AT : null); }
-function coClueFrom() { return coObj(typeof CLUE_FROM !== 'undefined' ? CLUE_FROM : null); }
-function coClueLabel(id) { return coStr(coObj(typeof CLUE_LABEL !== 'undefined' ? CLUE_LABEL : null)[id]); }
-function coAnswer(id) { return coStr(coObj(typeof ANSWERS !== 'undefined' ? ANSWERS : null)[id]); }
-function coTruth(id) { return coObj(coObj(typeof TRUTHS !== 'undefined' ? TRUTHS : null)[id]); }
+function coClueFrom() { return Object.assign({}, typeof mtClueFrom === 'function' ? mtClueFrom() : {}, coObj(typeof CLUE_FROM !== 'undefined' ? CLUE_FROM : null)); }   // 3.12: CLUE_FROM2 under it (01e wins)
+function coClueLabel(id) { return coStr(coObj(typeof CLUE_LABEL !== 'undefined' ? CLUE_LABEL : null)[id]) || coStr(coObj(typeof CLUE_LABEL2 !== 'undefined' ? CLUE_LABEL2 : null)[id]); }
+function coAnswer(id) { return coStr(coObj(typeof ANSWERS !== 'undefined' ? ANSWERS : null)[id]) || coStr(coObj(typeof ANSWERS2 !== 'undefined' ? ANSWERS2 : null)[id]); }
+function coTruth(id) { const a = coObj(coObj(typeof TRUTHS !== 'undefined' ? TRUTHS : null)[id]); return coStr(a.t) ? a : coObj(coObj(typeof TRUTHS2 !== 'undefined' ? TRUTHS2 : null)[id]); }
 function coFactText(id) { return coStr(coObj(typeof FACTS !== 'undefined' ? FACTS : null)[id]); }
 function coFactFrom() { return coObj(typeof FACT_FROM !== 'undefined' ? FACT_FROM : null); }
-function coLieBy(lie) { const a = coObj(typeof LIE_BY !== 'undefined' ? LIE_BY : null)[lie]; return Array.isArray(a) ? a : []; }
+function coLieBy(lie) { const a = coObj(typeof LIE_BY !== 'undefined' ? LIE_BY : null)[lie], b = coObj(typeof LIE_BY2 !== 'undefined' ? LIE_BY2 : null)[lie]; return (Array.isArray(a) ? a : []).concat(Array.isArray(b) ? b.filter(x => !(Array.isArray(a) && a.includes(x))) : []); }
 function coFix(lie) { return coStr(coObj(typeof HOLLOW_FIX !== 'undefined' ? HOLLOW_FIX : null)[lie]); }
-function coAccuse(k) { return coStr(coObj(typeof HOLLOW_ACCUSE !== 'undefined' ? HOLLOW_ACCUSE : null)[k]); }
+function coAccuse(k) { return coStr(coObj(typeof HOLLOW_ACCUSE !== 'undefined' ? HOLLOW_ACCUSE : null)[k]) || coStr(coObj(typeof HOLLOW_ACCUSE2 !== 'undefined' ? HOLLOW_ACCUSE2 : null)[k]); }
 function coFixed(k) { return coStr(coObj(typeof LEDGER_FIXED !== 'undefined' ? LEDGER_FIXED : null)[k]) || { wrong: 'These traces do not establish that.', nothing: 'Nothing answers.', stale: 'Nothing new to set beside this yet.' }[k] || ''; }
 function coCamp() { return typeof COMPANY_CAMP !== 'undefined' && Array.isArray(COMPANY_CAMP) ? COMPANY_CAMP : []; }
 function coRetire() { return typeof PELL_RETIRE !== 'undefined' && Array.isArray(PELL_RETIRE) ? PELL_RETIRE : []; }
@@ -30,7 +30,8 @@ function coPages() { return typeof PELL_PAGES !== 'undefined' && Array.isArray(P
 function coNamedLines() { return typeof BOSS_NAMED !== 'undefined' && Array.isArray(BOSS_NAMED) ? BOSS_NAMED.filter(L => L && L.id && coStr(L.t) && L.b === 5 && L.at === 'named') : []; }
 // a board is in play only with its question, its truth and a label for every answer
 function coBoards() {
-  return (typeof BOARDS !== 'undefined' && Array.isArray(BOARDS) ? BOARDS : []).filter(B => B && B.id && coStr(B.q) && Array.isArray(B.clues) && Array.isArray(B.answers) && B.answers.length >= 2 && B.answers.every(a => coAnswer(a)) && coStr(coTruth(B.id).t) && Array.isArray(B.proof));
+  const seen = {};   // 3.12: BOARDS2 after BOARDS; an id in both: the first wins
+  return (typeof BOARDS !== 'undefined' && Array.isArray(BOARDS) ? BOARDS : []).concat(typeof mtBoards === 'function' ? mtBoards() : []).filter(B => B && B.id && !seen[B.id] && (seen[B.id] = 1)).filter(B => B && B.id && coStr(B.q) && Array.isArray(B.clues) && Array.isArray(B.answers) && B.answers.length >= 2 && B.answers.every(a => coAnswer(a)) && coStr(coTruth(B.id).t) && Array.isArray(B.proof));
 }
 function coBoard(id) { return coBoards().find(B => B.id === id) || null; }
 function coOff() { return typeof window !== 'undefined' && !!window.__noCompany; }
@@ -101,7 +102,7 @@ function boardName(B, a, c1, c2) {
   if (boardLocked(B, a)) return 'locked';
   const s = P.story, ok = a === B.right && B.proof.some(p => Array.isArray(p) && ((p[0] === c1 && p[1] === c2) || (p[0] === c2 && p[1] === c1)));
   if (!ok) { s.lg.try[B.id + ':' + a] = held.slice(); logEv('truthWrong'); saveLocal(); return 'wrong'; }
-  const how = B.boss ? (!s.b[B.boss] ? 'foreseen' : 'understood') : 'named';
+  const how = B.boss ? (!(B.boss === LAST_FLOOR ? s.fin : s.b[B.boss]) ? 'foreseen' : 'understood') : 'named';   // 3.12: chapter V is foreseen before she first kneels
   s.lg.t[B.id] = { how, f: G.mode === 'dungeon' ? G.floor : 0, d: P.deaths | 0 };
   const pay = ledgerPay(how); s.lg.t[B.id].pay = pay;
   if (B.id === 'pell') { s.co.pell = 1; rollCheck(); }
@@ -133,20 +134,21 @@ function rollPicHTML(r, px) {
 function pellBeats() { const seen = P.story.cv.seen; return coCamp().filter(L => /^c[1-8]$/.test(L.id) && L.id in seen && coStr(L.t)); }
 function rollHTML() {
   const s = coS(), R = coRoll(); if (!s || !R.length) return '';
-  const n = rollCount(); if (!(s.e[6] || n > 0)) return '';
+  const n = rollCount(); if (!(s.e[6] || n > 0 || Object.keys(s.lg.kn || {}).length)) return '';   // 3.12: or names given at the dead camp
   const open = UI.rollOpen !== undefined ? UI.rollOpen : !!s.nw.roll, fresh = !!s.nw.roll && !open;
   let h = `<div class="slab chap roll"><button type="button" class="chead" data-act="rollopen"><b>The Lantern Company${fresh ? '<span class="ndot"></span>' : ''}</b><small>${n} of ${R.length} accounted for</small></button>`;
   if (open) {
     h += '<div class="notip rolls">';
     for (const r of R) {
-      const T = coRT(r.id), got = rollFound(r.id), known = ['ysolde', 'pell', 'tam', 'wren', 'odo'].includes(r.id);
+      const T = coRT(r.id), got = rollFound(r.id), known = ['ysolde', 'pell', 'tam', 'wren', 'odo'].includes(r.id) || !!(s.lg.kn && s.lg.kn[r.id]);   // 3.12: or named over a bed at the dead camp
       if (got) {
         const fl = r.id === 'pell' ? '' : 'floor ' + s.co[r.id];
         h += `<button type="button" class="rollrow got" data-act="rollread" data-id="${esc(r.id)}">${candleHTML(true)}${rollPicHTML(r, 36)}<span class="rt"><b>${esc(r.name)}</b> <i>${esc(r.role || '')}</i>${coStr(T.fate) ? `<span class="rf">${esc(T.fate)}</span>` : ''}${fl ? `<small>${fl}</small>` : ''}</span></button>`;
         if (r.id === 'pell') {
           const beats = pellBeats(), pages = coPages().slice(0, s.pc.pg | 0);
           if (beats.length) h += `<div class="pellsaid"><small class="kick">What he said</small>${beats.map(L => `<p>${esc(L.t)}</p>`).join('')}</div>`;
-          if (pages.length) h += `<div class="pellsaid"><small class="kick">What he wrote</small>${pages.map((p, i) => `<button type="button" class="btn pgbtn" data-act="rollread" data-id="p${i + 1}">${esc(coStr(p.title) || 'A clerk\'s page')}</button>`).join('')}</div>`;
+          const cp = typeof closePagesHTML === 'function' ? closePagesHTML() : '';   // 3.12: his closing pages, last
+          if (pages.length || cp) h += `<div class="pellsaid"><small class="kick">What he wrote</small>${pages.map((p, i) => `<button type="button" class="btn pgbtn" data-act="rollread" data-id="p${i + 1}">${esc(coStr(p.title) || 'A clerk\'s page')}</button>`).join('')}${cp}</div>`;
         }
       } else if (known) {
         const gone = r.id === 'pell' && echoRead(16) && coStr(T.gone) ? `<span class="rf">${esc(T.gone)}</span>` : '';
@@ -450,7 +452,7 @@ function companyDrawProp(p, drawSpr, sx, sy) {
 // after the dark, where the hero can see: the glint on a token, a scrap and a carrier's feet
 function companyGlints(sx, sy, lit) {
   if (!coS()) return;
-  for (const p of G.props) if ((p.k === 'token' || (p.k === 'shard' && p.nomark)) && !p.used && !p.gone && lit(p.x, p.y)) glintDraw(sx(p.x) + TS * 0.24, sy(p.y) - TS * 0.34, p.ph || 0);
+  for (const p of G.props) if ((p.k === 'token' || p.k === 'slate' || (p.k === 'shard' && p.nomark)) && !p.used && !p.gone && lit(p.x, p.y)) glintDraw(sx(p.x) + TS * 0.24, sy(p.y) - TS * 0.34, p.ph || 0);
   for (const e of G.ens) if (e.shard && !e.dead && lit(e.x, e.y)) glintDraw(sx(e.x) + TS * 0.18, sy(e.y) + TS * 0.02, e.shPh || 0);
 }
 function compCrackDraw(c, x, y, u) {   // the vault's crack, and the niche's with its blink in pale gold
@@ -534,7 +536,7 @@ function companyActs() { Object.assign(ACT, {
   },
   ledinvoke(d) { invoke(d.id); return 'none'; },
   rollopen() { UI.rollOpen = !(UI.rollOpen !== undefined ? UI.rollOpen : !!P.story.nw.roll); },
-  rollread(d) { const k = d.id && d.id[0] === 'p' ? d.id : 'r' + d.id; openRead([k], 'camp'); return 'none'; },
+  rollread(d) { const k = d.id && (d.id[0] === 'p' || /^w(carry|keep|kindle)$/.test(d.id)) ? d.id : 'r' + d.id; openRead([k], 'camp'); return 'none'; },
 }); }
 // the Chronicle: the Ledger's own button under the unread row, and a chapter's question as a button while its board is open (or named)
 function ledgerChronHTML() {
@@ -570,6 +572,7 @@ function invoke(id) {
   if (!P || !coS() || !owns(id)) return false;
   const s = P.story;
   if (id === 'orrin' && G.mode === 'dungeon') { const b = orrinHere(); if (b) { if (!$('panel').hidden) closePanel(); orrinNamed(b); return true; } }
+  if (typeof meantInvoke === 'function' && meantInvoke(id)) return true;   // 3.12: the dead camp, the frozen experiment, the extraction chamber, the Smith-King, the Last Lantern
   if (G.mode === 'dead' && !P.hc && G.hwLie && coLieBy(G.hwLie).includes(id) && coFix(G.hwLie)) {
     const lie = G.hwLie; s.lg.fix[lie] = id; s.lg.inv[id] = (s.lg.inv[id] | 0) + 1; G.hwLie = null; logEv('invokeUsed'); saveLocal(); hollowFix(lie); return true;
   }
@@ -582,22 +585,24 @@ function orrinNamed(b) {
   const v = bvGet(5); v.named = (v.named | 0) + 1; s.lg.inv.orrin = (s.lg.inv.orrin | 0) + 1; logEv('invokeUsed'); saveLocal();
 }
 // the first line of bossAI: while he holds, nothing else of his runs
+// 3.12: the hold's length and words by boss (Orrin 4 s, the Smith-King 4 s, Ysolde 5.5 s); neither side takes harm while it lasts (e.truce)
 function bossNamedTick(e, dt) {
+  const f = bossF(e);
   if (e.namedT === -1) {
     if (typeof FL !== 'undefined' && FL.intro) return true;
-    e.namedT = 4; e._nt = 0; e._ns = 0; e.dashT = e.chargeT = e.windT = e.aimT = 0; e.castAt = 0; e.atkAt = 0; e.lunge = 0;
-    ring(e.x, e.y, 2.2, '#e6dfc8', 0.8); sfx('lore');
+    e.namedT = HOLD_SECS[f] || 4; e._nt = 0; e._ns = 0; e.dashT = e.chargeT = e.windT = e.aimT = 0; e.castAt = 0; e.atkAt = 0; e.lunge = 0;
+    holdStart(e, f);
   }
   if (!(e.namedT > 0)) return false;
   const pl = G.pl; if (pl) e.face = pl.x < e.x ? -1 : 1;
   e._nt += dt; e.namedT -= dt;
-  if (e._ns < 1 && e._nt >= 0.3) { e._ns = 1; bossSay(e, 'named'); }
-  if (e._ns < 2 && e._nt >= 2.3) { e._ns = 2; bossSay(e, 'named'); }
-  if (e.namedT <= 0) { e.namedT = 0; e.cd = Math.max(e.cd, 1.2); }
+  namedWords(e, f);
+  if (e.namedT <= 0) { e.namedT = 0; e.truce = 0; e.cd = Math.max(e.cd, 1.2); }
   return true;
 }
 // a fight with Orrin is over (he fell, the hero died, or the hero left): the miss, if the name was owned and never said
 function companyBossEnd(e) {
+  if (typeof meantBossEnd === 'function') meantBossEnd(e);   // 3.12: hers
   const s = coS(); if (!s || !e || bossF(e) !== 5) return;
   if (e._owned && !e._named && !s.lg.miss.orrin) s.lg.miss.orrin = { d: P.deaths | 0 };
   if (G.coOrrin === e) G.coOrrin = null;
@@ -609,9 +614,9 @@ function companyMeet(e, f) {
 
 /* ---- J. the Hollow answered, and the accusing whisper ---- */
 function hollowAccuse(c) {
-  const s = coS(); if (!s || c.hc || c.rift) return null;
+  const s = coS(); if (!s || c.hc || c.rift || (typeof worldIs === 'function' && worldIs('kindle'))) return null;   // 3.12: under Kindle the dark is silent
   let key = null;
-  for (const k of ['orrin', 'pell', 'fact']) { const m = s.lg.miss[k]; if (m && typeof m === 'object' && (m.d | 0) < c.D && coAccuse(k)) { key = k; break; } }
+  for (const k of ['orrin', 'pell', 'company', 'cold', 'chain', 'lid', 'fact']) { const m = s.lg.miss[k]; if (m && typeof m === 'object' && (m.d | 0) < c.D && coAccuse(k)) { key = k; break; } }
   if (!key) return null;
   const hw = s.hw || {}, el = hwLines().filter(L => hwOk(L, c));
   if (el.some(L => vHas(L, 'dMin') && L.if.dMin === L.if.dMax) || el.some(L => vHas(L, 'first') && !(L.id in hw))) return null;   // a story whisper is due: the accusation waits
@@ -624,6 +629,7 @@ function hwLieOf(id) { const s = coS(); if (!s || !id) return null; const L = (t
 function hwCompText(id) {
   const s = coS(); if (!s || !id) return null;
   if (id.slice(0, 4) === 'acc_') return coAccuse(id.slice(4)) || '';
+  if (id === 'kn_last') return typeof mtWorld === 'function' ? mtWorld('kindle', 'last') : '';   // 3.12: the dark's last word
   if (s.lg.fix[id] && coFix(id)) return coFix(id);
   return null;
 }
@@ -645,6 +651,7 @@ function compCampLines() { const L = coCamp().filter(x => x && x.id && coStr(x.t
 function pellOut() { const s = coS(); return !!(s && luckyNamed() && s.cv && 'c1' in s.cv.seen); }
 // a line the picker may not use: one whose cue came this visit, the lines the reveal made false, and Lucky's old talk until the confession is over
 function campBlocked(L) {
+  if (typeof meantRetired === 'function' && meantRetired(L.id)) return true;   // 3.12: a line the ending made false
   if (coCampSet.has(L) && L.after && P.story.cv.seen[L.after] === (P.story.cv.n | 0)) return true;   // one beat a visit: never a line whose 'after' was first heard at this same visit
   if (!luckyNamed()) return false;
   if (coRetire().includes(L.id)) return true;
@@ -677,7 +684,7 @@ function pellPage(came) {
 
 /* ---- M. the Ledger's actions and the buttons that live in the page (from bindInput: ACT and $ are defined later in the build) ---- */
 function companyBind() {
-  companyActs();
+  companyActs(); if (typeof meantActs === 'function') meantActs();
   const b = $('bLedger'); if (b) b.addEventListener('click', () => { if (G.mode === 'dungeon' && !G.paused && P) ledOpen('home'); });
   const d = $('bLedgerD'); if (d) d.addEventListener('click', () => { if (G.mode === 'dead' && P && !P.hc) ledOpen('home'); });
 }

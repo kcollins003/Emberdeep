@@ -521,10 +521,10 @@ function flairLights(m, lit, seenAt) {
   return out;
 }
 // lay the dark over the scene. hx, hy: the hero's lantern on screen; R0, R1: where its dark begins and is full
-function flairDark(sx, sy, m, lit, seenAt, hx, hy, R0, R1) {
+function flairDark(sx, sy, m, lit, seenAt, hx, hy, R0, R1, deep) {
   const Q = 4, w = Math.ceil(VW / Q), h = Math.ceil(VH / Q); let c = FL.dark; if (!c || c.width !== w || c.height !== h) { c = FL.dark = document.createElement('canvas'); c.width = w; c.height = h; }
   const x = c.getContext('2d'), L = flairLights(m, lit, seenAt); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
-  const g = x.createRadialGradient(hx / Q, hy / Q, R0 / Q, hx / Q, hy / Q, R1 / Q); g.addColorStop(0, 'rgba(10,6,4,0)'); g.addColorStop(0.55, 'rgba(10,6,4,0.45)'); g.addColorStop(1, 'rgba(10,6,4,0.93)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const g = x.createRadialGradient(hx / Q, hy / Q, R0 / Q, hx / Q, hy / Q, R1 / Q); g.addColorStop(0, 'rgba(10,6,4,0)'); g.addColorStop(0.55, deep ? 'rgba(10,6,4,0.58)' : 'rgba(10,6,4,0.45)'); g.addColorStop(1, 'rgba(10,6,4,0.93)'); x.fillStyle = g; x.fillRect(0, 0, w, h);   // 3.12: deep, a Fire-Bringer's darker floors
   x.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < L.length; i += 5) { const X = sx(L[i]) / Q, Y = (sy(L[i + 1]) - TS * 0.2) / Q, R = L[i + 2] * TS / Q; if (X < -R || Y < -R || X > w + R || Y > h + R) continue; const a = L[i + 4], lg = x.createRadialGradient(X, Y, 0, X, Y, R); lg.addColorStop(0, 'rgba(0,0,0,' + a.toFixed(2) + ')'); lg.addColorStop(0.5, 'rgba(0,0,0,' + (a * 0.55).toFixed(2) + ')'); lg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = lg; x.fillRect(X - R, Y - R, R * 2, R * 2); }
   ctx.imageSmoothingEnabled = true; ctx.drawImage(c, 0, 0, w * Q, h * Q); ctx.imageSmoothingEnabled = false;
@@ -778,7 +778,7 @@ function flairDressS(d, drawSpr, shadow, lit) {
   const hide = (G.pl && hit(G.pl.x, G.pl.y, 0.2)) || G.items.some(g => hit(g.x, g.y, 0.1)) || G.ens.some(e => !e.dead && hit(e.x, e.y, e.r)) || G.haz.some(h => hit(h.x, h.y, 0.3)) || G.zones.some(z => hit(z.x, z.y, z.r || 0.5)) || G.props.some(p => p.k !== 'trace' && hit(p.x, p.y, 0.2));
   shadow(d.x, d.y + 0.1, 0.3 * sc); ctx.globalAlpha = hide ? 0.4 : 1; drawSpr(img, d.x, d.y + 0.25, sc, d.fl);
   if (!lit(d.x, d.y)) { let k = dressDk[d.k]; if (!k) { k = dressDk[d.k] = document.createElement('canvas'); k.width = k.height = img.width; k.art = img.art; const x = k.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#080606'; x.fillRect(0, 0, k.width, k.height); } ctx.globalAlpha = (hide ? 0.4 : 1) * 0.62; drawSpr(k, d.x, d.y + 0.25, sc, d.fl); }
-  if (d.dead) { ctx.globalAlpha = (hide ? 0.4 : 1) * 0.72; drawSpr(sceneDark(img), d.x, d.y + 0.25, sc, d.fl); }   // 3.10: gone out
+  if (d.dead) { ctx.globalAlpha = (hide ? 0.4 : 1) * (d.dka || 0.72); drawSpr(sceneDark(img), d.x, d.y + 0.25, sc, d.fl); }   // 3.10: gone out (3.12: a vessel the bellows turned over, at 50%)
   if (d.flame) { ctx.globalAlpha = hide ? 0.4 : 1; if (presSX) drawFlame(presSX(d.x), presSY(d.y) - TS * 0.55 * sc, TS * 0.5, G.time); }
   ctx.globalAlpha = 1;
 }

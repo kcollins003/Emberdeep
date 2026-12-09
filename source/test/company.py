@@ -376,7 +376,7 @@ with sync_playwright() as p:
             for(let i=0;i<200 && b.namedT!==0;i++){ update(1/30); if(b.namedT>0) held+=1/30; if(dist(b.x,b.y,x0,y0)>0.01) moved=1; if(i===60) damageEnemy(b,{phys:b.maxHp*0.05},{}); }
             hurtPlayer=H0; const q=__quotes(), f=__faces();
             return JSON.stringify({held:+held.toFixed(2), moved, hits, hp:pl.hp>=hp0-1, bh:b.hp<bh0, q, f, inv:(P.story.lg.inv.orrin|0)-inv0, named:P.story.bv[5].named, nt:b.namedT}); })()""")
-        chk('Invoke in the lair: he holds 4 s, does not move or strike, the hero\'s blows still land', 4.0 - 0.05 <= r['held'] <= 4.6 and not r['moved'] and r['hits'] == 0 and r['bh'] and r['nt'] == 0, r)
+        chk('Invoke in the lair: he holds 4 s, does not move or strike, and (3.12, the lead\'s ruling: every boss hold is a truce both ways) the hero\'s blows do not land while he holds', 4.0 - 0.05 <= r['held'] <= 4.6 and not r['moved'] and r['hits'] == 0 and not r['bh'] and r['nt'] == 0, r)
         chk('two different named lines with his face, as toasts', len(r['q']) == 2 and len(set(r['q'])) == 2 and r['f'] == 2, r)
         chk('counted: invoked once, the boss voice notes his name was said', r['inv'] == 1 and r['named'] == 1, r)
         page.screenshot(path='shots/company-orrin-after.png')

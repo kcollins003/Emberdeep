@@ -295,7 +295,7 @@ function updateVis(force) {
   const m = G.map, pl = G.pl, px = Math.floor(pl.x), py = Math.floor(pl.y);
   if (!force && px === m.px && py === m.py) return;
   m.px = px; m.py = py; m.vis.fill(0);
-  const Rv = G.visR || 8, R = Math.ceil(Rv);   // omens can shrink how far the hero sees
+  const Rv = visBase(), R = Math.ceil(Rv);   // omens can shrink how far the hero sees (3.12: and a Fire-Bringer's deep floors)
   for (let y = py - R; y <= py + R; y++) for (let x = px - R; x <= px + R; x++) {
     if (x < 0 || y < 0 || x >= m.w || y >= m.h || !m.t[y * m.w + x]) continue;
     if (dist(x, y, px, py) > Rv + 0.5) continue;
@@ -367,6 +367,7 @@ function damageEnemy(e, d, o) {
   o = o || {};
   if (e.dead) return 0;
   if (e.ice) { if (!(e.iceN > G.time)) { e.iceN = G.time + 0.7; num(e.x, e.y, 'Frozen', '#bfe8ff'); } return 0; }
+  if (e.truce) { if (!(e.iceN > G.time)) { e.iceN = G.time + 0.7; num(e.x, e.y, e.fin ? 'She waits' : 'He waits', '#e6dfc8'); } return 0; }   // 3.12: a named boss holds; neither side takes harm
   if (e.shieldT > 0) { num(e.x, e.y, 'Immune', '#b9b3a5'); return 0; }
   const st = G.st, pl = G.pl;
   let tot = 0, top = 'phys', tv = -1;
@@ -686,7 +687,7 @@ function palSync() {
 }
 function hurtPlayer(amount, el, src, o) {
   o = o || {}; const pl = G.pl, st = G.st;
-  if (pl.dead || pl.inv > 0) return;
+  if (pl.dead || pl.inv > 0 || (src && src.truce)) return;   // 3.12: a holding boss does no harm
   pl.ooc = 0;
   if (!o.dot) bossSlainShown(src, G.slain = src ? (src.named ? src.name.charAt(0).toLowerCase() + src.name.slice(1) : src.boss || src.mini ? src.name : (/^[aeiou]/i.test(src.name) ? 'an ' : 'a ') + src.name.toLowerCase()) : (o.by || 'a blast'));
   if (!o.dot && !o.aoe) {
@@ -751,9 +752,9 @@ function die() {
 }
 
 /* ---- skills ---- */
-function nearestEnemy(maxD, needVis) {
+function nearestEnemy(maxD, needVis, skipStill) {
   const pl = G.pl; let best = null, bd = maxD;
-  for (const e of G.ens) { if (e.dead || e.ice) continue; const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
+  for (const e of G.ens) { if (e.dead || e.ice || (skipStill && e.stillK && !e.aggro)) continue;   /* 3.12: the auto-strike leaves the still ones be; a held Strike does not */ const d = dist(pl.x, pl.y, e.x, e.y) - e.r; if (d < bd && (!needVis || visAt(e.x, e.y) || los(pl.x, pl.y, e.x, e.y))) { bd = d; best = e; } }
   return best;
 }
 function aimDir(maxD) { const pl = G.pl, e = nearestEnemy(maxD || 8, true); if (e) { pl.dir = Math.atan2(e.y - pl.y, e.x - pl.x); pl.face = e.x < pl.x ? -1 : 1; } return e; }
@@ -1078,7 +1079,7 @@ function updatePlayer(dt) {
   } else {
     const reach = st.proj ? st.range : (st.reachL || st.range) + 0.15;
     let tgt = null;
-    if (input.attack || S.auto) tgt = nearestEnemy(reach, true);
+    if (input.attack || S.auto) tgt = nearestEnemy(reach, true, !input.attack);
     if (tgt && st.proj && !los(pl.x, pl.y, tgt.x, tgt.y)) tgt = null;
     // nothing to fight: aim at a barrel instead. Plain ones are struck on their own; the explosive kind only when the attack button is held, and from as far as the weapon reaches.
     let barrel = null;
@@ -1238,7 +1239,7 @@ function updateHazards(dt) {
       if (up && !h.up) { h.hitP = false; if (d < 7) sfx('block'); for (const e of G.ens) if (!e.dead && !e.boss && dist(e.x, e.y, h.x, h.y) < 0.5 + e.r * 0.5) damageEnemy(e, { phys: mobBase(f).hp * 0.6 }, { thorn: 1, noProc: 1 }); }
       h.up = up;
       if (up && !h.hitP && d < 0.62 && !pl.leap) { h.hitP = true; hurtPlayer(mobBase(f).dmg * 1.4, 'phys', null, { aoe: 1, by: 'a spike trap' }); }
-    } else { h.cd -= dt; if (h.cd <= 0 && d < 8) { h.cd = rnd(3.2, 4.6); G.zones.push({ k: 'tele', x: h.x, y: h.y, r: 1.35, t: 0, delay: 1.1, dmg: mobBase(f).dmg * 1.3, el: h.el, col: ELCOL[h.el] }); } }
+    } else { if (ventDead(h)) continue; h.cd -= dt; if (h.cd <= 0 && d < 8) { h.cd = rnd(3.2, 4.6); G.zones.push({ k: 'tele', x: h.x, y: h.y, r: 1.35, t: 0, delay: 1.1, dmg: mobBase(f).dmg * 1.3, el: h.el, col: ELCOL[h.el] }); } }
   }
   if (G.lurk.length) {
     for (const L of G.lurk) if (dist(pl.x, pl.y, L.x, L.y) < 2.7 && los(pl.x, pl.y, L.x, L.y)) { L.out = true; const e = spawnEnemy(L.key, L.x, L.y, L.f, 0); e.aggro = true; e.mcd = 0.4; e.stunT = 0.35; parts(L.x, L.y, 14, '#6a5744', 4); num(L.x, L.y, 'Ambush', '#ff5a4a'); sfx('growl'); }
@@ -1255,6 +1256,7 @@ function updateEnemies(dt) {
   const pl = G.pl;
   for (const e of G.ens) {
     if (e.dead) continue;
+    if (e.stillK && e.aggro) { e.stillK = 0; logEv('stillWoken'); }   // 3.12: struck, it turns
     const d = dist(e.x, e.y, pl.x, pl.y);
     if ((d > 18 && !e.boss && !e.hunt) || e.ice) continue;
     if (e.sleep && e.aggro) e.sleep = false;
@@ -1267,12 +1269,12 @@ function updateEnemies(dt) {
     if (e.poisT > 0) { e.poisT -= dt; dps += e.poisD; if (e.poisT <= 0) e.poisD = 0; }
     if (e.bleedT > 0) { e.bleedT -= dt; dps += e.bleedD; if (e.bleedT <= 0) e.bleedD = 0; }
     dps *= G.st.dotM || 1;
-    if (dps > 0 && !(e.shieldT > 0)) { e.hp -= dps * dt; e.dotAcc += dps * dt; e.dotT += dt; if (e.dotT > 0.5) { num(e.x, e.y - e.r, Math.round(e.dotAcc), e.poisT > 0 ? ELCOL.pois : ELCOL.fire); e.dotAcc = 0; e.dotT = 0; } if (e.hp <= 0) { killEnemy(e, {}); continue; } }
+    if (dps > 0 && !(e.shieldT > 0) && !e.truce) { e.hp -= dps * dt; e.dotAcc += dps * dt; e.dotT += dt; if (e.dotT > 0.5) { num(e.x, e.y - e.r, Math.round(e.dotAcc), e.poisT > 0 ? ELCOL.pois : ELCOL.fire); e.dotAcc = 0; e.dotT = 0; } if (e.hp <= 0) { killEnemy(e, {}); continue; } }
     if (e.shockT > 0) e.shockT -= dt; if (e.chillT > 0) e.chillT -= dt;
     if (e.shieldT > 0) e.shieldT -= dt;
     if (e.freezeT > 0) { e.freezeT -= dt; e.aimT = 0; continue; }
     if (e.stunT > 0) { e.stunT -= dt; e.aimT = 0; continue; }
-    if (!e.aggro) { if (e.sleep) { if (d < 0.95) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
+    if (!e.aggro) { if (e.stillK) continue; if (e.sleep) { if (d < 0.95) omenWake(e, true); else continue; } else if (d < 7.5 && (visAt(e.x, e.y) || los(e.x, e.y, pl.x, pl.y))) { e.aggro = true; if (e.elite || e.boss) { sfx('growl'); if (e.elite) tip('elite', 'An elite. Its name lists its powers, and it drops better loot.'); } } else continue; }
     if (pl.dead) continue;
     if (e.cd > 0) e.cd -= dt; if (e.mcd > 0) e.mcd -= dt;
     const sp = e.spd * (e.chillT > 0 ? 0.6 : 1) * (e.enrage ? 1.2 : 1);
@@ -1348,10 +1350,10 @@ function bossMove(e, mv, d) {
   const pl = G.pl, bd = e.d, a = Math.atan2(pl.y - e.y, pl.x - e.x);
   e.lunge = 0.3; e.lt = pl; if (mv === 'slam') e.atkAt = G.time; else if (mv !== 'charge') e.castAt = G.time;
   if (mv === 'summon') summonNear(e, bd.summon || e.key, e.boss ? 3 : 2);
-  else if (mv === 'volley') { const n = e.enrage ? 7 : e.boss ? 5 : 3; for (let w = 0; w < 2; w++) later(w * 0.35, () => { if (e.dead) return; const a2 = Math.atan2(G.pl.y - e.y, G.pl.x - e.x); for (let i = 0; i < n; i++) shoot(e, a2 + (i - (n - 1) / 2) * 0.2, 7, 0.7); sfx('cast'); }); }
-  else if (mv === 'nova') { for (let w = 0; w < (e.enrage ? 2 : 1); w++) later(w * 0.5, () => { if (e.dead) return; for (let i = 0; i < 16; i++) shoot(e, i / 16 * 6.283 + w * 0.2, 5, 0.7, 2.2); sfx('ice'); }); }
+  else if (mv === 'volley') { const n = e.enrage ? 7 : e.boss ? 5 : 3; for (let w = 0; w < 2; w++) later(w * 0.35, () => { if (e.dead || e.truce) return; const a2 = Math.atan2(G.pl.y - e.y, G.pl.x - e.x); for (let i = 0; i < n; i++) shoot(e, a2 + (i - (n - 1) / 2) * 0.2, 7, 0.7); sfx('cast'); }); }
+  else if (mv === 'nova') { for (let w = 0; w < (e.enrage ? 2 : 1); w++) later(w * 0.5, () => { if (e.dead || e.truce) return; for (let i = 0; i < 16; i++) shoot(e, i / 16 * 6.283 + w * 0.2, 5, 0.7, 2.2); sfx('ice'); }); }
   else if (mv === 'charge') { if (d > 2) { e.chargeT = 0.7; e.dx = Math.cos(a); e.dy = Math.sin(a); e.face = e.dx < 0 ? -1 : 1; } else e.cd = 0.5; }
-  else if (mv === 'slam') { const n = e.enrage ? 3 : 1; for (let i = 0; i < n; i++) later(i * 0.5, () => { if (e.dead) return; G.zones.push({ k: 'tele', x: G.pl.x, y: G.pl.y, r: e.boss ? 2.3 : 1.8, t: 0, delay: 0.9, dmg: e.dmg * (e.boss ? 1.6 : 1.3), el: e.el, col: ELCOL[e.el] }); }); }
+  else if (mv === 'slam') { const n = e.enrage ? 3 : 1; for (let i = 0; i < n; i++) later(i * 0.5, () => { if (e.dead || e.truce) return; G.zones.push({ k: 'tele', x: G.pl.x, y: G.pl.y, r: e.boss ? 2.3 : 1.8, t: 0, delay: 0.9, dmg: e.dmg * (e.boss ? 1.6 : 1.3), el: e.el, col: ELCOL[e.el] }); }); }
   else if (mv === 'teleport') { parts(e.x, e.y, 14, '#7fd4ff'); const [x, y] = freeSpotNear(pl.x, pl.y, 4, 6); e.x = x; e.y = y; parts(x, y, 14, '#7fd4ff'); e.cd = 0.8; }
   else if (mv === 'gutter') finaleGutter(e);
   else if (mv === 'pools') { for (let i = 0; i < 4; i++) { const [x, y] = i === 0 ? [pl.x, pl.y] : freeSpotNear(pl.x, pl.y, 1.5, 4); G.zones.push({ k: 'pool', x, y, r: 1.4, t: 0, delay: 0.7, dur: 6, dmg: e.dmg * 0.5, el: 'pois', col: ELCOL.pois, tick: 0 }); } }
