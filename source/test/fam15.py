@@ -206,8 +206,9 @@ def traits(b):
     rf = TM('feral', "const a2=__foe('skel',2,0,{hp:1000}), w=__foe('skel',2.5,0.5,{hp:1000}); w.hp=200; a.tt=0; __tick(2); const lo=__foe('skel',1,0,{hp:1e9}); lo.hp=lo.maxHp*0.4; const hi=__foe('skel',1,0.2,{hp:1e9}); G.famStat=null; famRng=mulberry32(1); Math.random=mulberry32(1); famAttack(a,lo); const d1=G.famStat.dealt; G.famStat=null; famRng=mulberry32(1); Math.random=mulberry32(1); famAttack(a,hi); return JSON.stringify({weak:a.tgt===w, k:d1/G.famStat.dealt});")
     chk('temper feral: picks the weakest foe; 25% more damage to foes under half life', rf['weak'] and abs(rf['k'] - 1.25) < 0.03, rf)
     rk = TM('keen', "const e=__foe('skel',1,0,{hp:1e9}); a.tgt=e; return JSON.stringify({c:famCritAdd(e,{}), o:famCritAdd(__foe('skel',2,0),{})});"); chk('temper keen: 6% more critical chance against its target', rk['c'] == 6 and rk['o'] == 0, rk)
-    rb2 = TM('bold', "G.pl.x+=0; const e=__foe('skel',8,0); e.aggro=true; a.tt=0; __tick(2); return JSON.stringify({t:!!a.tgt});"); rw2 = TM('wary', "const e=__foe('skel',8,0); e.aggro=true; a.tt=0; __tick(2); return JSON.stringify({t:!!a.tgt});")
-    chk('temper bold charges first and far; wary stays at your heel', rb2['t'] and not rw2['t'], (rb2, rw2))
+    far = "let e=null; for(let k=0;k<12;k++){ e=__foe('skel',8,0); if(Math.hypot(e.x-G.pl.x,e.y-G.pl.y)>7 && los(G.pl.x,G.pl.y,e.x,e.y)) break; e.dead=true; __floor(8); __tick(20); G.pl.inv=0; e=null; } if(!e) return JSON.stringify({t:null}); const b=__body(); e.aggro=true; b.tt=0; __tick(2); return JSON.stringify({t:!!b.tgt});"   # lead: a random start room often has no clear 8 tiles; look for a floor that has
+    rb2 = TM('bold', far); rw2 = TM('wary', far)
+    chk('temper bold charges first and far; wary stays at your heel', rb2['t'] is True and rw2['t'] is False, (rb2, rw2))
     ctx.close()
 
 # ---------------- bond pace ----------------
