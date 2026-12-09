@@ -192,9 +192,10 @@ with sync_playwright() as p:
     ctx, page = boot(b); ev = page.evaluate; hero(page); page.wait_for_timeout(600)
     r = ev("({id:P.story.cv.cur&&P.story.cv.cur.id, who:P.story.cv.cur&&P.story.cv.cur.who, first:!!(campLine(P.story.cv.cur.id).if||{}).first, txt:($('atFire')||{}).innerText||'', face:!!document.querySelector('#atFire .atline .face')})")
     chk('first visit: Merrow\'s first line, with his face', r['who'] == 'merrow' and r['first'] and r['face'], r)
-    sh = ev("({why:__box('.campwhy'), desc:__box('[data-act=descend]'), vh:innerHeight})")
+    sh = ev("({why:__box('.campwhy'), desc:__box('[data-act=descend]'), vh:innerHeight, foot:__box('#pfoot')})")
     page.screenshot(path='shots/voices-camp-first.png')
-    chk('fresh hero at 390x844: Descend on screen', sh['desc'] and sh['desc'][1] + sh['desc'][3] <= sh['vh'] - 70, sh)
+    # 3.13: Descend is the bar pinned just above the currency bar, so it sits lower than the old in-page button (was: bottom <= vh - 70)
+    chk('fresh hero at 390x844: Descend on screen, clear of the currency bar', sh['desc'] and sh['desc'][1] + sh['desc'][3] <= sh['foot'][1] + 1 and sh['desc'][1] >= 0, sh)
     r = json.loads(ev("""(()=>{ const out={n:0, empty:0, rep10:[], once:[], after:[], seen:{}}, slain=['a rat','a cave bat','a skeleton','a bone archer','a goblin','an ogre','the flames','poison','the Bone King','a spider','a frost wolf','an imp'];
       P.maxFloor=1; const at={};
       for(let i=0;i<80;i++){ const d=Math.random()<0.5, f=1+Math.floor(Math.random()*Math.max(1,P.maxFloor));
@@ -320,9 +321,9 @@ with sync_playwright() as p:
     ev("hurtPlayer(1e9,'phys',null,{aoe:1})"); page.wait_for_timeout(1700)
     w = ev("$('deathHollow').textContent")
     page.tap('#bRise'); page.wait_for_timeout(600)
-    r = ev("({line:!!$('atFire') && !!document.querySelector('#atFire .atline .say'), face:!!document.querySelector('#atFire .atline .face'), bet:!!document.querySelector('#atFire .betrow'), who:P.story.cv.cur.who, id:P.story.cv.cur.id, desc:__box('[data-act=descend]'), vh:innerHeight, modal:!!UI.modal})")
+    r = ev("({line:!!$('atFire') && !!document.querySelector('#atFire .atline .say'), face:!!document.querySelector('#atFire .atline .face'), bet:!!document.querySelector('#atFire .betrow'), who:P.story.cv.cur.who, id:P.story.cv.cur.id, desc:__box('[data-act=descend]'), vh:innerHeight, foot:__box('#pfoot'), modal:!!UI.modal})")
     chk('first death: a whisper, then a camp line with a face, then Lucky\'s row', w and r['line'] and r['face'] and r['bet'], [w, r])
-    chk('first death: Descend on screen at camp with no card in the way (no added taps)', r['desc'] and r['desc'][1] + r['desc'][3] <= r['vh'] - 60 and not r['modal'], r)
+    chk('first death: Descend on screen at camp with no card in the way (no added taps)', r['desc'] and r['desc'][1] + r['desc'][3] <= r['foot'][1] + 1 and r['desc'][1] >= 0 and not r['modal'], r)   # 3.13: the pinned bar sits just above the currency bar (was: bottom <= vh - 60)
     page.screenshot(path='shots/voices-first-death-camp.png')
     ctx.close()
     b.close()

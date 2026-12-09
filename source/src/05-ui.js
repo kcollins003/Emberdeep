@@ -37,7 +37,7 @@ function musicTick() {
   try {
     if (!music.gain) { music.gain = actx.createGain(); music.gain.gain.value = 0; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; music.gain.connect(lp); lp.connect(actx.destination); music.next = actx.currentTime + 0.1; }
     const want = S.music !== false && !document.hidden ? 1 : 0, now = actx.currentTime;
-    music.gain.gain.setTargetAtTime(want * 0.55, now, 0.6);
+    music.gain.gain.setTargetAtTime(want * 0.55 * fireDuck(), now, 0.6);
     if (!want || music.next < now - 0.5) { music.next = now + 0.08; if (!want) return; }
     const dun = G.mode === 'dungeon' || G.mode === 'dead';
     const mode = dun ? ((G.boss && G.boss.aggro) || (G.mini && G.mini.aggro && !G.mini.dead) || (G.rift && !G.rift.done) || G.ev ? 'fight' : 'delve') : 'camp';
@@ -206,6 +206,7 @@ function renderPanel() {
   $('pfoot').innerHTML = `<span style="color:var(--gold)">${curName('c_gold', 'Gold')} <b>${fmt(P.gold)}</b></span>` + Object.keys(MATS).map(k => `<span style="color:${MATS[k].col}">${curName(CUR_PIC[k], MATS[k].name)} <b>${P.mats[k] || 0}</b></span>`).join('');
   const on = $('tabs').querySelector('.on'); if (on && !same) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (UI.sheet) renderSheet();
+  campBarSync();   // 3.13
 }
 /* ---- the Codex ---- */
 function codexSlab() {
@@ -235,7 +236,7 @@ const TABS = {
     const msgs = `${UI.runMsg ? `<p class="hint" style="color:#f3c98a">${UI.runMsg}</p>` : ''}
     ${P.note36 ? `<div class="pnote"><small>What is new</small><b>Your gear has been reforged</b><p>Loot follows simpler rules now. Every piece you own has fewer, bigger stat lines, and your gems are now Rubies, Sapphires and Emeralds.${P.note36 === 2 ? ' Plain magic drops now fall as scrap. You can change that in the Bag.' : ''}</p><button type="button" data-act="note36">Got it</button></div>` : ''}
     ${unlockNotes()}`;
-    const why = `<p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. ${opened('forge') ? 'Sell and forge what you found' : 'Sort what you found'}, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>`;
+    const why = (P.story && P.story.cv && (P.story.cv.n | 0) > 3) ? '' : `<p class="hint campwhy"><b>The camp is safe ground.</b> Nothing attacks here. ${opened('forge') ? 'Sell and forge what you found' : 'Sort what you found'}, spend your points, collect bounties, then go back down. Leaving a floor for camp ends that floor: when you descend again it is laid out fresh, and you may pick any floor you have already reached.</p>`;
     const slab = `<div class="slab${zs && zs.ok ? ' zcbg' : ''}"${zs && zs.ok ? ` style="--zc:url(${zs.url})"` : ''}>
       <div class="floorsel">
         <button type="button" class="mini" data-act="floor" data-d="-5" ${f <= 1 ? 'disabled' : ''}>−5</button>
@@ -244,17 +245,12 @@ const TABS = {
         <button type="button" class="mini" data-act="floor" data-d="1" ${f >= P.maxFloor ? 'disabled' : ''}>+</button>
         <button type="button" class="mini" data-act="floor" data-d="5" ${f >= P.maxFloor ? 'disabled' : ''}>+5</button>
       </div>
-      <button type="button" class="btn go" data-act="descend">Descend</button>
       ${worldDescendHTML()}${codexSlab()}
-      <p class="hint">Deepest floor reached: ${P.maxFloor}. A boss guards every fifth floor. ${P.hc ? 'This hero is hardcore: death is final.' : 'Dying costs a tenth of your gold.'}</p>
-    </div>`;
+    </div>`;   // 3.13: Descend is the bar pinned above the currency bar (03i-camp.js); the deepest-floor line is gone
     const fire = atFireHTML() + keepRowHTML(), nu = urList().length, wl = worldCampHTML();   // 3.12: the world's line under the heading; keepsakes without a picture as a row of names
-    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}${worldCampClass()}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${keepsakesHTML()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="wwash"></i><i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i></div>` + wl + fire + slab + msgs + descentHTML() + why : head + wl + fire + msgs + why + descentHTML() + slab) + `
-    ${endgameHTML()}
+    return (sc ? `<div class="campscene notip${sightOn() ? ' sight' : ''}${worldCampClass()}${fireClass()}">${head}${CAMP_SPOTS.filter(c => (!c[6] || opened(c[6])) && (c[7] ? hallReady() && trophyCount() > 0 : tabsFor().some(t => t[0] === c[0]))).map(c => `<button type="button" class="spot${c[7] ? ' sphall' : ''}" ${c[7] ? `data-act="modal" data-k="${c[7]}"` : `data-act="tab" data-t="${c[0]}"`} aria-label="${c[1]}${c[0] === 'chron' && nu ? ', ' + nu + ' unread' : ''}" style="left:${c[2] - c[4] / 2}%;top:${c[3] - c[5] / 2}%;width:${c[4]}%;height:${c[5]}%"><span>${c[1]}${c[0] === 'chron' && nu ? `<i class="ucount">${nu}</i>` : ''}</span></button>`).join('')}${campSceneExtra()}${keepsakesHTML()}${typeof campHeroHTML === 'function' ? campFolkHTML() + campHeroHTML() + campCandlesHTML() : ''}<i class="wwash"></i><i class="cfire"></i><i class="cemb"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></i>${fireHTML()}</div>` + wl + fire + slab + endgameHTML() + msgs + descentHTML() + why : head + wl + fire + msgs + why + descentHTML() + slab + endgameHTML()) + `
     <div class="slab"><div class="row sp"><b style="font:400 22px var(--display);color:#f3c98a">Bounty board</b><span class="hint">claim rewards here</span></div>${bountyHTML()}</div>
-    <div class="slab">${powerHTML(G.st)}</div>
-    <div class="slab"><div class="kv two"><span>Kills</span><b>${fmt(P.kills)}</b><span>Bosses slain</span><b>${P.bossKills}</b><span>Deaths</span><b>${P.deaths}</b><span>Bag</span><b>${P.inv.length}/${INV_MAX}</b></div></div>
-    <p class="hint">${opened('forge') ? 'Forge tempers and rerolls gear. ' : ''}${opened('trade') ? (opened('shop') ? 'Trade sells and buys. ' : 'Trade buys what you do not need. ') : ''}${P.pts ? `<b style="color:var(--gold)">${P.pts} attribute points</b> to spend in Hero. ` : ''}${P.sp && opened('points') ? `<b style="color:var(--gold)">${P.sp} skill points</b> to spend in Skills.` : ''}</p>`;
+    ${P.pts || (P.sp && opened('points')) ? `<p class="hint">${P.pts ? `<b style="color:var(--gold)">${P.pts} attribute points</b> to spend in Hero. ` : ''}${P.sp && opened('points') ? `<b style="color:var(--gold)">${P.sp} skill points</b> to spend in Skills.` : ''}</p>` : ''}`;   // 3.13: the power numbers, the kills row and the Forge/Trade hint are gone (the Hero tab has them)
   },
   bag() {
     const vs = bagVerdicts(); sortInv(vs);
@@ -584,8 +580,8 @@ const ACT = {
   pgreset() { for (const k in PARAGON) { P.pg.pts += P.pg[k]; P.pg[k] = 0; } },
   dread(d) { P.dread = clamp((P.dread || 0) + (+d.d), 0, P.dreadMax); },
   riftsel(d) { UI.rift = clamp((UI.rift || 1) + (+d.d), 1, (P.riftMax || 0) + 1); },
-  rift() { if (P.keys < 1 || !opened('rifts')) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
-  daily() { if (!opened('daily')) return; logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
+  rift() { if (P.keys < 1 || !opened('rifts')) return; P.keys--; logEv('rift'); logChoice('rift'); const L = UI.rift || 1; G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; rcStart(); closeSheet(); $('panel').hidden = true; campBarSync(); $('hud').hidden = false; startFloor(6 + 2 * L, { L, t: 240, prog: 0, need: 10, guard: false, done: false }); banner('Rift ' + L, G.map.theme.name + ' · four minutes'); hudDirty(); return 'none'; },
+  daily() { if (!opened('daily')) return; logEv('rift'); G.run = { k: P.kills, g: P.gold, f: 0, l: 0 }; UI.runMsg = ''; rcStart(); const di = dailyInfo(); let f = Math.max(4, P.maxFloor); if (f % 5 === 0) f++; closeSheet(); $('panel').hidden = true; $('hud').hidden = false; startFloor(f, { daily: true, L: 0, t: 0, prog: 0, need: 1, guard: true, done: false, seed: di.day, mut: di.mut }); banner('Daily trial', MUTS[di.mut][0] + ': ' + MUTS[di.mut][1]); hudDirty(); return 'none'; },
   lbuy(d) { if (P.lgems[d.id] || !LGEMS[d.id] || P.shards < 3) return; P.shards -= 3; P.lgems[d.id] = { r: 1, in: false }; sfx('legend'); },
   lup(d) { const lg = P.lgems[d.id]; if (!lg || lg.r >= LGEM_MAX) return; const c = lgUpCost(lg.r); if (P.shards < c) return; P.shards -= c; lg.r++; sfx('gem'); },
   hc() { UI.hc = !UI.hc; showTitle(); return 'none'; },
@@ -647,7 +643,8 @@ const ACT = {
   toggle(d) { if (d.k === 'pixel') { setTimeout(artReady, 0); setTimeout(() => { if (S.pixel) deathSceneOff(); if (UI.modal) renderModal(); }, 0); } if (d.k === 'pixel' || d.k === 'still') setTimeout(animZone, 0); S[d.k] = d.k === 'log' ? S[d.k] === false : !S[d.k]; if (d.k === 'log' && logOn() && !logS) logStart(); if ((d.k === 'sfx' || d.k === 'music') && S[d.k]) audioInit(); document.body.classList.toggle('lefty', !!S.lefty); saveSettings(); },
   filt() { S.filt = ((S.filt | 0) + 1) % 3; saveSettings(); },
   floor(d) { UI.floor = clamp(UI.floor + (+d.d), 1, P.maxFloor); },
-  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); meantDescend(); closeSheet(); $('panel').hidden = true; $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
+  feedfire() { fireFeed(); },   // 3.13
+  descend() { if (chargeDue()) { UI.afterCharge = 1; openModal('charge', 0); return 'none'; } P.story.cv.away = 1; betDescend(); meantDescend(); rcStart(); closeSheet(); $('panel').hidden = true; campBarSync(); $('hud').hidden = false; G.run = { k: P.kills, g: P.gold, f: 0, l: 0, boons: { st: {}, pw: {}, sk: {} } }; UI.runMsg = ''; logEv('run'); boonGate(() => { startFloor(UI.floor); announceFloor(); hudDirty(); }); return 'none'; },
   boon(d) { boonTake1(+d.i); return 'none'; },
   gamble(d) {
     const c = gambleCost(d.k); if (!lootGate('gamble') || !GAMBLE.some(g => g[0] === d.k) || !canPay(c) || P.inv.length >= INV_MAX) return;
@@ -856,8 +853,8 @@ function showTitle() {
 }
 function enterCamp() {
   if (G.run && G.run.l && P.story) sinceGet().leg = 1;
-  if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { const R = G.run, dg = P.gold - R.g; UI.runMsg = 'Last run: ' + (P.kills - R.k) + ' kills' + (R.f ? ' · ' + R.f + ' floor' + (R.f > 1 ? 's' : '') + ' descended' : '') + ' · ' + (dg >= 0 ? '+' : '') + fmt(dg) + ' gold' + (R.l ? ' · ' + R.l + ' legendary or set find' + (R.l > 1 ? 's' : '') : '') + (R.e ? ' · ' + R.e + ' upgrade' + (R.e > 1 ? 's' : '') + ' auto-equipped' : '') + (R.s ? ' · ' + R.s + ' magic piece' + (R.s > 1 ? 's' : '') + ' auto-salvaged' : '') + '.'; G.run = null; }
-  const came = G.mode === 'dungeon' || G.mode === 'dead'; if (G.run) G.run.boons = null; UI.boon = null;
+  if (G.run && (G.mode === 'dungeon' || G.mode === 'dead')) { UI.runMsg = ''; G.run = null; }   // 3.13: the receipt at the fire says what the run brought up (03i-camp.js)
+  const came = G.mode === 'dungeon' || G.mode === 'dead'; try { if (P.story && !G.tut) rcArrive(came, G.mode === 'dead'); } catch (e) { /* the receipt is optional */ } UI.fireHint = 0; fireSnd.arrive = 1; if (G.run) G.run.boons = null; UI.boon = null;
   if (UI.unl) { tutHide(); document.body.classList.remove('unlon'); }
   G.mode = 'camp'; G.pl = null; G.paused = false; G.boss = null; G.allies = []; G.mini = null; G.rift = null; G.dread = 0; storyLeave();
   genFloor(Math.max(1, P.maxFloor), true);

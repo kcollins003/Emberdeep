@@ -25,7 +25,7 @@ async function run(src, M, O) {
   const [a, l, h] = await Promise.all(src.map(load)), std = cut(a), light = cut(l), heavy = cut(h), K = masksPainted(std, light, heavy, O), rows = Math.ceil(M.n / M.cols);
   const A = document.createElement('canvas'); A.width = C * M.cols; A.height = C * rows; const ax = A.getContext('2d'), id = ax.createImageData(A.width, A.height);
   const Z = 4, D = document.createElement('canvas'); D.width = C * M.cols * Z; D.height = C * rows * Z; const dx = D.getContext('2d'); dx.imageSmoothingEnabled = false; dx.fillStyle = '#2a2420'; dx.fillRect(0, 0, D.width, D.height);
-  const COL = ['#ff4040', '#40d060', '#4080ff', '#e0c040'], heads = [], hands = [];
+  const COL = ['#ff4040', '#40d060', '#4080ff', '#e0c040'], heads = [], hands = [], found = [];
   K.forEach((m, fi) => {
     const ox = (fi %% M.cols) * C, oy = Math.floor(fi / M.cols) * C, d = m.map(c => c.getContext('2d').getImageData(0, 0, C, C).data);
     for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const i = (y * C + x) * 4, o = ((oy + y) * A.width + ox + x) * 4; id.data[o] = d[0][i + 3]; id.data[o + 1] = d[1][i + 3]; id.data[o + 2] = d[2][i + 3]; id.data[o + 3] = 255; }
@@ -39,9 +39,9 @@ async function run(src, M, O) {
     m.hands.forEach((p, k) => { dx.fillStyle = '#000'; dx.fillRect((ox + p[0] * C) * Z - 6, (oy + p[1] * C) * Z - 7, 12, 14); dx.fillStyle = '#fff'; dx.font = 'bold 12px sans-serif'; dx.fillText(k, (ox + p[0] * C) * Z - 4, (oy + p[1] * C) * Z + 4); });
     if (gp) { const gx = (ox + gp[0] * C) * Z, gy = (oy + gp[1] * C) * Z, an = gp[2] * Math.PI / 180, Lw = C * 0.42 * Z; dx.strokeStyle = gp[3] ? '#f0f' : '#ff0'; dx.lineWidth = 3; dx.beginPath(); dx.moveTo(gx - Math.cos(an) * Lw * 0.15, gy - Math.sin(an) * Lw * 0.15); dx.lineTo(gx + Math.cos(an) * Lw, gy + Math.sin(an) * Lw); dx.stroke(); dx.fillStyle = '#f00'; dx.beginPath(); dx.arc(gx, gy, 4, 0, 7); dx.fill(); }
     dx.fillStyle = '#fff'; dx.font = '12px sans-serif'; dx.fillText(fi, ox * Z + 4, oy * Z + 14);
-    heads.push([+m.head[0].toFixed(3), +m.head[1].toFixed(3)]); hands.push(gp ? [gp[0], gp[1], gp[2], gp[3] ? 1 : 0] : null);
+    heads.push([+m.head[0].toFixed(3), +m.head[1].toFixed(3)]); found.push(m.hands.map(h => [+h[0].toFixed(3), +h[1].toFixed(3)])); hands.push(gp ? [gp[0], gp[1], gp[2], gp[3] ? 1 : 0] : null);
   });
-  ax.putImageData(id, 0, 0); return { mask: A.toDataURL('image/png'), dbg: D.toDataURL('image/png'), heads, hands };
+  ax.putImageData(id, 0, 0); return { mask: A.toDataURL('image/png'), dbg: D.toDataURL('image/png'), heads, hands, found };
 }
 </script>'''
 def uri(p): return 'data:image/webp;base64,' + base64.b64encode(open(p, 'rb').read()).decode()
@@ -63,6 +63,7 @@ def main(classes):
             for f in glob.glob(f'{OUT}/hero_{c}_m.*.webp'): os.remove(f)
             name = f'hero_{c}_m.{h}.webp'; open(f'{OUT}/{name}', 'wb').write(buf.getvalue()); dbg = Image.open(io.BytesIO(base64.b64decode(r['dbg'].split(',')[1]))); dbg.save(f'shots/masks-{c}.png'); Cz = dbg.width // M['cols']; rows = dbg.height // Cz
             for part, (r0, r1) in enumerate(((0, (rows + 1) // 2), ((rows + 1) // 2, rows))): dbg.crop((0, r0 * Cz, dbg.width, r1 * Cz)).save(f'shots/masks-{c}-{part + 1}.png')
+            json.dump(r['found'], open(f'art/pilot/hands-{c}.json', 'w'))   # 3.13: the fists the finder saw (numbered on the check picture), for setting grips
             M['mask'] = 'anim/' + name; M['grip'] = r['hands']; M['heads'] = r['heads']; M.pop('hands', None); print('hero', c, 'masks', len(buf.getvalue()), 'bytes; check shots/masks-%s.png' % c)
         b.close()
     json.dump(man, open(f'{OUT}/manifest.json', 'w'))

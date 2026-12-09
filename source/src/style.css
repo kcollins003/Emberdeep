@@ -804,3 +804,57 @@ body.art #mcard.ledcard .ledchip.none { background: none; border-color: rgba(90,
 #mcard .readby { font-style: italic; color: var(--dim); text-align: right; }
 body.art #mcard .corr { color: #6a4a2a; border-top-color: rgba(106, 74, 42, .35); } body.art #mcard .corr small { color: #7a5a3a; }
 body.art #mcard .readtxt.trace { color: #5a5248; }
+/* ---- 3.13 The camp, warmer: the Descend bar, the receipt, the fire burning low (03i-camp.js) ---- */
+#campbar { flex: none; padding: 8px 16px 6px; background: #130e0c; border-top: 1px solid var(--edge); padding-left: max(16px, calc(env(safe-area-inset-left, 0px) + 12px)); padding-right: max(16px, calc(env(safe-area-inset-right, 0px) + 12px)); }
+#campbar[hidden] { display: none; }
+#campbar .btn { display: block; width: 100%; min-height: 48px; font-size: 19px; }
+body.art #campbar { border-top: 0; box-shadow: 0 -8px 12px rgba(19, 14, 12, .9); }
+#panel.cbar #pbody { padding-bottom: 18px; }
+.atfire > .rcpt { margin: 1px 0 3px; color: var(--gold); font-size: 14px; line-height: 1.3; letter-spacing: .03em; text-wrap: pretty; }
+.atfire > .rcpt.dim { opacity: .6; }
+.atfire > .ffed { margin: 0 0 2px; font-style: italic; color: #ecdcb8; font-size: 16px; line-height: 1.26; }
+.atfire > .ffed.atline { font-style: normal; min-height: 0; padding: 0 0 4px; border-bottom: 1px solid rgba(201, 176, 138, .18); }
+.atfire > .fhint { margin: 4px 0 0; }
+.fdim, .fcover, .fsmoke, .fflare { position: absolute; pointer-events: none; z-index: 2; display: none; }
+.fart { position: absolute; z-index: 2; aspect-ratio: 1; transform: translate(-50%, -100%); pointer-events: none; }
+.fart .apic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.campscene.fire-coals .fart ~ .fsmoke { top: 22%; }
+/* 3.13 B: with the fire art the cover must hide the painted flame entirely (the pit picture brings its own small flame or coals) */
+.campscene.fire-low .fcover.wart, .campscene.fire-coals .fcover.wart { display: block; top: 37%; height: 26%; background: radial-gradient(ellipse 46% 50% at 50% 50%, rgba(14, 9, 7, .97) 0, rgba(14, 9, 7, .9) 50%, rgba(14, 9, 7, 0) 100%); }
+.campscene.fire-low .fart, .campscene.fire-coals .fart { filter: drop-shadow(0 0 6px rgba(0, 0, 0, .5)); }
+.campscene.fire-low .fart { filter: brightness(.95); }
+.fart.tall .flick { animation: fflick 1.1s steps(1, end) infinite; opacity: 0; }
+@keyframes fflick { 0% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fart.tall .flick { animation: none; } }
+.fdim { inset: 0; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 70%, transparent 90%); mask-image: linear-gradient(180deg, transparent 0, #000 16%, #000 70%, transparent 90%); }
+.campscene.fire-low .fdim { display: block; background: radial-gradient(ellipse at 51% 42%, rgba(8, 10, 24, .05) 0, rgba(8, 10, 24, .26) 40%, rgba(6, 8, 20, .34) 100%); }
+.campscene.fire-coals .fdim { display: block; background: radial-gradient(ellipse at 51% 44%, rgba(30, 4, 0, .18) 0, rgba(5, 6, 16, .52) 30%, rgba(4, 5, 14, .6) 100%); }
+.campscene.fire-low .cfire { opacity: .55; scale: .62; animation-duration: 3.4s; }
+.campscene.fire-low .cemb b:nth-child(n+4) { display: none; }
+.campscene.fire-coals .cfire, .campscene.fire-coals .cemb { display: none; }
+/* the painted flame is part of the picture: on coals a soft dark patch covers it, with the red of the coals under it */
+.fcover { left: 51%; top: 39.5%; width: 21%; height: 24%; transform: translate(-50%, -50%); }
+.campscene.fire-coals .fcover { display: block; background: radial-gradient(ellipse 34% 20% at 50% 74%, rgba(255, 70, 20, .55) 0, rgba(190, 40, 10, .3) 55%, rgba(120, 20, 5, 0) 100%), radial-gradient(ellipse 48% 58% at 50% 48%, rgba(16, 10, 8, .97) 0, rgba(16, 10, 8, .92) 55%, rgba(16, 10, 8, 0) 100%); }
+.campscene.fire-low .fcover { display: block; background: radial-gradient(ellipse 48% 44% at 50% 40%, rgba(16, 10, 8, .62) 0, rgba(16, 10, 8, .4) 45%, rgba(16, 10, 8, 0) 100%); }
+.campscene.fire-coals .camphero, .campscene.fire-coals .campfolk { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.62) saturate(.7); }
+.campscene.fire-low .camphero, .campscene.fire-low .campfolk { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .6)) brightness(.8) saturate(.85); }
+.fsmoke { left: 51%; top: 20%; width: 2.2%; height: 24%; transform: translateX(-50%); }
+.campscene.fire-coals .fsmoke { display: block; background: linear-gradient(0deg, rgba(160, 150, 140, .42) 0, rgba(160, 150, 140, .18) 55%, rgba(150, 140, 130, 0) 100%); border-radius: 50%; filter: blur(1.5px); animation: fsmoke 6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes fsmoke { 0% { transform: translateX(-50%) skewX(-6deg); opacity: .8; } 100% { transform: translateX(-50%) skewX(7deg); opacity: 1; } }
+.campscene.fire-pulse.fire-coals .fcover, .campscene.fire-pulse.fire-low .cfire { animation: fpulse 3.2s ease-in-out infinite; }
+@keyframes fpulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+/* the tap target over the pit: only when the fire wants wood; under the plates (z 3) where they meet */
+.ffeed { position: absolute; z-index: 2; min-width: 56px; min-height: 56px; transform: translate(-50%, -50%); padding: 0; background: none; border: 0; border-radius: 50%; }
+.ffeed:active { background: radial-gradient(circle, rgba(255, 150, 70, .3), rgba(255, 150, 70, 0) 70%); }
+/* feeding: the glow overshoots, embers burst, and the dark lifts over about 0.9 s (rendered with a negative delay so a redraw mid-flare carries on) */
+.campscene.fire-flare .fdim { display: block; animation: fdimout .9s ease-out both; animation-delay: var(--fa, 0s); }
+.campscene.fire-flare.from-low .fdim { background: radial-gradient(ellipse at 51% 42%, rgba(8, 10, 24, .05) 0, rgba(8, 10, 24, .26) 40%, rgba(6, 8, 20, .34) 100%); }
+.campscene.fire-flare.from-coals .fdim { background: radial-gradient(ellipse at 51% 44%, rgba(30, 4, 0, .18) 0, rgba(5, 6, 16, .52) 30%, rgba(4, 5, 14, .6) 100%); }
+@keyframes fdimout { 0% { opacity: 1; } 100% { opacity: 0; } }
+.fflare { display: block; left: 51%; top: 41%; width: 52%; aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(255, 210, 120, .55) 0, rgba(255, 140, 50, .25) 30%, rgba(255, 120, 40, 0) 62%); mix-blend-mode: screen; animation: fflare .9s ease-out both; animation-delay: var(--fa, 0s); }
+@keyframes fflare { 0% { opacity: 0; scale: .5; } 28% { opacity: 1; scale: 1.25; } 100% { opacity: 0; scale: 1; } }
+.fflare b { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; border-radius: 50%; background: #ffd080; box-shadow: 0 0 6px 2px rgba(255, 140, 50, .9); animation: fburst .9s ease-out both; animation-delay: var(--fa, 0s); }
+.fflare b:nth-child(1) { --bx: -38px; --by: -70px; } .fflare b:nth-child(2) { --bx: 24px; --by: -84px; } .fflare b:nth-child(3) { --bx: -10px; --by: -96px; } .fflare b:nth-child(4) { --bx: 44px; --by: -52px; }
+.fflare b:nth-child(5) { --bx: -52px; --by: -40px; } .fflare b:nth-child(6) { --bx: 8px; --by: -60px; } .fflare b:nth-child(7) { --bx: 30px; --by: -104px; } .fflare b:nth-child(8) { --bx: -26px; --by: -110px; }
+@keyframes fburst { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--bx), var(--by)); } }
+@media (prefers-reduced-motion: reduce) { .fflare, .fsmoke, .campscene.fire-pulse .fcover, .campscene.fire-pulse .cfire { animation: none; } .campscene.fire-flare .fdim { display: none; } }

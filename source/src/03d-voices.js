@@ -234,9 +234,9 @@ function campLucky() {
 }
 function atFireHTML() {
   if (!P || !P.story || !P.story.cv) return '';
-  const cv = P.story.cv, c = cv.cur, L = c && campLine(c.id), bet = betRowHTML(!!(L && L.who === 'lucky')), dk = campDarkHTML(); compFireSeen(c);
-  if (!L && !bet && !dk) return '';
-  let h = `<div class="slab atfire" id="atFire"><small class="kick">At the fire</small>`;
+  const cv = P.story.cv, c = cv.cur, L = c && campLine(c.id), bet = betRowHTML(!!(L && L.who === 'lucky')), dk = campDarkHTML(), top = campFireTop(), fh = fireHintHTML(); compFireSeen(c);   // 3.13: the receipt and the fire's line first, the fire's hint last
+  if (!L && !bet && !dk && !top && !fh) return '';
+  let h = `<div class="slab atfire" id="atFire"><small class="kick">At the fire</small>` + top;
   if (L) {
     const who = campPerson(L.who) || { name: L.who, role: '' }, fp = facePic(who.face, 56, 'afface');
     const said = [L.t].concat((c.x || []).map(k => (k[0] === '+' ? (campLine(k.slice(1)) || {}).more : (campLine(k) || {}).t)).filter(t => typeof t === 'string' && t));
@@ -245,14 +245,14 @@ function atFireHTML() {
   }
   h += bet;
   if (L && L.who === 'lucky' && opened('gamble') && opened('trade')) h += `<button type="button" class="btn totable" data-act="tab" data-t="trade">To his table</button>`;
-  return h + dk + '</div>';
+  return h + dk + fh + '</div>';
 }
 // where each person stands on the camp painting: [x%, y%] of the speech mark; Lucky's own plate [x, y, w, h] as CAMP_SPOTS
 // Lucky sits on the near side of the fire: at the brief's place by the cart (67%, 46%) his plate covered the Trader's at 390 px wide
 const PEOPLE_SPOT = { dagna: [18, 13], merrow: [80, 16], lucky: [55, 50] };
 const LUCKY_SPOT = [55, 60, 16, 12];
 function campSceneExtra() {
-  const cv = P.story && P.story.cv, c = cv && cv.cur, sp = c && PEOPLE_SPOT[c.who];
+  const cv = P.story && P.story.cv, c = cv && cv.cur, sp = c && ((sightOn() && atlasHas('people', 'pe_' + c.who) && campSpeechAt(c.who)) || PEOPLE_SPOT[c.who]);   // 3.13: over the head of whoever is talking
   let h = `<button type="button" class="spot spluck" data-act="lucky" aria-label="${esc(campName('lucky', 'The gambler'))}" style="left:${LUCKY_SPOT[0] - LUCKY_SPOT[2] / 2}%;top:${LUCKY_SPOT[1] - LUCKY_SPOT[3] / 2}%;width:${LUCKY_SPOT[2]}%;height:${LUCKY_SPOT[3]}%"><span>${esc(campName('lucky', 'Gambler'))}</span></button>`;
   if (sp) h += `<button type="button" class="speech" data-act="tofire" aria-label="${esc(campName(c.who))} has a word" style="left:${sp[0]}%;top:${sp[1]}%"><b>…</b></button>`;
   return h;

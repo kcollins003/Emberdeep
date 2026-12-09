@@ -13,7 +13,7 @@ cmp index.html $G/web/index.html
 git add -A
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "$1
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01YVQxfjvHDPHwYfLkfLWBBQ"
 git -c push.negotiate=true push origin main 2>&1 | tail -1
 git -c push.negotiate=true push origin main:gh-pages 2>&1 | tail -1

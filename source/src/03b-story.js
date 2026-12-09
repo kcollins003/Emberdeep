@@ -15,6 +15,7 @@ function storyDefaults() {
   presenceDefaults();   // 3.10
   companyDefaults();   // 3.11
   meantDefaults();   // 3.12
+  campDefaults();   // 3.13
 }
 function sparkCount() { return P && P.story ? Object.keys(P.story.s).length : 0; }
 function storyNew() { return !!(P && P.story && Object.keys(P.story.nw).length); }
@@ -127,7 +128,7 @@ function storyUpdate(dt) {
 }
 function echoFind(p) {
   const f = p.f, E = ECHOES[f], s = P.story; p.used = true; if (!E) return;
-  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; urMark('e' + f); sinceGet().echoes.push(f); }
+  if (!s.e[f]) { s.e[f] = 1; s.nw['e' + f] = 1; urMark('e' + f); sinceGet().echoes.push(f); rcAdd('ech'); }
   ring(p.x, p.y, 1.6, '#9fd8ff', 0.6); parts(p.x, p.y, 14, '#eaf6ff', 4); sfx('lore');
   // 3.9 the Quiet Read: no card, a line in the corner; tap it to read
   hookToast((typeof ECHO_HOOKS !== 'undefined' && ECHO_HOOKS[f]) || E[0], ECHO_FACE[f], 'e' + f);
@@ -390,7 +391,7 @@ function storyKill(e) {
 }
 // a zone boss falls: its spark, and the answer to its chapter
 function storyBoss(e, f) {
-  const s = P.story; companyBossEnd(e); bossFell(e, f);   // 3.10: his last word, and the kill counted
+  const s = P.story; rcBoss(e); companyBossEnd(e); bossFell(e, f);   // 3.13: the receipt names the boss as the player saw it   // 3.10: his last word, and the kill counted
   trophyStart(e, f);   // 3.10.1: the first time, the trophy rises from where it fell
   if (e.fin) {
     const F = G.fin; s.fin = 1; sinceGet().bosses.push(LAST_FLOOR); if (F) { F.phase = 'down'; F.cool = 4; F.dark = 0; G.visR = 0; updateVis(true); }   // a few seconds for the kill to land before the Flame answers

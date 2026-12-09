@@ -663,12 +663,12 @@ function tryPickup(dt) {
     } else if (d < 0.75 && g.t > 0.4) {
       const it = g.item, v = g.vd || verdict(it);
       if (S.asMagic && lootGate('asMagic') && !G.tut && it.rar === 1 && v.k !== 'up' && !v.auto) { logEv('scrap'); addMats(salvageYield(it)); g.gone = true; num(pl.x, pl.y - 0.5, 'Salvaged', '#b9b3a5'); sfx('coin'); if (G.run) G.run.s = (G.run.s || 0) + 1; }
-      else if (S.autoEq && !G.tut && v.auto && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; }
+      else if (S.autoEq && !G.tut && v.auto && autoEquip(it)) { g.gone = true; logEv('eq'); if (it.rar >= 3) logEv('leg'); if (G.run && it.rar >= 3) G.run.l++; if (it.rar === 3) rcAdd('leg'); }
       else if (P.inv.length < INV_MAX) { it.nw = 1; P.inv.push(it); g.gone = true; if (v.k === 'up' || v.gains) logChoice('gear worth a look'); if (it.rar >= 3) logEv('leg');
         if (v.k === 'up') { toast('▲ Upgrade: ' + itemName(it), VD_COL.up, 6500); G.bagUp = (G.bagUp || 0) + 1; }
         else if (v.gains) toast('◆ Different: ' + itemName(it), VD_COL.diff, 6500);
         else toast(itemName(it), RAR[it.rar].col);
-        sfx('pick'); hudDirty(); if (G.run && g.item.rar >= 3) G.run.l++; tip('gear', 'New gear. Every piece says Upgrade, Downgrade or Different against what you wear. Tap it in the Bag to see why.'); if (g.item.set) tip('set', 'A set piece. Wear two or three of one set for its bonuses.'); }
+        sfx('pick'); hudDirty(); if (G.run && g.item.rar >= 3) G.run.l++; if (g.item.rar === 3) rcAdd('leg'); tip('gear', 'New gear. Every piece says Upgrade, Downgrade or Different against what you wear. Tap it in the Bag to see why.'); if (g.item.set) tip('set', 'A set piece. Wear two or three of one set for its bonuses.'); }
       else if (!(pl.fullT > 0)) { pl.fullT = 2.5; toast('Bag is full', '#d8352f'); }
     }
   }
@@ -747,7 +747,7 @@ function die() {
     hollowAtDeath((P.deaths | 0) + 1, 0);   // 3.9: the Hollow speaks before the hero is gone; nothing is saved
     P.dead = true; showDeath(0, true); return;
   }
-  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; storyDeath(); hollowAtDeath(P.deaths, lost);
+  const lost = Math.floor(P.gold * 0.1); P.gold -= lost; P.deaths++; rcDeath(lost); storyDeath(); hollowAtDeath(P.deaths, lost);
   sfx('die'); saveLocal(); showDeath(lost);
 }
 
@@ -1478,6 +1478,7 @@ function update(dt) {
   dt *= flairSlow(dt);
   P.time = (P.time || 0) + dt; G.featT = (G.featT || 0) - dt; if (G.featT <= 0) { G.featT = 4; checkFeats(); }
   updatePlayer(dt);
+  faceUpdate(dt);   // 3.13: the eight-way facing, drawing state only
   if (G.mode !== 'dungeon') return;
   storyUpdate(dt);
   if (G.mode !== 'dungeon') return;

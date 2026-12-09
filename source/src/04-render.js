@@ -114,6 +114,19 @@ function resize() {
   miniDirty = true;
 }
 let camX = 0, camY = 0, miniDirty = true, miniCv = null, miniKey = '';
+// 3.13 B1: the camera follows by time. 3.12.1 eased 25% a frame, so it lagged twice as far at 30 fps as at 60 and the hero jumped on screen when frame times varied.
+// This is the exact answer of "move toward the target at rate 1/CAM_TAU" for a target moving steadily through the frame: the lag is speed * CAM_TAU at any frame rate.
+const CAM_TAU = 0.05;   // seconds: the same lag as 3.12.1's at 60 fps (0.25 a frame settles 3 frames of travel behind: 0.215 tiles at base speed)
+let camFX = null, camFY = null, camLT = 0; const camO = [0, 0];
+function camFollow(fx, fy) {
+  const dt = G.time - camLT; camLT = G.time;
+  if (camFX !== null && dt > 0) {
+    const e = Math.exp(-dt / CAM_TAU);
+    if (dt < 0.25 && Math.abs(fx - camFX) < 3 && Math.abs(fy - camFY) < 3) { const vx = (fx - camFX) / dt, vy = (fy - camFY) / dt; camX = fx - vx * CAM_TAU + (camX - camFX + vx * CAM_TAU) * e; camY = fy - vy * CAM_TAU + (camY - camFY + vy * CAM_TAU) * e; }
+    else { camX = fx + (camX - fx) * e; camY = fy + (camY - fy) * e; }
+  }
+  camFX = fx; camFY = fy;
+}
 /* 3.10.1: the edge of sight. A small map FOG_K pixels per tile: clear where the hero sees, a wash where he has seen, solid where he has not; the outer quarter of a
    seen tile beside an unseen one counts as unseen, then a 3x3 blur. It is enlarged once (smoothed) into fogHi, FOG_H pixels per tile, and each frame only the tiles
    that need it are copied from fogHi without smoothing (a plain seen-but-unlit tile is the old flat wash), so the cost stays about that of the old per-tile wash.
@@ -184,11 +197,14 @@ function render() {
     camZ = camZ ? camZ + (zt - camZ) * k : zt; if (Math.abs(zt - camZ) < 0.004) camZ = zt;
     TS = S.pixel ? 8 * Math.round(TSB * camZ / 8) : Math.round(TSB * camZ);
   }
-  camX += (fx - camX) * 0.25; camY += (fy - camY) * 0.25;
+  if (S.pixel) { camX += (fx - camX) * 0.25; camY += (fy - camY) * 0.25; camFX = null; }   // pixel mode: the camera of 3.12.1
+  else camFollow(fx, fy);   // 3.13: eased by time, not by frame
   if (Math.abs(fx - camX) > 6 || Math.abs(fy - camY) > 6) { camX = fx; camY = fy; }
   let shx = 0, shy = 0; if (G.shake > 0 && S.juice !== false) { shx = rnd(-1, 1) * G.shake * TS * 0.4; shy = rnd(-1, 1) * G.shake * TS * 0.4; }
   if (!demo) { shx += FL.kx * TS; shy += FL.ky * TS; }
-  const ox = Math.round(VW / 2 - camX * TS + shx), oy = Math.round(camCY() - camY * TS + shy);
+  // 3.13: the world offset is the hero's own pixel minus a whole-pixel lag, so the hero and the floor round the same way and he holds still on the screen while walking
+  const ox = S.pixel ? Math.round(VW / 2 - camX * TS + shx) : Math.round(VW / 2) + Math.round((fx - camX) * TS) - Math.round(fx * TS) + Math.round(shx), oy = S.pixel ? Math.round(camCY() - camY * TS + shy) : Math.round(camCY()) + Math.round((fy - camY) * TS) - Math.round((fy + 0.39) * TS) + Math.round(0.39 * TS) + Math.round(shy);   // 0.39: the hero's feet are drawn 0.39 tiles below his point
+  camO[0] = ox; camO[1] = oy;
   const T = tilesFor(m.theme);
   const x0 = Math.max(0, Math.floor(-ox / TS)), x1 = Math.min(m.w - 1, Math.floor((VW - ox) / TS));
   const y0 = Math.max(0, Math.floor(-oy / TS)), y1 = Math.min(m.h - 1, Math.floor((VH - oy) / TS)), fogOn = !demo && sightOn();
@@ -435,9 +451,9 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   shadow(pl.x, pl.y, 0.3);
   if (pl.inv > 0 && Math.sin(G.time * 50) > 0.3 && !pl.leap && !pl.roll) return;
   const moving = Math.hypot(input.mx, input.my) > 0.15;
-  const lift = (pl.hop || 0) + (moving ? Math.abs(Math.sin(pl.step * 2.2)) * 0.05 : 0);
-  let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
   const HA = heroAnim(); HERO_AN.on = false;
+  const lift = (pl.hop || 0) + (moving && !(HA && HA.M.hero === 2 && !WALK_SQUASH) ? Math.abs(Math.sin(pl.step * 2.2)) * 0.05 : 0);   // 3.13: no extra bob on the painted walk
+  let lx = 0, ly = 0; if (pl.swing) { const k = Math.sin(Math.min(1, pl.swing.t / pl.swing.dur) * 3.14) * 0.14; lx = Math.cos(pl.dir) * k; ly = Math.sin(pl.dir) * k; }
   { const Q = posePlayer(pl, moving); if (HA) heroDraw(pl, HA, moving, Q, drawSprX, pl.x + lx, pl.y + ly + 0.22, lift, sx, sy); else drawSprX(heroArt(Q.pose, pl.flash > 0) || hd('hero', heroPal(), pl.flash > 0, moving ? Math.floor(pl.step * 1.4) & 1 : 0), pl.x + lx, pl.y + ly + 0.22, 1, pl.face < 0, lift, Q); }
   if (HA && pl.dead) { ctx.imageSmoothingEnabled = false; return; }
   const FULL = HA && HERO_AN.full;     // the painted set draws the weapon and off-hand itself, in the hand
@@ -445,7 +461,7 @@ function drawPlayer(pl, drawSpr, shadow, sx, sy, drawSprX) {
   if (oh && !pl.whirl && !FULL && oh.base !== 'pal' && oh.base !== 'bracer') { const pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.6 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }); ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(sx(pl.x + lx) - pl.face * TS * 0.36 - os / 2), Math.round(sy(pl.y + ly) - TS * (0.2 + lift)), os, os); }
   const sets = G.st && G.st.sets; if (sets) for (const k in sets) if (sets[k] >= 3) { ctx.strokeStyle = 'rgba(63,208,112,' + (0.35 + Math.sin(G.time * 3) * 0.15).toFixed(2) + ')'; ctx.lineWidth = DPR * 2; ctx.beginPath(); ctx.ellipse(sx(pl.x), sy(pl.y) + TS * 0.06, TS * 0.42, TS * 0.2, 0, 0, 6.283); ctx.stroke(); break; }
   const w = P.equip.weapon;
-  if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + pl.face * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = FULL ? sy(pl.y + ly + 0.22) + (HERO_AN.hy - 0.05) * TS : HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
+  if (w && w.rar >= 3) { const gx = HA ? sx(pl.x + lx) + (HERO_AN.hx + (HERO_AN.face || pl.face) * 0.12) * TS : sx(pl.x + lx) + pl.face * TS * 0.25, gy = FULL ? sy(pl.y + ly + 0.22) + (HERO_AN.hy - 0.05) * TS : HA ? sy(pl.y + ly) + (HERO_AN.hy - 0.05) * TS : sy(pl.y + ly) - TS * (0.45 + lift), gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, TS * 0.55); gg.addColorStop(0, hexA(RAR[w.rar].col, 0.4)); gg.addColorStop(1, hexA(RAR[w.rar].col, 0)); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gg; ctx.fillRect(gx - TS * 0.55, gy - TS * 0.55, TS * 1.1, TS * 1.1); ctx.globalCompositeOperation = 'source-over'; }
   if (w && !FULL) {
     const b = BASES[w.base], pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * (pa ? 1.05 : 0.8)), hx = HA ? sx(pl.x + lx) + HERO_AN.hx * TS : sx(pl.x + lx) + pl.face * TS * 0.2, hy = HA ? sy(pl.y + ly) + (0.22 + HERO_AN.hy) * TS : sy(pl.y + ly) - TS * (0.22 + lift);
     ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(Math.round(hx), Math.round(hy));

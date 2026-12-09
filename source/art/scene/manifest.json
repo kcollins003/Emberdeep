@@ -54,6 +54,19 @@
    "f_gambler": 15
   }
  },
+ "fire": {
+  "src": "scene/fire.d52e3077.webp",
+  "w": 512,
+  "h": 512,
+  "cell": 256,
+  "cols": 2,
+  "keys": {
+   "fi_coals": 0,
+   "fi_low": 1,
+   "fi_tall_a": 2,
+   "fi_tall_b": 3
+  }
+ },
  "hall": {
   "src": "scene/hall.7970675d.webp",
   "w": 720,
@@ -149,7 +162,7 @@
   }
  },
  "people": {
-  "src": "scene/people.7c5338b4.webp",
+  "src": "scene/people.be6a2106.webp",
   "w": 576,
   "h": 384,
   "cell": 192,

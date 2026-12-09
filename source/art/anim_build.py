@@ -50,10 +50,16 @@ HERO_ACTS = {'idle': [[0, 1, 2, 3], 300], 'walk': [[4, 5, 6, 7, 8, 9, 10, 11], 0
              'roll': [[26, 27, 28, 29], 0], 'slash': [[30, 31, 32, 33], 0], 'chop': [[34, 35, 36, 37], 0], 'thrust': [[38, 39, 40, 41], 0]}
 # a class whose sheet C is not painted in all three outfits yet keeps the older 32-frame set (punches for strikes, a spun run frame for the roll)
 HERO_OLD = {'idle': [[0, 1, 2, 3], 300], 'walk': [[4, 5, 6, 7, 8, 9, 10, 11], 0], 'attack': [[12, 13, 14, 15, 16, 17], 0], 'hit': [[18, 19], 150], 'cast': [[20, 21, 22, 23, 24, 25], 90], 'death': [[26, 27, 28, 29, 30, 31], [200, 220, 200, 180, 260]]}
+# 3.13: sheet D (cut by art/walk13.py, already in the group's cell size): 42-45 walk south, 46-49 north, 50-53 south-east, 54-57 north-east, when all three tiers are cut.
+# NOTE: the cut sheets A-C (art/pilot/*.png) are not in this workspace any more, only their .webp copies, so this script cannot rebuild the heroes as it stands;
+# art/walk13.py appended sheet D to the packed atlases instead. With the PNGs back, this packs the same 58 frames.
 for cls in ('warrior', 'rogue', 'sorcerer', 'conjurer'):
     full = all(os.path.exists(f'{P}/{cls}_{t}_c.json') for t in ('std', 'light', 'heavy'))
+    walk8 = full and all(os.path.exists(f'{P}/{cls}_{t}_d.json') for t in ('std', 'light', 'heavy'))
     for suf, t in (('', 'std'), ('_l', 'light'), ('_h', 'heavy')):
         CFG['hero_' + cls + suf] = {'sheets': [[f'{cls}_{t}', list(range(12))], [f'{cls}_{t}_b', list(range(2, 16))], [f'{cls}_{t}_c', None]] if full else [[f'{cls}_{t}', None], [f'{cls}_{t}_b', None]], 'stride': 1.0, 'group': 'hero_' + cls, 'hero': 2 if full else 1, 'acts': dict(HERO_ACTS if full else HERO_OLD)}
+        if walk8:
+            import walk13; CFG['hero_' + cls + suf]['sheets'].append([f'{cls}_{t}_d', None]); CFG['hero_' + cls + suf]['acts'].update(walk13.ACTS(cls))
 # packing is slow, so an atlas is only rebuilt when the cut sheets it is made from have changed
 def sig(c): return hashlib.sha1(json.dumps([[n, t, os.path.getmtime(f'{P}/{n}.png'), os.path.getsize(f'{P}/{n}.png')] for n, t in c['sheets']] + [c.get('cellC', 0)]).encode()).hexdigest()
 try: OLD = json.load(open(f'{OUT}/cache.json'))

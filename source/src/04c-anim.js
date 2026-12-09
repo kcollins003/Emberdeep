@@ -190,7 +190,7 @@ function heroFrame(A, i, white) {
 }
 // which frame the hero shows now: reads the same state the old four poses read
 function heroPick(pl, A, moving) {
-  const M = A.M.acts, t = G.time, H = HERO_AN, now = performance.now() / 1000; AN.j = -1; AN.k = 0;
+  const M = A.M.acts, t = G.time, H = HERO_AN, now = performance.now() / 1000; AN.j = -1; AN.k = 0; AN.bl = 0; AN.fi = AN.fj = undefined; AN.row = ''; AN.hold = 0;
   const seq = (act, fr, p) => { AN.act = act; AN.i = fr[Math.min(fr.length - 1, Math.floor(clamp(p, 0, 0.999) * fr.length))]; };
   const loop = (act, fr, ph, fade) => { const m = fr.length, q = ((ph % 1) + 1) % 1 * m, fi = Math.floor(q), fk = q - fi; AN.act = act; AN.i = fr[fi]; if (m > 1 && fk > 1 - fade) { AN.j = fr[(fi + 1) % m]; const u = (fk - (1 - fade)) / fade; AN.k = u * u * (3 - 2 * u); } };
   if (pl.castT > H.c0 + 0.01) H.cs = t; H.c0 = pl.castT || 0;
@@ -208,8 +208,8 @@ function heroPick(pl, A, moving) {
     else if (pl.swing) { const k = Math.min(1, pl.swing.t / pl.swing.dur), cut = [0, 0.17, 0.33, 0.68]; let fi = 0; for (let q = 0; q < 4; q++) if (k >= cut[q]) fi = q; AN.act = 'attack'; AN.i = sw[fi]; const nx = fi < 3 ? cut[fi + 1] : 1, u = (k - cut[fi]) / (nx - cut[fi]); if (fi < 3 && fi !== 0 && u > 0.55) { AN.j = sw[fi + 1]; AN.k = (u - 0.55) / 0.45; } }
     else if (t - H.cs < 0.5) { const fr = M.cast[0], p = (t - H.cs) / 0.5, q = clamp(p, 0, 0.999) * fr.length, fi = Math.floor(q), fk = q - fi; AN.act = 'cast'; AN.i = fr[fi]; if (fi < fr.length - 1 && fk > 0.5) { AN.j = fr[fi + 1]; AN.k = (fk - 0.5) / 0.5; } }
     else if (t - H.ht < 0.26) seq('hit', M.hit[0], (t - H.ht) / 0.26);
-    else if (moving) loop('walk', M.walk[0], pl.step / 2.3, 0.45);
-    else loop('idle', M.idle[0], t / (M.idle[1] / 1000 * M.idle[0].length), ANIM_FADE);
+    else { heroWalkPick(pl, M, moving, loop); return AN; }   // 3.13: the walk eases in and out and settles its feet (below)
+    H.hold = null; H.wl = 0;   // 3.13 B2: any other act turns him side-on; the walk (row or side) comes back, blended in, on the next step
     return AN;
   }
   const atk = M.attack ? M.attack[0] : null, n = atk ? atk.length : 0;
@@ -236,19 +236,22 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
   const F = heroPick(pl, A, moving), H = HERO_AN, white = pl.flash > 0 && !pl.dead, full = A.M.hero === 2, free = full ? pl.whirl > 0 : pl.roll || pl.leap || pl.whirl > 0;
   if (!free) { Q.r *= 0.25; Q.sx = 1 + (Q.sx - 1) * 0.4; Q.sy = 1 + (Q.sy - 1) * 0.4; }
   if (F.act === 'death' || F.act === 'roll') { Q.r = 0; Q.sx = Q.sy = 1; if (F.act === 'death') { Q.lift = 0; lift = 0; } }
-  const flip = pl.face < 0, ga = ctx.globalAlpha, c0 = heroFrame(A, F.i, white), c1 = F.j >= 0 && !white ? heroFrame(A, F.j, false) : null, s = c0.art, fk = c0.fk;
-  const body = () => { if (c1) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga * F.k; drawSprX(c1, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga; } else drawSprX(c0, x, y, 1, flip, lift, Q); };
+  if (full && (F.act === 'walk' || F.bl) && !WALK_SQUASH) { Q.r = 0; Q.sx = Q.sy = 1; }   // 3.13: the paint carries the walk; the old squash and lean only fought it
+  if (F.hold) { const b = Math.sin(G.time * 2.3); Q.sy = 1 + 0.012 * b; Q.sx = 1 - 0.004 * b; }   // 3.13 B2: standing on a walk row's passing frame, breathing
+  const fs0 = heroFace(pl), flip = F.fi !== undefined ? !!F.fi : fs0 < 0, flipJ = F.fj !== undefined ? !!F.fj : fs0 < 0, fc = flip ? -1 : 1, ga = ctx.globalAlpha, c0 = heroFrame(A, F.i, white), c1 = F.j >= 0 && !white ? heroFrame(A, F.j, false) : null, s = c0.art, fk = c0.fk;
+  H.face = fc; H.q = [Q.sx, Q.sy, Q.r]; H.lift = lift;
+  const body = () => { if (c1) { ctx.globalAlpha = ga * (1 - F.k * 0.55); drawSprX(c0, x, y, 1, flip, lift, Q); ctx.globalAlpha = ga * F.k; drawSprX(c1, x, y, 1, flipJ, lift, Q); ctx.globalAlpha = ga; } else drawSprX(c0, x, y, 1, flip, lift, Q); };
   H.act = F.act; H.on = true; H.full = full;
   H.gw = F.act === 'roll' ? heroFrame(A, F.i, true) : null;      // the roll's ghost trail uses the frame being shown
   if (!full) {
     body(); const hs = A.M.hands;
-    if (hs) { let a = hs[F.i], u = a[0], v = a[1]; if (F.j >= 0) { const b = hs[F.j]; u += (b[0] - u) * F.k; v += (b[1] - v) * F.k; } H.hx = (flip ? -1 : 1) * Q.sx * (u - 0.5) * s; H.hy = 0.17 - (lift + Q.lift) + Q.sy * (v - fk) * s; } else { H.hx = pl.face * 0.2; H.hy = -0.44 - lift; }
+    if (hs) { let a = hs[F.i], u = a[0], v = a[1]; if (F.j >= 0) { const b = hs[F.j]; u += (b[0] - u) * F.k; v += (b[1] - v) * F.k; } H.hx = (flip ? -1 : 1) * Q.sx * (u - 0.5) * s; H.hy = 0.17 - (lift + Q.lift) + Q.sy * (v - fk) * s; } else { H.hx = fc * 0.2; H.hy = -0.44 - lift; }
     return;
   }
   // a point of the frame (u, v as fractions of its cell) on screen
   const X0 = sx(x), Y0 = sy(y) + TS * (0.17 - lift - (Q.lift || 0)), PX = u => X0 + (flip ? -1 : 1) * Q.sx * (u - 0.5) * s * TS, PY = v => Y0 + Q.sy * (v - fk) * s * TS;
   const GR = A.M.grip, HD = A.M.heads; let g = GR && GR[F.i] ? GR[F.i].slice() : null;
-  if (g && F.j >= 0 && GR[F.j]) { const b = GR[F.j]; g[0] += (b[0] - g[0]) * F.k; g[1] += (b[1] - g[1]) * F.k; let d = b[2] - g[2]; d = ((d + 540) % 360) - 180; g[2] += d * F.k; }
+  if (g && F.j >= 0 && GR[F.j] && flipJ === flip) { const b = GR[F.j]; g[0] += (b[0] - g[0]) * F.k; g[1] += (b[1] - g[1]) * F.k; let d = b[2] - g[2]; d = ((d + 540) % 360) - 180; g[2] += d * F.k; }
   const w = P.equip.weapon, oh = P.equip.offhand, dead = F.act === 'death', tumble = F.act === 'roll' && !g;
   const weapon = () => {
     if (!w || !g || dead) return; const b = BASES[w.base], W = WPN[b.icon] || WPN.sword, pa = pic(itemKey(w)), img = pa || hd(b.icon, { g: RAR[w.rar].col }), size = Math.round(TS * W[3] * (pa ? 1 : 0.8)), pole = b.icon === 'spear' || b.icon === 'staff';
@@ -256,10 +259,14 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
     if (F.act === 'idle') ang += Math.sin(G.time * 2.2) * 1.5;
     ctx.imageSmoothingEnabled = !!pa; ctx.save(); ctx.translate(PX(g[0]), PY(g[1])); if (flip) ctx.scale(-1, 1); ctx.rotate(ang * 0.017453 + 0.7854); ctx.drawImage(img, -size * W[1], -size * W[2], size, size); ctx.restore(); ctx.imageSmoothingEnabled = false;
   };
-  if (g && g[3]) weapon();
-  body();
-  // the off-hand rides on the leading arm, a little ahead of the chest
+  function offhand() { if (oh && (ohk === 'shield' || ohk === 'tome') && HD && !dead && !tumble && F.act !== 'roll' && !pl.whirl) { const hd0 = HD[F.i], pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.56 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }), two = F.act === 'attack' && heroStyle() === 'chop'; if (!two) { ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(PX(hd0[0] + ohx) - os / 2), Math.round(PY(hd0[1] + 0.3) - os / 2), os, os); ctx.imageSmoothingEnabled = false; } } }
   const ohk = oh ? oh.base : '';
+  if (g && g[3]) weapon();
+  // 3.13 B2: walking away (north, north-east) the off-hand is on the far side: drawn before the body
+  const back = F.row === 'n' || F.row === 'ne', ohx = F.row === 'n' ? -0.13 : F.row === 'ne' ? -0.14 : 0.13;
+  if (back) offhand();
+  body();
+  // the off-hand rides on the leading arm, a little ahead of the chest (offhand(), above)
   if (ohk === 'ward' && HD && !dead) {
     // the ward: an orb circling the hero, and while its barrier holds, a shell of light around him
     const hd0 = HD[F.i], cxw = PX(hd0[0]), cyw = PY(hd0[1] + 0.22), t = G.time, full2 = pl.ward > 0, R = s * TS * 0.3, col = RAR[oh.rar].col;
@@ -268,7 +275,7 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const og = ctx.createRadialGradient(ox, oy, 0, ox, oy, os); og.addColorStop(0, hexA(col, full2 ? 0.55 : 0.2)); og.addColorStop(1, hexA(col, 0)); ctx.fillStyle = og; ctx.fillRect(ox - os, oy - os, os * 2, os * 2); ctx.restore();
     if (pa) { ctx.imageSmoothingEnabled = true; ctx.drawImage(pa, Math.round(ox - os / 2), Math.round(oy - os / 2), os, os); ctx.imageSmoothingEnabled = false; } else { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(ox, oy, os * 0.22, 0, 6.283); ctx.fill(); }
   }
-  if (oh && (ohk === 'shield' || ohk === 'tome') && HD && !dead && !tumble && F.act !== 'roll' && !pl.whirl) { const hd0 = HD[F.i], pa = pic(itemKey(oh)), os = Math.round(TS * (pa ? 0.56 : 0.44)), img = pa || hd(BASES[oh.base].icon, { g: RAR[oh.rar].col }), two = F.act === 'attack' && heroStyle() === 'chop'; if (!two) { ctx.imageSmoothingEnabled = !!pa; ctx.drawImage(img, Math.round(PX(hd0[0] + 0.13) - os / 2), Math.round(PY(hd0[1] + 0.3) - os / 2), os, os); ctx.imageSmoothingEnabled = false; } }
+  if (!back) offhand();
   if (g && !g[3]) {
     weapon();
     // the fist again, over the handle
@@ -276,3 +283,63 @@ function heroDraw(pl, A, moving, Q, drawSprX, x, y, lift, sx, sy) {
   }
   if (g) { H.hx = (PX(g[0]) - sx(x)) / TS; H.hy = (PY(g[1]) - sy(y)) / TS; } else { H.hx = 0; H.hy = -0.3; }
 }
+
+/* ---- 3.13 B1: the walk, smoother (painted heroes only; pixel mode and the four poses are as before) ----
+   Measured with test/walk13.py: the walk loop cross-faded neighbouring frames over 45% of each frame (two painted poses both over 35% visible in about 27% of
+   walking frames), started and stopped as a pop, ran one loop per 2.3 tiles where the painted stride is about 1.3, and the old squash and bob ran on top of the paint. */
+let WALK_CYCLE = 1.45;   // tiles of ground per walk loop (8 frames). The sheets' stride measures about 1.28; 2.3 slid the feet ~45%, 1.45 leaves ~12% and keeps the legs from whirring
+let WALK_FADE = 0;         // cross-fade between walk frames (share of a frame). 0: crisp frames, no double legs (see shots/walk13-fade-*.png for 0.45, 0.18, 0)
+const WALK_BLEND = 0.1;    // seconds to blend idle into walk and walk into idle
+const WALK_SQUASH = 0;     // the four-pose squash, lean and bob on top of painted walk frames: off
+// 3.13 B2: walking toward the camera, away, and on the diagonals uses sheet D's four-frame rows (acts walk_s, walk_n, walk_se, walk_ne); west-side diagonals are
+// the east ones mirrored; east and west keep the eight-frame side walk. A class without those acts walks side-on as before.
+let WALK_CYCLE4 = 1.3;   // tiles of ground per loop of a four-frame row. Diagonal contact poses spread the feet about 0.41 tiles a step (0.82 a loop across, 1.17 along
+                         // a 45-degree path); 1.3 keeps the cadence within 11% of the side walk's so a turn does not change the step rate visibly
+const WALK_ROWS = [null, ['se', 0], ['s', 0], ['se', 1], null, ['ne', 1], ['n', 0], ['ne', 0]];   // by pl.f8: row and mirrored
+function heroRow(pl, M) {
+  if (!sightOn() || pl.f8 === undefined || !M) return null;
+  const r = WALK_ROWS[pl.f8]; return r && M['walk_' + r[0]] ? { k: r[0], fr: M['walk_' + r[0]][0], fl: r[1] } : null;
+}
+function heroWalkPick(pl, M, moving, loop) {
+  const H = HERO_AN, t = G.time, dt = clamp(t - (H.wt === undefined ? t : H.wt), 0, 0.1), R = heroRow(pl, M), fr = R ? R.fr : M.walk[0], n = fr.length, cyc = R ? WALK_CYCLE4 : WALK_CYCLE; H.wt = t;
+  if (H.po === undefined) H.po = 0;
+  // a turn onto a row with another loop length keeps the phase where it was (contact and passing poses sit at the same phases in both)
+  if (H.cy !== cyc) { if (H.cy !== undefined && H.ph !== undefined) H.po = H.ph - pl.step / cyc; H.cy = cyc; }
+  if (moving) { H.wl = Math.min(1, (H.wl || 0) + dt / WALK_BLEND); H.ph = pl.step / cyc + H.po; H.set = null; H.hold = R ? R.k : null; }
+  else if (H.wl > 0) {
+    // stopping: the legs carry on to the next passing pose (feet together: frames 2 and 6 of 8, 1 and 3 of 4), then the walk blends into idle;
+    // on a row, he stays on that row's passing frame and breathes, still looking where he went
+    if (H.set === null || H.set === undefined) H.set = Math.ceil((H.ph - 0.25) / 0.5 - 1e-6) * 0.5 + 0.25;
+    if (H.ph < H.set) { H.ph = Math.min(H.set, H.ph + dt * 4.3 / cyc); H.po = H.ph - pl.step / cyc; }
+    else if (!(R && H.hold === R.k)) H.wl = Math.max(0, H.wl - dt / WALK_BLEND);
+  } else H.wl = 0;
+  const idle = () => loop('idle', M.idle[0], t / (M.idle[1] / 1000 * M.idle[0].length), ANIM_FADE);
+  if (!moving && R && H.hold === R.k && H.wl > 0 && H.set !== null && H.ph >= H.set) { AN.act = 'idle'; AN.i = fr[1]; AN.fi = R.fl; AN.row = R.k; AN.hold = 1; return; }
+  if (!H.wl) { idle(); return; }
+  if (H.wl >= 1) { loop('walk', fr, H.ph, R ? 0 : WALK_FADE); if (R) { AN.fi = AN.fj = R.fl; AN.row = R.k; } return; }
+  // between the two: the walk frame of the moment with idle laid over it; AN.bl marks a blend across acts (not two walk frames)
+  idle(); const ii = AN.i; AN.act = H.wl > 0.5 ? 'walk' : 'idle'; AN.i = fr[Math.floor((((H.ph % 1) + 1) % 1) * n) % n]; AN.j = ii; AN.k = 1 - H.wl; AN.bl = 1;
+  if (R) { AN.fi = R.fl; AN.row = R.k; }
+}
+/* ---- 3.13 B2: the eight-way facing. Drawing state only: pl.f8 (0 east, 1 south-east, 2 south ... 6 north, 7 north-east), pl.fs the side the painted hero faces.
+   The game's pl.face and pl.dir are untouched (the pet's spawn side and every strike read those). ---- */
+const FACE_HYST = 12 * Math.PI / 180, FACE_HOLD = 0.09, FACE_TAU = 0.06;   // degrees past a sector edge before it changes; no change within 90 ms; input smoothing (s)
+function faceUpdate(dt) {
+  const pl = G.pl; if (!pl || pl.dead) return;
+  let mx = input.mx, my = input.my; const ml = Math.hypot(mx, my), moving = ml > 0.15 && !pl.roll && !pl.leap;
+  if (pl.f8t === undefined) pl.f8t = -9;
+  if (moving) {
+    // the direction used for drawing is smoothed a little (a stepped or noisy stick); movement itself reads the raw input
+    const a = Math.atan2(my, mx);
+    if (pl.fa === undefined || pl.f8 === undefined) pl.fa = a; else { let d = a - pl.fa; d = Math.atan2(Math.sin(d), Math.cos(d)); pl.fa += d * (1 - Math.exp(-dt / FACE_TAU)); pl.fa = Math.atan2(Math.sin(pl.fa), Math.cos(pl.fa)); }
+    const s = ((Math.round(pl.fa / (Math.PI / 4)) % 8) + 8) % 8;
+    if (pl.f8 === undefined) { pl.f8 = s; pl.f8t = G.time; }
+    else if (s !== pl.f8) { let off = pl.fa - pl.f8 * Math.PI / 4; off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off))); if (off > Math.PI / 8 + FACE_HYST && G.time - pl.f8t >= FACE_HOLD) { pl.f8 = s; pl.f8t = G.time; } }
+  }
+  // the side the painted hero shows: from the eight-way facing while walking freely (north and south keep the side he had); otherwise the game's own face
+  // (a strike, a cast, a roll or a leap turns him as the game turns him; standing still he keeps looking where he went)
+  const act = pl.swing || pl.whirl > 0 || pl.castT > 0 || pl.roll || pl.leap;
+  if (act || pl.fs === undefined) pl.fs = pl.face;
+  if (!act && moving && pl.f8 !== undefined) { const c = Math.cos(pl.f8 * Math.PI / 4); if (c > 0.1) pl.fs = 1; else if (c < -0.1) pl.fs = -1; }
+}
+function heroFace(pl) { return sightOn() && pl.fs !== undefined ? pl.fs : pl.face; }

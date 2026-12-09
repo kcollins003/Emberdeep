@@ -86,9 +86,9 @@ function campHeroHTML() {
   if (!sightOn() || !P) return '';
   const S2 = campHeroStrip();
   if (!S2) { clearTimeout(campHeroT); campHeroT = setTimeout(() => { if (G.mode === 'camp' && UI.tab === 'camp' && heroAnim()) renderPanel(); }, 700); return ''; }
-  const [fx, fy, h] = CAMP_HERO;
+  const F = campFig('hero');   // 3.13: placed and sized by the one rule for everybody on the painting (03i-camp.js)
   setTimeout(() => { const el = document.querySelector('.camphero'); if (el && S2.cv.parentNode !== el) el.appendChild(S2.cv); }, 0);
-  return `<i class="camphero" aria-hidden="true" style="left:${fx}%;top:${(fy - h * S2.fk).toFixed(1)}%;height:${h}%;--cn:${S2.n};--cd:${S2.ms * S2.n}ms"></i>`;
+  return `<i class="camphero" aria-hidden="true" style="left:${F.x}%;top:${F.top.toFixed(2)}%;height:${F.h.toFixed(2)}%;--cn:${S2.n};--cd:${S2.ms * S2.n}ms"></i>`;
 }
 
 // Sheet 129: a currency as its painted icon at the height of the words (the name stays in the page, hidden, so a tap still explains it); the word alone without it
@@ -104,8 +104,8 @@ function campFolkHTML() {
   let h = '', d = 0;
   for (const k in CAMP_FOLK) {
     const a = atlasPic('people', 'pe_' + k, 0, 'folk'), b = atlasPic('people', 'pe_' + k + '_b', 0, 'folk'); if (!a) return '';   // not in yet: asked for, drawn once it lands
-    const [x, y, ht] = CAMP_FOLK[k];
-    h += `<i class="campfolk${who === k ? ' talk' : ''}" data-who="${k}" aria-hidden="true" style="left:${x}%;top:${(y - ht * 0.93).toFixed(1)}%;height:${ht}%;--fd:${(-d * 1.3).toFixed(1)}s">${a}${b || ''}</i>`; d++;
+    const F = campFig(k);   // 3.13: the one size rule (03i-camp.js); CAMP_FOLK above is what 3.12 used
+    h += `<i class="campfolk${who === k ? ' talk' : ''}" data-who="${k}" aria-hidden="true" style="left:${F.x}%;top:${F.top.toFixed(2)}%;height:${F.h.toFixed(2)}%;--fd:${(-d * 1.3).toFixed(1)}s">${a}${b || ''}</i>`; d++;
   }
   return h;
 }
