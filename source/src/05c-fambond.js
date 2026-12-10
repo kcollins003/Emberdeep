@@ -33,7 +33,10 @@ function famCampMount() {
 function famCampLying() { if (FC.ph !== 'sleep') return false; const M = typeof ANIM_SRC !== 'undefined' && ANIM_SRC['fam_' + FC.kind]; return !!M && (famSleepPainted(M) || famSleepPick(M, FC.kind).lie); }
 function famCampBody() {
   const s = famCampStand(FC.y) / famCampStand(60), c = FCD.cell * s, fx = FC.x / 100 * FCD.W, fy = (FC.y - FC.lift - (FC.hopY || 0)) / 100 * FCD.H, lie = famCampLying();
-  return { fx, fy, top: fy - c * (lie ? 0.32 : 0.55), hw: c * (lie ? 0.42 : 0.36), c, s };
+  // 3.17.2: on its painted sleep frames the box follows those frames' painted size (curled: about 0.29-0.38 of a cell tall, 0.27-0.31 half wide; the crow and owl
+  // stand asleep, 0.43-0.47 tall); on the interim frames as before (lying long and low, or sitting)
+  const zb = lie && FC.zz ? (FAM_SLEEP_STAND[FC.kind] ? [0.5, 0.32] : [0.38, 0.36]) : null;
+  return { fx, fy, top: fy - c * (zb ? zb[0] : lie ? 0.32 : 0.55), hw: c * (zb ? zb[1] : lie ? 0.42 : 0.36), c, s };
 }
 function famCampDraw() {
   const el = FCD.el; if (!el) return;

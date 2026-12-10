@@ -127,7 +127,8 @@ def field(b):
         for i, c in enumerate(crops): o.paste(c, (i * 320, 30)); d.text((i * 320 + 8, 8), '%s %s' % (k, DIRS[i][0]), fill=(255, 230, 180))
         o.save('shots/bond17-dir-%s.png' % k)
     page.evaluate("window.__mv=null")
-    chk('field: eight-way rows for every kind with sheet W (S, N, SE, NE as painted; SW and NW mirrored; E and W the side walk); the beetle and drake keep the side walk', not bad, bad)
+    allext = [k for k in KINDS if json.load(open('art/anim/manifest.json'))['fam_' + k].get('ext')]
+    chk('field: eight-way rows for every kind with sheet W (S, N, SE, NE as painted; SW and NW mirrored; E and W the side walk); 3.17.2: all ten have it, the beetle and drake too (%s)' % ', '.join(allext), not bad and len(allext) == len(KINDS), bad)
     # hysteresis: wobbling 5 degrees round the S/SE edge (67.5) does not flicker
     page.evaluate("P.fam.own=[]; __fam('hound',{bond:5}); G.allies=[]; famSync(); const a=__body(); a.tt=99")
     r = J(page, """(()=>{ const a=__body(), pl=G.pl; a._b=null; a._a=null; a.x=pl.x+1; a.y=pl.y; const seen=[]; let ch=0, last;
@@ -381,8 +382,8 @@ def still(b):
     page.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
     page.add_init_script("window.__noBreak=true; try{localStorage.setItem('emberdeep.tut','1');localStorage.setItem('emberdeep.charge','1');localStorage.setItem('emberdeep.read1','1')}catch(e){}")
     page.goto(URL); page.wait_for_timeout(900); page.evaluate(BOT); page.evaluate(H); page.evaluate(F); hero(page); page.evaluate(CAMP_SETUP); page.wait_for_timeout(1200); put(page, 'fox')
-    r = J(page, "(()=>{ const x0=FC.x, y0=FC.y, s0=FC.at&&FC.at.s; for(let i=0;i<20*600;i++) famCampStep(0.05); return JSON.stringify({ph:FC.ph, moved:FC.x!==x0||FC.y!==y0, s:FC.at&&FC.at.s, s0, cls:FCD.el.className, anim:getComputedStyle(FCD.pic).animationName}); })()")
-    chk('reduced motion: it stays asleep where it lay down on arrival (ten minutes), with no breathing movement', r['ph'] == 'sleep' and not r['moved'] and r['s'] == r['s0'] and r['anim'] == 'none', r)
+    r = J(page, "(()=>{ const x0=FC.x, y0=FC.y, s0=FC.at&&FC.at.s; const fr=new Set(); for(let i=0;i<20*600;i++){ famCampStep(0.05); if(i%10===0){ famCampDraw(); fr.add(FCD.fi); } } return JSON.stringify({ph:FC.ph, moved:FC.x!==x0||FC.y!==y0, s:FC.at&&FC.at.s, s0, cls:FCD.el.className, anim:getComputedStyle(FCD.pic).animationName, frames:[...fr]}); })()")
+    chk('reduced motion: it stays asleep where it lay down on arrival (ten minutes), with no breathing movement (no CSS breath, and its painted asleep frame held: 3.17.2)', r['ph'] == 'sleep' and not r['moved'] and r['s'] == r['s0'] and r['anim'] == 'none' and r['frames'] == [48], r)
     ctx.close()
     ctx, page = camp_boot(b, dpr=1); out = {}
     for k in ('fox', 'hound', 'owl'):
@@ -441,7 +442,7 @@ def oldsave(b):
 
 # 3.17.1: no bed. Asleep it is the animal that walks: its own sheet, at the size the routine draws it at that depth, its coat as it walks; by the fire or at the hero's feet
 SIZE = r"""(s)=>{ const o=JSON.parse((%s)(s)), el=FCD.el, r=el.getBoundingClientRect(), cs=getComputedStyle(FCD.pic), M=ANIM_SRC['fam_'+FC.kind];
-  o.w=r.width; o.want=famCampCellPct(FC.kind)/100*FCD.H*famCampStand(FC.y)/famCampStand(60); o.img=cs.backgroundImage; o.src=M.src; o.f=getComputedStyle(el).filter; o.cls=el.className; o.anim=cs.animationName; o.fi=FCD.fi; o.at=FC.at.s;
+  o.w=r.width; o.want=famCampCellPct(FC.kind)/100*FCD.H*famCampStand(FC.y)/famCampStand(60); o.img=cs.backgroundImage; o.src=M.src; o.f=getComputedStyle(el).filter; o.cls=el.className; o.anim=cs.animationName; o.fi=FCD.fi; o.at=FC.at.s; o.zzf=M.acts.sleep?M.acts.sleep[0]:null;
   // walking at the same depth (a step along the floor, the same y)
   FC.ph='walk'; FC.hold=0; FC.pts=[[FC.x+3,FC.y,0]]; FC.pi=0; FC.lift=o.lift; famCampDraw(); const r2=el.getBoundingClientRect(); o.ww=r2.width; o.wimg=getComputedStyle(FCD.pic).backgroundImage; o.wf=getComputedStyle(el).filter;
   FC.ph='sleep'; famCampDraw(); return JSON.stringify(o); }""" % LIE
@@ -456,18 +457,61 @@ def sleep(b):
                 if abs(o['w'] / o['want'] - 1) > 0.03 or abs(o['w'] / o['ww'] - 1) > 0.03: why.append(('size', round(o['w'], 1), round(o['want'], 1), round(o['ww'], 1)))
                 if o['src'] not in o['img'] or o['img'] != o['wimg']: why.append('not its walking sheet')
                 if o['f'] != o['wf']: why.append(('colour', o['f'], o['wf']))
-                if 'zz' not in o['cls'] or o['anim'] != 'fambreath': why.append(('breath', o['cls'], o['anim']))
+                if o['zzf'] is None or o['fi'] not in o['zzf'][:2]: why.append(('not its painted asleep frame', o['fi'], o['zzf']))
+                if 'zz' in o['cls'] or o['anim'] != 'none': why.append(('CSS breath on painted frames', o['cls'], o['anim']))
                 if o['at'] != s_: why.append(('spot', o['at']))
                 if why: bad.append((k, coat, s_, why))
-    chk('asleep it is drawn from its own walking sheet at exactly the size the routine draws it at that depth (within 3%, against both the rule and the walking picture), its colour as it walks (coat 0 and 3), breathing; every kind at both spots', not bad, bad[:4])
+    chk('asleep it is drawn from its own walking sheet at exactly the size the routine draws it at that depth (within 3%, against both the rule and the walking picture), its colour as it walks (coat 0 and 3), on its painted asleep frames (3.17.2: sheets 205-214) with no CSS breath; every kind at both spots', not bad, bad[:4])
     print('    asleep frame per kind:', frames)
-    want = {k: J(page, "JSON.stringify(famSleepPick(ANIM_SRC['fam_%s'],'%s').i)" % (k, k)) for k in KINDS}
-    chk('asleep: the frame chosen per kind (lying still: hound, fox, wolf, cat, beetle, drake = 15; eyes closed sitting: rat, crow, toad = 44; owl head low = 41)', want == {'hound': 15, 'rat': 44, 'crow': 44, 'toad': 44, 'fox': 15, 'owl': 41, 'wolf': 15, 'cat': 15, 'beetle': 15, 'drake': 15} and frames == want, want)
-    r = J(page, r"""(()=>{ let kf=null; for(const sh of document.styleSheets){ let rules; try{ rules=sh.cssRules; }catch(e){ continue; } for(const ru of rules) if(ru.type===7 && ru.name==='fambreath') kf=ru.cssText; } const cs=getComputedStyle(FCD.pic);
-      return JSON.stringify({kf, origin:cs.transformOrigin, h:FCD.pic.offsetHeight, dur:cs.animationDuration}); })()""")
+    # 3.17.2: every kind has its painted sleep act (art/fam17.py sleep): four frames after its 48
+    acts = {k: J(page, "JSON.stringify(ANIM_SRC['fam_%s'].acts.sleep||null)" % k) for k in KINDS}
+    chk('asleep: every kind has its painted sleep frames (manifest act "sleep" = frames 48-51 after its 48) and shows frame 48 or 49 asleep', all(acts[k] and acts[k][0] == [48, 49, 50, 51] for k in KINDS) and all(frames[k] in (48, 49) for k in KINDS), {'acts': acts, 'frames': frames})
+    # the interim breath stays defined for a kind without painted frames (none now): a slow scale of about 2% on the feet line, no tilt or shift
+    r = J(page, r"""(()=>{ let kf=null; for(const sh of document.styleSheets){ let rules; try{ rules=sh.cssRules; }catch(e){ continue; } for(const ru of rules) if(ru.type===7 && ru.name==='fambreath') kf=ru.cssText; } return JSON.stringify({kf}); })()""")
     import re
     sc = [float(x) for x in re.findall(r'scaleY\(([\d.]+)\)', r['kf'] or '')]
-    chk('asleep: the breath is a slow scale of about 2% standing on the ground (the feet line), no tilt or shift', sc and max(sc) <= 1.025 and max(sc) >= 1.015 and 'rotate' not in r['kf'] and 'translate' not in r['kf'] and 'skew' not in r['kf'] and abs(float(r['origin'].split()[1].replace('px', '')) / r['h'] - 122 / 128) < 0.01 and float(r['dur'].rstrip('s')) >= 3, r)
+    chk('asleep: the interim breath (for a kind without painted sleep frames) is still a slow scale of about 2%, no tilt or shift; on painted frames there is none (the two asleep frames breathe)', sc and max(sc) <= 1.025 and max(sc) >= 1.015 and 'rotate' not in r['kf'] and 'translate' not in r['kf'] and 'skew' not in r['kf'], r)
+    # the painted size asleep against walking at the same depth, measured on the screen: painted pixels (the picture shown minus the picture hidden), not cells.
+    # The walking picture: the side walk (crow and owl: their standing idle, since their walk is a flight)
+    ratios = {}; badr = []
+    page.evaluate("document.querySelectorAll('.famrow5,.famsay,.famfx,.famname').forEach(e=>e.remove())")
+    for k in KINDS:
+        put(page, k)
+        q = J(page, "(%s)('feet')" % LIE); page.wait_for_timeout(150)
+        def painted(js):
+            page.evaluate("famCampStop(); " + js + " famCampDraw(); FCD.el.style.visibility='visible'"); page.wait_for_timeout(60)
+            R = J(page, "(()=>{ const r=FCD.el.getBoundingClientRect(); return JSON.stringify([r.left,r.top,r.width,r.height]); })()")
+            clip = {'x': max(0, R[0] - 4), 'y': max(0, R[1] - 4), 'width': R[2] + 8, 'height': R[3] + 8}
+            page.screenshot(path='/tmp/_s1.png', clip=clip); page.evaluate("FCD.el.style.visibility='hidden'"); page.wait_for_timeout(40); page.screenshot(path='/tmp/_s0.png', clip=clip); page.evaluate("FCD.el.style.visibility='visible'")
+            import numpy as np
+            from PIL import Image
+            a = np.asarray(Image.open('/tmp/_s1.png').convert('RGB')).astype(int); b0 = np.asarray(Image.open('/tmp/_s0.png').convert('RGB')).astype(int)
+            m = np.abs(a - b0).sum(2) > 30
+            from scipy import ndimage as ndi
+            m = ndi.binary_opening(m, iterations=1)   # the drop shadow's faint edge out
+            xs = np.where(m.any(0))[0]; ys = np.where(m.any(1))[0]
+            return {'w': int(xs.max() - xs.min() + 1) if len(xs) else 0, 'h': int(ys.max() - ys.min() + 1) if len(ys) else 0, 'a': int(m.sum())}
+        bird = k in ('crow', 'owl')
+        z = painted("FC.ph='sleep'; FC.zt=0; FC.act=null;")
+        wk = painted("FC.ph='stay'; FC.t=0.5; FC.pose=['idle',0]; FC.act='none';" if bird else "FC.ph='walk'; FC.hold=0; FC.sec=0; FC.ph8=0.1; FC.pts=[[FC.x+0.01,FC.y,0]]; FC.pi=0; FC.act=null;")
+        page.evaluate("FC.act=null; FC.ph='sleep'; FC.zt=0; famCampDraw()")
+        # the strip at camp size (the page at 2x): side walk (birds: standing idle), settling, asleep, asleep-breathing, waking, same place and clip
+        R = J(page, "(()=>{ const r=FCD.el.getBoundingClientRect(); return JSON.stringify([r.left,r.top,r.width,r.height]); })()")
+        clip = {'x': max(0, R[0] + R[2] * 0.1), 'y': max(0, R[1] + R[3] * 0.25), 'width': R[2] * 0.8, 'height': R[3] * 0.75}
+        from PIL import Image, ImageDraw
+        crops = []
+        for js in (("FC.ph='stay'; FC.t=0.5; FC.pose=['idle',0]; FC.act='none';" if bird else "FC.ph='walk'; FC.hold=0; FC.sec=0; FC.ph8=0.1; FC.pts=[[FC.x+0.01,FC.y,0]]; FC.pi=0; FC.act=null;"),
+                   "FC.act=null; FC.ph='settle'; FC.t=1.2;", "FC.ph='sleep'; FC.zt=0;", "FC.ph='sleep'; FC.zt=2;", "FC.ph='wake'; FC.t=0.1;"):
+            page.evaluate("famCampStop(); " + js + " famCampDraw()"); page.wait_for_timeout(60); page.screenshot(path='/tmp/_s2.png', clip=clip); crops.append(Image.open('/tmp/_s2.png').copy())
+        page.evaluate("FC.act=null; FC.ph='sleep'; FC.zt=0; famCampDraw()")
+        cw_, ch_ = crops[0].size; o = Image.new('RGB', (cw_ * 5 + 16, ch_ + 22), (20, 16, 14)); d = ImageDraw.Draw(o)
+        for i, c in enumerate(crops): o.paste(c, (i * (cw_ + 4), 22)); d.text((i * (cw_ + 4) + 4, 5), [('standing' if bird else 'walk'), 'settling', 'asleep', 'asleep-breath', 'waking'][i], fill=(255, 230, 180))
+        o.save('shots/sleep172-%s.png' % k)
+        ratios[k] = {'asleep': z, 'awake': wk, 'w': round(z['w'] / max(1, wk['w']), 2), 'area': round(z['a'] / max(1, wk['a']), 2)}
+        lo, hi = (0.85, 1.2) if bird else (0.8, 1.12)
+        if not (lo <= ratios[k]['area'] <= hi): badr.append((k, ratios[k]))
+    for k in KINDS: print('    painted on screen at the feet spot, asleep over %s: width %.2f, area %.2f (asleep %s, awake %s)' % ('standing idle' if k in ('crow', 'owl') else 'side walk', ratios[k]['w'], ratios[k]['area'], ratios[k]['asleep'], ratios[k]['awake']))
+    chk('asleep: the painted animal on the screen is the size of the same animal walking at that depth (painted area asleep over the side walk 0.8-1.12; crow and owl over their standing idle 0.85-1.2)', not badr, badr)
     # no bed: nothing of it on the page, and the atlas is never asked for at camp
     r = J(page, "JSON.stringify({el:document.querySelectorAll('.famsleep, .restb, .restname').length, scene:!!SCENES.famrest, req:performance.getEntriesByType('resource').filter(e=>e.name.includes('famrest')).length})")
     chk('no bed: no bed picture, name or resting button at camp, and the painted beds (atlas famrest) are not loaded', r['el'] == 0 and not r['scene'] and r['req'] == 0, r)
@@ -498,18 +542,28 @@ def sleep(b):
                             page.evaluate("closeModal&&closeModal(); famRowClose(); $('toasts').innerHTML=''; UI.tab='camp'; renderPanel(); $('pbody').scrollTop=0")
     page.evaluate("window.__fireNow=undefined; P.story.fr.t=Date.now(); renderPanel()")
     chk('with it asleep by the fire or at the feet, a tap on each plate, Lucky, keepsake, candle, the fire (low) and each person\'s speech mark still lands on it and never opens its row (%d taps)' % n, not badt and n > 100, badt[:5])
-    # painted sleep frames later (a manifest act 'sleep' of four frames): used in place of the interim frame, with no code change. Here the act is faked on frames 40-43 (the rest row; the yawn, 47, stays apart).
-    put(page, 'fox')
-    r = J(page, r"""(()=>{ const M=ANIM_SRC.fam_fox, old=M.acts.sleep; M.acts.sleep=[[40,41,42,43],0]; const o={};
-      try{ famCampReset(); famCampStop(); famCampInit(famOut()); famCampMeasure(); const seen=[]; FC.dur=1e9;
-        for(let i=0;i<80;i++){ famCampStep(0.1); famCampDraw(); seen.push(FCD.fi); } o.asleep=[...new Set(seen)]; o.zz=FCD.el.classList.contains('zz');
-        // waking: frame 3 (43) before the yawn (47, the mood row's); settling: the yawn, then frame 2 (42)
-        FC.dur=0; const w=[]; for(let i=0;i<22;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='wake') w.push(FCD.fi); } o.wake=w;
-        famCampStop(); FC.ph='walk'; FC.pts=[[FC.x+0.01,FC.y,0]]; FC.pi=0; FC.to=famSleepSpot('fox','fire'); FC.liftFrom=0; FC.wd=0; famCampStep(0.05); const st=[]; for(let i=0;i<20;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='settle') st.push(FCD.fi); } o.settle=st; o.after=FC.ph;
-      } finally { if(old) M.acts.sleep=old; else delete M.acts.sleep; famCampReset(); } return JSON.stringify(o); })()""")
-    yawn = J(page, "JSON.stringify(ANIM_SRC.fam_fox.acts.mood[0][3])")
-    ok = sorted(r['asleep']) == [40, 41] and not r['zz'] and r['wake'] and r['wake'][0] == 43 and yawn in r['wake'] and r['wake'].index(yawn) > r['wake'].index(43) and r['settle'] and r['settle'][0] == yawn and r['settle'][-1] == 42 and r['after'] == 'sleep'
-    chk('painted sleep frames (a manifest act "sleep") are used automatically: asleep frames 0 and 1 alternating slowly (no CSS breath), settling frame 2 before sleep, waking frame 3 before the yawn', ok, r)
+    # 3.17.2: the painted sleep frames in use for every kind: asleep frames 0 and 1 alternating slowly (no CSS breath), settling frame 2, waking frame 3 before the yawn
+    outz = {}; badz = []
+    for k in KINDS:
+        put(page, k)
+        r = J(page, r"""(()=>{ const M=ANIM_SRC.fam_%s, z=M.acts.sleep[0], o={z};
+          try{ famCampReset(); famCampStop(); famCampInit(famOut()); famCampMeasure(); const seen=[]; FC.dur=1e9;
+            for(let i=0;i<80;i++){ famCampStep(0.1); famCampDraw(); seen.push(FCD.fi); } o.asleep=[...new Set(seen)]; o.zz=FCD.el.classList.contains('zz'); o.anim=getComputedStyle(FCD.pic).animationName;
+            o.sw=0; for(let i=1;i<seen.length;i++) if(seen[i]!==seen[i-1]) o.sw++;
+            FC.dur=0; const w=[]; for(let i=0;i<22;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='wake') w.push(FCD.fi); } o.wake=w;
+            famCampStop(); FC.ph='walk'; FC.pts=[[FC.x+0.01,FC.y,0]]; FC.pi=0; FC.to=famSleepSpot('%s','feet'); FC.liftFrom=0; FC.wd=0; famCampStep(0.05); const st=[]; for(let i=0;i<20;i++){ famCampStep(0.1); famCampDraw(); if(FC.ph==='settle') st.push(FCD.fi); } o.settle=st; o.after=FC.ph;
+            o.yawn=M.acts.mood[0][3];
+          } finally { famCampReset(); } return JSON.stringify(o); })()""" % (k, k))
+        z = r['z']; yawn = r['yawn']
+        ok = sorted(r['asleep']) == sorted(z[:2]) and 2 <= r['sw'] <= 6 and not r['zz'] and r['anim'] == 'none' and r['wake'] and r['wake'][0] == z[3] and yawn in r['wake'] and r['wake'].index(yawn) > r['wake'].index(z[3]) and r['settle'] and r['settle'][0] == yawn and r['settle'][-1] == z[2] and r['after'] == 'sleep'
+        outz[k] = {kk: r[kk] for kk in ('asleep', 'sw', 'wake', 'settle')}
+        if not ok: badz.append((k, r))
+    chk('the painted sleep frames are used for every kind at camp: asleep frames 0 and 1 alternating slowly (no CSS breath), settling the yawn then frame 2, waking frame 3 before the yawn', not badz, badz[:3] or outz['hound'])
+    # crow and owl asleep on the stall post: their standing-asleep frames (48, 49), on the post (lifted)
+    po = {}
+    for k in ('crow', 'owl'):
+        put(page, k); po[k] = J(page, "(()=>{ famCampStop(); famCampLie(famSleepSpot(FC.kind,'fire')); FC.ph='sleep'; FC.zt=0; famCampDraw(); const a=FCD.fi; FC.zt=2; famCampDraw(); const b=FCD.fi; return JSON.stringify({lift:FC.lift, fr:[a,b], B:famCampBody().top}); })()")
+    chk('crow and owl asleep on the stall post use their standing-asleep frames (48 and 49)', all(po[k]['lift'] > 0 and sorted(po[k]['fr']) == [48, 49] for k in po), po)
     ctx.close()
 
 STRICT = ['dealt', 'lunge', 'sig', 'pos', 'enHp', 'saved', 'shell', 'hoot', 'dead']

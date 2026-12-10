@@ -21,21 +21,31 @@ _s = importlib.util.spec_from_file_location('fam15', os.path.join(os.path.dirnam
 KINDS = F15.KINDS; SC = F15.SC; CELL = F15.CELL; FOOT = F15.FOOT; REF = F15.REF
 OUT = 'art/anim'; P = 'art/pilot'; SH = 'shots'
 # per kind, per sheet, per row: an extra scale (the painter drew the toad's tongue row at about 0.8 of the other rows: PAINT14-NOTES)
-ROWK = {('toad', 'F', 0): 1.25}
+ROWK = {('toad', 'F', 0): 1.25,
+        # 3.17.2: the drake's W sheet (203) is a stockier drake than 168's long low lizard, so the height rule (1.2 x the side walk's height) left its W rows at
+        # about half the side walk's painted area (the other kinds 0.6-1.2): brought up to about 0.7 of it
+        ('drake', 'W', 0): 1.15, ('drake', 'W', 1): 1.15, ('drake', 'W', 2): 1.15, ('drake', 'W', 3): 1.15}
 # per kind: extra key options for the new sheets (the fox's glow halos as on 163; the crow's lilac sheen is protected by the inside rule)
 KEYOPT = dict(F15.KEYOPT)
 # per kind: the new sheets' colour brought toward the first sheet's (a colour transfer on the a/b channels of Lab, lightness kept, blended by this much):
 # the crow came back with a lilac-purple sheen and the toad khaki rather than moss green (PAINT14-NOTES); the others a little pinker or paler than their first sheet
-MATCH = {'crow': 0.9, 'toad': 0.7, 'hound': 0.75, 'rat': 0.6, 'fox': 0.5, 'owl': 0.6, 'wolf': 0.6, 'cat': 0.6}
-def match(A, ref, k):
+MATCH = {'crow': 0.9, 'toad': 0.7, 'hound': 0.75, 'rat': 0.6, 'fox': 0.5, 'owl': 0.6, 'wolf': 0.6, 'cat': 0.6,
+         'drake': 0.6}   # 3.17.2: 203/204 a little pinker than 168 (PAINT14-NOTES); the beetle's 201/202 match 167 as painted
+def match(A, ref, k, ab=None, lk=0.0):
+    """colour transfer toward ref on Lab's a/b channels (blended by ab, default MATCH[k]); lk > 0 also brings the lightness (mean and spread) toward ref by that much
+    (3.17.2: the sleep sheets came back lighter than the first sheets, the beetle's 213 much brighter)"""
     from skimage import color
+    ab = MATCH.get(k, 0) if ab is None else ab
     a = np.asarray(A).astype(np.float32) / 255; r = np.asarray(ref).astype(np.float32) / 255
     ma, mr = a[..., 3] > 0.5, r[..., 3] > 0.5
     La, Lr = color.rgb2lab(a[..., :3]), color.rgb2lab(r[..., :3]); out = La.copy()
     for c in (1, 2):
         sa, sr = La[..., c][ma], Lr[..., c][mr]
         out[..., c] = (La[..., c] - sa.mean()) * (sr.std() / max(1e-3, sa.std())) + sr.mean()
-    out = La + (out - La) * MATCH[k]
+    out[..., 1:] = La[..., 1:] + (out[..., 1:] - La[..., 1:]) * ab
+    if lk:
+        sa, sr = La[..., 0][ma], Lr[..., 0][mr]
+        tl = (La[..., 0] - sa.mean()) * (sr.std() / max(1e-3, sa.std())) + sr.mean(); out[..., 0] = La[..., 0] + (tl - La[..., 0]) * lk
     rgb = np.clip(color.lab2rgb(out), 0, 1); a[..., :3] = rgb
     return Image.fromarray((a * 255).round().astype(np.uint8))
 ACTS17 = {'w_s': [[16, 17, 18, 19], 0], 'w_n': [[20, 21, 22, 23], 0], 'w_se': [[24, 25, 26, 27], 0], 'w_ne': [[28, 29, 30, 31], 0],
@@ -154,45 +164,91 @@ def pack(k, A, shx=0, ext=True):
 # another size; colour brought toward the first sheet as the W and F rows (MATCH). The row goes after the kind's last row (frames n..n+3) of art/pilot/fam17_<kind>.png;
 # the manifest entry gets acts.sleep = [[n, n+1, n+2, n+3], 0] and n + 4. The game uses it at camp with no code change (03l-fambond.js famSleepPainted).
 # Check picture: shots/bond17-cut-<kind>-sleep.png (the four frames, and the kind's lying frame 15 and side walk at the same scale, on the camp floor colour).
-SLEEPK = {}   # per kind: an extra scale for the sleep frames (set it if the check picture shows them larger or smaller than frame 15 lying still)
+SLEEPK = {}   # per kind: an extra scale on top of SLEEPFIT (left empty in 3.17.2: SLEEPFIT sets the size)
+# 3.17.2 (sheets 205-214): the painter drew the sleeping animals 1.6-2.1 x larger in pixels than on their first sheets, and not by the same factor per kind,
+# so the size is set per kind from the animal itself. The measure is painted area (alpha > 80), the animal's bulk: the asleep frame (frame 0) is scaled until
+# its painted area is SLEEPFIT x the mean painted area of the kind's own reference row on the same sheet: the side walk (row 1), or for the crow and owl,
+# whose walk row is a flight with the wings spread, the standing idle (row 0). Settling and waking are at the same scale (the same animal, the same head size).
+# Curled mammals and the drake: 0.92 (a ring is the same body with the legs tucked away); that puts the ring at 0.6-0.75 of the walk's nose-to-tail length.
+# Toad and beetle squat or fold their legs: 0.95. Crow and owl stand asleep fluffed up and upright: 1.05 and 1.0 of their standing idle (the owl's upright
+# sleeper stands taller than its hunched idle, so it is held at 1.0; its belly-down frames then come to 0.73-0.82 of the idle's area).
+SLEEPREF = {'crow': 0, 'owl': 0}
+SLEEPFIT = {'hound': 0.92, 'rat': 0.92, 'crow': 1.05, 'toad': 0.95, 'fox': 0.92, 'owl': 1.0, 'wolf': 0.92, 'cat': 0.92, 'beetle': 0.95, 'drake': 0.92}
+# colour (3.17.2): the sleep sheets came back a shade lighter than the first sheets (median RGB 5-17 levels up; the beetle's 213 brighter and more copper than 167).
+# First MATCH's a/b transfer toward the first sheet, as for the W and F rows; then each channel is scaled so the asleep frame's median colour comes to the
+# reference row's median (side walk, or the birds' standing idle), blended by SLEEPGAIN (1 = exactly; less where the sleeping pose shows other parts).
+SLEEPAB = {'beetle': 0.9, 'drake': 0.3}
+# the crow's 207 shows more lilac on its feather edges than 161 (same median, more colour): its a/b spread scaled by this; the fox's 209 glows over more of the
+# tail than 163: the glow's yellow-white pixels are pulled toward the fur's orange by this much (the glow stays, smaller and less bright)
+SLEEPCHROMA = {'crow': 0.7}
+GLOWDIM = {'fox': 0.5}
+SLEEPGAIN = {k: 0.9 for k in KINDS}
 def sleep_sheet(k):
     c = [p for p in sorted(glob.glob(f'art/raw/*-fam-{k}-sleep.png')) if 'try' not in os.path.basename(p)]
     return c[-1] if c else None
+def _pw(im):
+    a = np.asarray(im)[..., 3] > 80; xs = np.where(a.any(0))[0]; ys = np.where(a.any(1))[0]
+    return ((xs.max() - xs.min() + 1) if len(xs) else 0), ((ys.max() - ys.min() + 1) if len(ys) else 0), int(a.sum())
 def sleep(k):
     src = sleep_sheet(k)
     if not src: print(f'{k:7s} no sleep sheet in art/raw: left as it is (asleep at camp on its interim frame)'); return False
     rgba, _ = F15.key(Image.open(src), **KEYOPT.get(k, {})); cells = F15.cells_of(rgba, 2, 2); H, W = rgba.shape[:2]; cw, ch = W / 2, H / 2
-    s = SC * (1254 / 4) / cw * SLEEPK.get(k, 1)   # fam15's scale, per source cell width
+    j = json.load(open(f'{P}/fam17_{k}.json')); A = Image.open(f'{P}/fam17_{k}.png').convert('RGBA')
+    rows = j.get('sleep_row', A.height // CELL)   # a sleep row already there (a second run) is replaced
+    rr = SLEEPREF.get(k, 1); refm = [_pw(A.crop((c * CELL, rr * CELL, (c + 1) * CELL, (rr + 1) * CELL))) for c in range(4)]
+    walkw = float(np.mean([m[0] for m in refm])); refa = float(np.mean([m[2] for m in refm]))
     order = [(0, 0), (0, 1), (1, 0), (1, 1)]   # asleep, asleep-breathing, settling, waking
     bs = [F15.box(cells[r][c]) for r, c in order]
     if not all(bs): print(f'{k:7s} sleep sheet {src}: a cell is empty, not used'); return False
-    low = [b[3] - r * ch for b, (r, c) in zip(bs, order)]; lowest = max(low)
+    s0 = SC * (1254 / 4) / cw   # fam15's scale, per source cell width
     cxs = []
     for b, (r, c) in zip(bs, order):
-        ys, xs = np.where(cells[r][c][b[1]:b[1] + int((b[3] - b[1]) * 0.66)]); cxs.append(xs.mean() + b[0] - c * cw)
-    rcx = float(np.mean(cxs)); row = Image.new('RGBA', (CELL * 4, CELL), (0, 0, 0, 0))
-    for j, (b, (r, c)) in enumerate(zip(bs, order)):
-        px = rgba.copy(); px[..., 3] = np.where(cells[r][c], px[..., 3], 0)
-        im = Image.fromarray(px).crop(b); w, h = max(1, round(im.width * s)), max(1, round(im.height * s)); im = im.resize((w, h), Image.LANCZOS)
-        if w > CELL or h > CELL: im.thumbnail((CELL, CELL), Image.LANCZOS); w, h = im.size
-        dx = round(CELL / 2 + (b[0] - c * cw - rcx) * s); dy = round(FOOT - (lowest - (b[1] - r * ch)) * s)
-        dx = max(0, min(CELL - w, dx)); dy = max(0, min(CELL - h, dy)); row.alpha_composite(im, (j * CELL + dx, dy))
+        ys, xs = np.where(cells[r][c][b[1]:b[1] + int((b[3] - b[1]) * 0.66)]); cxs.append(xs.mean() - c * cw)   # xs are whole-sheet columns (the 3.15 cut bug added b[0] twice; the W/F rows are re-centred after, this row is not)
+    rcx = float(np.mean(cxs))
+    def cut(s):
+        row = Image.new('RGBA', (CELL * 4, CELL), (0, 0, 0, 0))
+        for q, (b, (r, c)) in enumerate(zip(bs, order)):
+            px = rgba.copy(); px[..., 3] = np.where(cells[r][c], px[..., 3], 0)
+            im = Image.fromarray(px).crop(b); w, h = max(1, round(im.width * s)), max(1, round(im.height * s)); im = im.resize((w, h), Image.LANCZOS)
+            if w > CELL or h > CELL: im.thumbnail((CELL, CELL), Image.LANCZOS); w, h = im.size
+            # each frame on its own bottom (3.17.2): the crow and owl stand in frames 0-1 and lie on the belly in 2-3, the painter's rows sit 8-86 px apart
+            dx = round(CELL / 2 + (b[0] - c * cw - rcx) * s); dy = FOOT - h
+            dx = max(0, min(CELL - w, dx)); dy = max(0, min(CELL - h, dy)); row.alpha_composite(im, (q * CELL + dx, dy))
+        return row
+    s = s0 * SLEEPK.get(k, 1)
+    for _ in range(4):   # area goes with the square of the scale; a few rounds settle the resampling
+        row = cut(s); got = _pw(row.crop((0, 0, CELL, CELL)))[2] / refa; s *= (SLEEPFIT.get(k, 1.0) / got) ** 0.5
+    row = cut(s); fit = s / s0
     base = Image.open(f'{P}/fam_{k}.png').convert('RGBA')
-    if k in MATCH: row = match(row, base, k)
-    j = json.load(open(f'{P}/fam17_{k}.json')); A = Image.open(f'{P}/fam17_{k}.png').convert('RGBA')
-    rows = j.get('sleep_row', A.height // CELL)   # a sleep row already there (a second run) is replaced
+    ab = SLEEPAB.get(k, MATCH.get(k, 0)); lk = 0.0
+    if ab: row = match(row, base, k, ab)
+    if k in SLEEPCHROMA:
+        from skimage import color
+        ra = np.asarray(row).astype(np.float32) / 255; L = color.rgb2lab(ra[..., :3]); L[..., 1:] *= SLEEPCHROMA[k]
+        ra[..., :3] = np.clip(color.lab2rgb(L), 0, 1); row = Image.fromarray((ra * 255).round().astype(np.uint8))
+    if k in GLOWDIM:
+        ra = np.asarray(row).astype(np.float32); R, G = ra[..., 0], ra[..., 1]
+        y = np.clip((G - 120) / 80, 0, 1) * (R > 200) * GLOWDIM[k]
+        ra[..., :3] = ra[..., :3] * (1 - y[..., None]) + np.array([200, 92, 46], np.float32) * y[..., None]; row = Image.fromarray(ra.round().clip(0, 255).astype(np.uint8))
+    def med(im): a = np.asarray(im); m = a[..., 3] > 200; return np.median(a[m][:, :3].astype(np.float32), axis=0)
+    gb = SLEEPGAIN.get(k, 0); refc = med(A.crop((0, rr * CELL, CELL * 4, (rr + 1) * CELL))); sc0 = med(row.crop((0, 0, CELL, CELL)))
+    gain = 1 + (refc / np.maximum(sc0, 1) - 1) * gb
+    if gb:
+        ra = np.asarray(row).astype(np.float32); ra[..., :3] = np.clip(ra[..., :3] * gain, 0, 255); row = Image.fromarray(ra.round().astype(np.uint8))
     out = Image.new('RGBA', (CELL * 4, CELL * (rows + 1)), (0, 0, 0, 0)); out.alpha_composite(A.crop((0, 0, CELL * 4, CELL * rows)), (0, 0)); out.alpha_composite(row, (0, CELL * rows))
-    out.save(f'{P}/fam17_{k}.png'); j.update({'rows': rows + 1, 'sleep_row': rows, 'sleep_sheet': src, 'sleep_scale': s}); json.dump(j, open(f'{P}/fam17_{k}.json', 'w'))
-    # size against its lying frame 15 (both lie down): printed, and drawn side by side
-    def wid(im): a = np.asarray(im)[..., 3] > 40; xs = np.where(a.any(0))[0]; return (xs.max() - xs.min() + 1) if len(xs) else 0
-    f15 = out.crop((3 * CELL, 3 * CELL, 4 * CELL, 4 * CELL)); ratio = wid(row.crop((0, 0, CELL, CELL))) / max(1, wid(f15))
-    print(f'{k:7s} sleep frames from {src}: scale {s:.3f}; asleep is {ratio:.2f} x the width of its lying frame 15' + ('  <- look: set SLEEPK' if not 0.8 <= ratio <= 1.25 else ''))
-    S2 = 3; o = Image.new('RGB', (CELL * 6 * S2 + 20, CELL * S2 + 20), (30, 26, 24)); d = ImageDraw.Draw(o)
+    fr = [row.crop((q * CELL, 0, q * CELL + CELL, CELL)) for q in range(4)]
+    rat = [round(float(_pw(f)[0] / walkw), 2) for f in fr]; area = [round(float(_pw(f)[2] / refa), 2) for f in fr]
     walk = out.crop((CELL, CELL, CELL * 2, CELL * 2))
-    for i, im in enumerate([row.crop((q * CELL, 0, q * CELL + CELL, CELL)) for q in range(4)] + [f15, walk]):
+    out.save(f'{P}/fam17_{k}.png'); j.update({'rows': rows + 1, 'sleep_row': rows, 'sleep_sheet': src, 'sleep_scale': s, 'sleep_fit': fit, 'sleep_ab': ab, 'sleep_gain': [round(float(g), 3) for g in gain], 'sleep_ref_row': rr, 'sleep_w_over_ref': rat, 'sleep_area_over_ref': area}); json.dump(j, open(f'{P}/fam17_{k}.json', 'w'))
+    f15 = out.crop((3 * CELL, 3 * CELL, 4 * CELL, 4 * CELL))
+    print(f'{k:7s} sleep frames from {src}: scale {s:.3f} (x{fit:.2f} of the first sheets\' scale); against its {"standing idle" if rr == 0 else "side walk"}: width {rat}, area {area}; '
+          f'gain {np.round(gain, 3).tolist()}; median colour asleep {med(fr[0]).astype(int).tolist()} reference {refc.astype(int).tolist()}' + ('  <- look' if not 0.55 <= rat[0] <= 1.05 else ''))
+    S2 = 3; o = Image.new('RGB', (CELL * 6 * S2 + 20, CELL * S2 + 20), (30, 26, 24)); d = ImageDraw.Draw(o)
+    idle = out.crop((0, 0, CELL, CELL))
+    for i, im in enumerate([idle if rr == 0 else walk] + fr + [f15]):
         bg = Image.new('RGBA', (CELL, CELL), (92, 70, 48, 255)); bg.alpha_composite(im); o.paste(bg.resize((CELL * S2, CELL * S2), Image.LANCZOS).convert('RGB'), (i * CELL * S2 + i * 4, 18))
         d.line([(i * CELL * S2 + i * 4, 18 + FOOT * S2), ((i + 1) * CELL * S2 + i * 4, 18 + FOOT * S2)], fill=(255, 210, 90))
-    d.text((4, 3), f'fam_{k} sleep: asleep, asleep-breathing, settling, waking | its lying frame 15 and side walk, same scale', fill=(255, 255, 255))
+    d.text((4, 3), f'fam_{k} sleep: {"standing idle" if rr == 0 else "side walk"} | asleep, asleep-breathing, settling, waking | its lying frame 15; same scale; widths over it {rat}, areas {area}', fill=(255, 255, 255))
     o.save(f'{SH}/bond17-cut-{k}-sleep.png')
     pack_sleep(k, out, rows * 4); return True
 def pack_sleep(k, A, n0):

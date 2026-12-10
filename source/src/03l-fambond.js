@@ -188,6 +188,8 @@ const FAM_SLEEP_K = {
 // its eye open (it reads as dead), so it sits with its eyes closed (the delighted mood frame), as do the crow and the toad (sit, eyes closed); the owl hunches with its
 // head low (the sniff pose). [act, index in the act]; a kind without that act lies still.
 const FAM_SLEEP_FR = { hound: ['death', 3], rat: ['mood', 0], crow: ['mood', 0], toad: ['mood', 0], fox: ['death', 3], owl: ['rest', 1], wolf: ['death', 3], cat: ['death', 3], beetle: ['death', 3], drake: ['death', 3] };
+// 3.17.2: every kind has its painted sleep frames (sheets 205-214); the crow and owl stand asleep on them (frames 0-1), the others lie curled
+const FAM_SLEEP_STAND = { crow: 1, owl: 1 };
 const FAM_ZZ_T = 1.9;   // painted sleep frames: asleep and asleep-breathing alternate this slowly (s each)
 function famSleepPainted(M) { return !!(M && M.acts && M.acts.sleep && M.acts.sleep[0].length >= 4); }
 // the interim frame (0-47) and whether it lies down (a long low body: the tap box and the row follow it)
@@ -321,7 +323,8 @@ function famCampFrame() {
   // asleep: the painted sleep frames when the sheet has them (asleep and asleep-breathing alternating slowly; settling before it, waking before the yawn), else the
   // interim frame (FAM_SLEEP_FR; the breath is CSS on the picture)
   const zz = famSleepPainted(M) ? A.sleep[0] : null;
-  if (FC.ph === 'sleep') return { i: zz ? zz[Math.floor(FC.zt / FAM_ZZ_T) % 2] : famSleepPick(M, FC.kind).i, flip: FC.face < 0, zz: !zz };
+  // (3.17.2: with reduced motion the painted breath holds on the asleep frame, as the CSS breath is off there)
+  if (FC.ph === 'sleep') return { i: zz ? zz[typeof fireStill === 'function' && fireStill() ? 0 : Math.floor(FC.zt / FAM_ZZ_T) % 2] : famSleepPick(M, FC.kind).i, flip: FC.face < 0, zz: !zz };
   if (zz && FC.ph === 'wake' && FC.t < 0.7) return { i: zz[3], flip: FC.face < 0 };
   if (zz && FC.ph === 'settle' && FC.t >= 0.9) return { i: zz[2], flip: FC.face < 0 };
   if (FC.ph === 'stay' || FC.ph === 'wake' || FC.ph === 'settle') {

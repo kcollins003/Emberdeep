@@ -194,3 +194,163 @@ The choice is the table `FAM_SLEEP_FR` in `src/03l-fambond.js`: `[act, index]`. 
 ## Worth remembering (for the main session)
 - From this work: in fam15's temper check, a foe's distance and line of sight must be measured from the familiar, not the hero. Bold's 9-tile reach is the familiar's own.
 - From this work: Lucky's plate label covers the floor just left of and below the hero's feet. Anything placed "at the hero's feet" has to go to his right (x 66-71, y 64-67).
+
+# 3.17.2: sheets 201 to 214
+
+Work done in `/home/claude/game` only. Nothing committed or deployed. VERSION is still 3.17.1. `/home/claude/emberdeep` was not touched. No text was reworded.
+
+## What I ran
+1. `python3 art/fam17.py beetle drake`: the beetle's and drake's W and F sheets (201-204), plus their sleep rows. I ran it again after the drake fixes below.
+2. `python3 art/fam17.py sleep`: all ten sleep sheets (205-214). I ran it several times while tuning size and colour, and again after the centring fix below.
+   - `205-fam-hound-sleep-try1.png` was skipped (the "try" filter).
+3. `python3 build.py`, twice. The second build came after a one-line reduced-motion fix (below). The suite ran on the second build, and nothing was rebuilt while it ran.
+
+## Beetle and drake, sheets W and F (201-204)
+- **Beetle:** used as painted. W scale 0.99 (side walk 150 px, three-quarter rows 182 px).
+  - Colour matches 167, so there is no `MATCH`.
+  - The W rows come to about 0.9-1.0 of the side walk's painted area.
+  - The pebble and crumbs in the play/eat frames survived the cut.
+- **Drake:**
+  - **Size:** the height rule gave W scale 0.72. 203 is a stockier drake than 168's long, low lizard, so its W rows came out at only about 0.5 of the side walk's painted area (the other kinds are at 0.6-1.2), and they looked small beside it. I added `ROWK[('drake','W',0..3)] = 1.15`, which brings them to about 0.62-0.71.
+  - **Colour:** `MATCH['drake'] = 0.6`, because 203/204 are pinker than 168.
+  - **Smoke:** fam15's drake `KEYOPT` (halo 3, smoke 5) dropped the thin smoke wisps and the 204 row-3 smoke ring cleanly. The play frame now snaps at nothing. No violet fringe is left beyond the spine shading 168's own rows already have (about 60-90 px per row in both).
+  - The F rows were left at 1.0: the side body is 230-240 px against 168's 250.
+- **In the game,** both now have `ext` (52 frames). This gives the eight-way rows, the second attack, the defend row, the rest poses and the moods, as for the other eight.
+  - Checked in `bond17-dir-beetle/drake.png` and `bond17-mood-beetle/drake.png`.
+  - Combat is still equal to `test/bond17-base.json` (all ten "identical to 3.16.1").
+
+## Sleep sheets (205-214): changes to `art/fam17.py sleep`
+- **Bug fixed: the sleep row was not centred.**
+  - Its row-centre sum added the box's left edge twice (the same 3.15 cut bug). The W/F rows are re-centred afterwards; this row was not.
+  - So every sleep frame sat against the left edge of its cell, 30 px or more off its feet point. This was in 3.17.1's code too, untested because there were no sheets.
+- **Each frame stands on its own bottom.** The crow and owl stand in frames 1-2 and lie on the belly in frames 3-4, with the painter's rows 66-86 px apart. The rat, fox, wolf and cat rows are 8-19 px apart.
+- **Size (`SLEEPFIT`):**
+  - The scale is fitted per kind, so that the asleep frame's painted area (alpha > 80) equals SLEEPFIT × the mean painted area of the kind's reference row on its own sheet.
+  - The reference row is the side walk. For the crow and owl it is the standing idle, because their walk row is a flight with the wings spread.
+  - One scale per kind for all four frames, so the head size does not jump between settling, asleep and waking.
+  - The targets:
+    - curled mammals and the drake: 0.92;
+    - toad and beetle (squat or folded legs): 0.95;
+    - crow: 1.05 (standing, fluffed);
+    - owl: 1.0 (its upright sleeper stands taller than its hunched idle, so 1.1 looked big).
+  - `SLEEPK` is kept as an extra factor, but it is empty.
+- **Colour:**
+  - `MATCH`'s a/b transfer, or `SLEEPAB` (beetle 0.9, drake 0.3).
+  - Then a per-channel gain that brings the asleep frame's median RGB to the reference row's, blended 0.9 (`SLEEPGAIN`).
+  - The crow's a/b spread is scaled by 0.7 (`SLEEPCHROMA`): 207 shows more lilac on the feather edges.
+  - The fox's yellow-white glow is pulled halfway to its fur orange (`GLOWDIM` 0.5), so the larger glow on 209 reads closer to 163's tips.
+  - `match()` also takes a lightness blend (`lk`), which is unused in the end.
+- **Check picture:** `shots/bond17-cut-<kind>-sleep.png`. It shows the reference frame, the four sleep frames and frame 15 at the same scale, with the widths and areas printed.
+
+### Per kind (scale is the factor on the first sheets' scale; widths and areas over the reference row for asleep / asleep-breath / settling / waking; colour gain R, G, B)
+
+| kind | scale | width | area | colour |
+|---|---|---|---|---|
+| hound | ×0.92 | 0.67 / 0.71 / 0.70 / 0.73 | 0.92 / 0.98 / 0.92 / 0.89 | a/b 0.75, gain 0.93 0.92 0.95 (it was a shade lighter) |
+| rat | ×0.92 | 0.60 / 0.60 / 0.69 / 0.74 | 0.91 / 0.94 / 0.90 / 0.94 | a/b 0.6, gain 0.90 0.86 0.89 |
+| crow (vs standing idle) | ×0.80 | 0.81 / 0.81 / 0.84 / 0.88 | 1.05 / 1.05 / 0.87 / 0.85 | a/b 0.9, chroma 0.7, gain 0.91 0.83 0.94 |
+| toad | ×1.04 | 0.95 / 0.93 / 0.95 / 0.92 | 0.96 / 0.99 / 0.98 / 1.01 | a/b 0.7, gain 0.91 0.92 0.93 |
+| fox | ×0.83 | 0.67 / 0.67 / 0.73 / 0.71 | 0.92 / 0.92 / 0.85 / 0.86 | a/b 0.5, glow dimmed 0.5, gain 0.91 0.88 0.98 |
+| owl (vs standing idle) | ×0.84 | 0.85 / 0.85 / 0.87 / 0.93 | 0.99 / 0.99 / 0.73 / 0.81 | a/b 0.6, gain 0.93 0.93 0.91 |
+| wolf | ×0.83 | 0.76 / 0.76 / 0.82 / 0.80 | 0.92 / 0.92 / 0.81 / 0.85 | a/b 0.6, gain 0.95 0.94 0.94 |
+| cat | ×0.89 | 0.69 / 0.71 / 0.72 / 0.74 | 0.93 / 0.94 / 0.89 / 0.94 | a/b 0.6, gain 0.96 0.94 0.94 |
+| beetle | ×0.91 | 0.88 / 0.88 / 0.88 / 0.87 | 0.93 / 0.96 / 0.95 / 1.00 | a/b 0.9, gain 0.83 0.79 0.80 (213 toned down: median 168,87,59 painted, now 136,76,61 against the walk's 133,74,60) |
+| drake | ×0.83 | 0.69 / 0.70 / 0.71 / 0.72 | 0.93 / 0.94 / 0.93 / 0.98 | a/b 0.3, gain 0.97 1.03 1.03 |
+
+After the gain, every kind's asleep median RGB is within 1-3 levels of its reference row.
+
+## The game
+- **Each kind uses its own painted sleep frames.** All ten have `acts.sleep = [[48,49,50,51],0]` and `n` 52. The existing `famSleepPainted` path then does:
+  - asleep: frames 0 and 1, alternating every 1.9 s, with no CSS breath (the two frames breathe);
+  - settling: the yawn, then frame 2;
+  - waking: frame 3, then the yawn.
+- **Crow and owl on the stall post** use their standing-asleep frames 48 and 49 (tested).
+- **Code changes:**
+  - `src/03l-fambond.js`:
+    - `FAM_SLEEP_STAND` (crow, owl).
+    - With reduced motion the asleep frame is held on frame 0. Before this, the painted pair would have alternated with motion reduced.
+  - `src/05c-fambond.js`, the body box on painted sleep frames: lying kinds top 0.38 and half width 0.36 of a cell; crow and owl top 0.5 and half width 0.32. Their asleep frames stand.
+  - The interim table `FAM_SLEEP_FR` and the `fambreath` CSS are kept, for a kind without the act (there are none now).
+- **Size asleep against walking at the same depth, measured on the screen.** This is painted pixels (the picture shown minus the picture hidden) at the feet spot, with walking taken in the same place. Asleep over walking, by width and by area:
+
+| kind | width | area |
+|---|---|---|
+| hound | 0.70 | 0.87 |
+| rat | 0.65 | 0.87 |
+| crow (vs standing) | 0.82 | 0.97 |
+| toad | 1.04 | 0.96 |
+| fox | 0.74 | 0.86 |
+| owl (vs standing) | 0.85 | 0.99 |
+| wolf | 0.85 | 0.96 |
+| cat | 0.80 | 0.95 |
+| beetle | 1.02 | 0.99 |
+| drake | 0.73 | 0.91 |
+
+## Still off, or a judgement call
+- **The lying frames 3-4 are shorter than the brief's guide.**
+  - For the mammals and the drake they come to 0.69-0.82 of the walk's length, not 0.85-1.0.
+  - The painter drew them half-curled (head on the paws, body still round), only 5-15% longer than the ring.
+  - Scaling them up alone would make the head grow between asleep and waking, so I kept one scale per kind and matched bulk (area 0.81-0.98).
+- **The rat's ring is 0.60 of its walk length.** The walk's length includes its long thin tail. By area it is 0.91.
+- **The two asleep frames swap with no blend every 1.9 s.** On the hound, frame 2 is about 6% fuller than frame 1 at the tail, so that one may read as a small twitch rather than a breath. Nobody has watched it moving on a phone.
+- **The beetle's sleep frames** are matched in median colour, but they read a little duller and more coppery than the glossy gold of its walk. The rose rim light from 213 on the top of the shell is kept, as on 167.
+- **The fox's** dimmed tail tip is a paler orange than 163's bright tips.
+- **The drake asleep** looks a deeper crimson than its pink walk, at the same median colour (it shows less of its pale belly).
+- **The drake's three-quarter W rows** are still a little smaller than the other kinds' relative to their side walks (area 0.62-0.71).
+- **Thin magenta fringes** show on wispy fur edges (the hound's tail, the cat's back), at the same level as on the first sheets.
+
+## Tests
+- **bond17** alone: 57 True, 0 False (488 s). In the suite: rc 0, 0 False, 535 s.
+  - Combat equals `test/bond17-base.json` for all ten.
+- **fam15:** 171 True, 0 False, rc 0 (alone and in the suite).
+- **camp13:** 125 True, 0 False, rc 0.
+- **anim:** rc 0, no failure.
+- **Whole suite** (`test/all.sh`, 53 entries, nothing rebuilt while it ran):
+  - I started it once before the reduced-motion fix and stopped it within 2 minutes (my own processes), so that it would test the final build.
+  - **rc 0 for every entry except story2 and reward (rc 1).**
+  - Benign False prints: p4, log, boons, cam, offhand, and snd16's frame-time dict.
+  - **story2:** rc 1, a tap timeout (known). Alone: rc 0, with its two benign state lines.
+  - **reward:** rc 1, a tap timeout on the feats tab under load. This is not the known "death-pad" line. Alone: rc 0, 0 False.
+  - **place:** 4 False (zone card, doorway dressing, old save, no scene file). Known flake. Alone it showed once "no dressing ... near stray 8", the rare stray-prop seed flake BUILD317 describes; a second run alone gave 0 False.
+  - **spawn13:** 1 False, "the same random streams" (floor 7). Not on the known list. Alone: rc 0, 0 False. Nothing here touches world generation, and combat equality held.
+
+## Existing checks changed
+- **bond17 field:** "the beetle and drake keep the side walk" became "all ten have it, the beetle and drake too", and it now also requires `ext` for all ten.
+- **bond17 sleep:**
+  - The size check now requires the painted asleep frame and no CSS breath (it was the zz class and `fambreath`).
+  - "the frame chosen per kind" (15/44/41) is replaced by "every kind has its painted sleep act 48-51 and shows 48 or 49".
+  - The breath check now only checks that the keyframes stay defined (2%, no tilt) for a kind without painted frames.
+  - The fox fake-act check (frames 40-43) is replaced by the real act for all ten kinds.
+  - New checks:
+    - the painted size asleep against walking on the screen (area 0.8-1.12; birds 0.85-1.2 against their standing idle);
+    - crow and owl on the post use 48 and 49.
+  - The section also writes `shots/sleep172-<kind>.png`.
+- **bond17 still:** the reduced-motion check also requires the painted frame held (only 48 seen over ten minutes).
+- **fam15:** no change was needed. It never assumed missing sheets or the interim frame.
+
+## Download size
+- Familiar sheets: 1,300,478 → 1,553,002 bytes (+252,524).
+  - The beetle (52,454 → 154,018) and the drake (47,810 → 129,278) gained their W, F and sleep rows.
+  - The other eight gained about 8-10 KB each for the sleep row.
+  - A player downloads only their own familiar's sheet: +8 to +102 KB.
+- `web/index.html`: 4,192,911 → 4,194,316 bytes. The build reports 4,193,116 artifact.
+- `dist` total: 19,064,319 → 19,319,653 bytes (+255,334).
+
+## Screenshots (shots/), each looked at
+- `bond17-cut-beetle.png` and `bond17-cut-drake.png`.
+- `bond17-cut-<kind>-sleep.png` (10).
+- `bond17-sleep-<kind>-<fire|feet>.png` (20). Each is the same animal asleep, at its colour and a believable size:
+  - crow and owl standing asleep on the stall post for "fire";
+  - the others curled (toad and beetle squatting).
+- `sleep172-<kind>.png` (10): walk (birds: standing), settling, asleep, asleep-breath and waking at camp size, from the game at the feet spot.
+- `bond17-dir-beetle.png` and `bond17-dir-drake.png`: eight directions, with front, back and three-quarter views.
+- `bond17-mood-beetle.png` and `bond17-mood-drake.png`: delighted, play bow, proud, ashamed (beetle dome, drake flat), eating.
+- `bond17-sleep-camp-feet.png` and `bond17-sleep-camp-fire.png`: the hound curled at the hero's right boot, and curled by the fire between Lucky and the hero.
+- Also regenerated by the runs (not all re-inspected): `bond17-camp-*`, `bond17-row*`, `bond17-fight-*`, `fam15-*`.
+
+## Files
+- `art/fam17.py`: `ROWK` for the drake, `MATCH` for the drake; the sleep step's size, colour and centring.
+- `art/pilot/fam17_*.{png,json}`, `art/anim/fam_*.webp`, `manifest.json` and `cache.json`: all ten kinds.
+- `src/03l-fambond.js` and `src/05c-fambond.js`: as above.
+- `test/bond17.py`: as above.
+- This file.
